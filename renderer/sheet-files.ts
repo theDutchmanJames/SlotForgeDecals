@@ -17,7 +17,7 @@ var SheetFiles = ((DM: DMApi) => {
       raw.sheets.length > MAX_SHEETS
     )
       throw Error('Choose a supported sheet file (1–100 saved sheets).');
-    return raw.sheets.map(entry => DM.validateProject(entry.project));
+    return raw.sheets.map((entry: any) => DM.validateProject(entry.project));
   }
   function pages(source: unknown, chosen: number[]): SheetProject {
     const p = DM.validateProject(source),

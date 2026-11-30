@@ -25,6 +25,12 @@ interface SheetItem {
   ink: string;
   /** Where the decal sits on each car view ('side', 'top'), in mm on the car picture. */
   carPositions?: Record<string, { x: number; y: number }>;
+  /** A group's or slice's decals, laid out in its baseW × baseH frame. */
+  children?: SheetItem[];
+  /** A polygon's corners, as [x, y] shares of its box (0–1). */
+  points?: number[][];
+  /** A path's contours: points with their handles, as shares of its box. */
+  pathContours?: { closed: boolean; nodes: { p: number[]; i: number[]; o: number[] }[] }[];
   [field: string]: any;
 }
 

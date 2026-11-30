@@ -13,10 +13,11 @@ const { Workspace }: typeof import('./storage.cjs') = require('./storage.cjs');
 const { Projects }: typeof import('./projects.cjs') = require('./projects.cjs');
 const { writeExport }: typeof import('./export-file.cjs') = require('./export-file.cjs');
 const updates: typeof import('./update-check.cjs') = require('./update-check.cjs');
-let win,
-  workspace,
-  updateCheck,
-  updateTimer,
+// Set up once the app is ready; every handler below runs after that.
+let win: InstanceType<typeof BrowserWindow>,
+  workspace: InstanceType<typeof Workspace>,
+  updateCheck: InstanceType<typeof updates.UpdateCheck>,
+  updateTimer: ReturnType<typeof setTimeout>,
   allowClose = false;
 app.setName('SlotForge Decals');
 if (process.env.SLOTFORGE_TEST_PROFILE) app.setPath('userData', process.env.SLOTFORGE_TEST_PROFILE);
@@ -48,7 +49,8 @@ else {
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', e => e.preventDefault());
-    const handle = (name, fn) =>
+    // What the window sends is checked by each handler: it arrives as any.
+    const handle = (name: string, fn: (arg: any) => unknown) =>
       ipcMain.handle(name, async (e, arg) => {
         if (e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame)
           throw Error('Invalid request.');
@@ -116,19 +118,19 @@ else {
         if (action === 'cancel') return { ok: true, value: updateCheck.cancelDownload() };
         if (action === 'show') {
           const file = updateCheck.downloadedFile();
-          if (testing) global.shownUpdateFile = file;
+          if (testing) (global as any).shownUpdateFile = file;
           else shell.showItemInFolder(file);
           return { ok: true, value: { shown: true } };
         }
         if (action === 'open') {
           const url = updateCheck.releaseUrl();
-          if (testing) global.openedUpdatePage = url;
+          if (testing) (global as any).openedUpdatePage = url;
           else await shell.openExternal(url);
           return { ok: true, value: { opened: true } };
         }
         throw Error('Unknown update action.');
       } catch (err) {
-        return { error: err.message, code: err.code };
+        return { error: (err as Error).message, code: (err as NodeJS.ErrnoException).code };
       }
     });
     handle('save', data => {
@@ -147,8 +149,12 @@ else {
     ])
       handle(channel, args => workspace.catalog(method, args));
     handle('workspace-restore', data => workspace.restoreLegacy(data));
-    async function exportStored(type, name, build) {
-      let file;
+    async function exportStored(
+      type: string,
+      name: unknown,
+      build: () => string | Uint8Array | Promise<string | Uint8Array>
+    ) {
+      let file: string;
       if (process.env.SLOTFORGE_EXPORT_DIR) {
         await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
         file = path.join(process.env.SLOTFORGE_EXPORT_DIR, safeName(name) + '.' + type);
@@ -287,7 +293,7 @@ else {
           await fs.mkdir(folder);
           break;
         } catch (e) {
-          if (e.code !== 'EEXIST' || n > 99) throw e;
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n > 99) throw e;
           folder = path.join(parent, `${base} (${n})`);
         }
       }
@@ -410,7 +416,7 @@ else {
   });
   app.on('window-all-closed', () => app.quit());
 }
-function safeName(value) {
+function safeName(value: unknown): string {
   return (
     String(value || 'Decal sheet')
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-')

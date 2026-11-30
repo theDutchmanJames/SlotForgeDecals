@@ -38,7 +38,7 @@ function pump() {
     w.on('message', msg => {
       if (worker !== w) return;
       if (msg.id !== active?.id) return failed(w, Error('Unexpected storage acknowledgement.'));
-      const job = active;
+      const job = active!;
       active = null;
       msg.error ? job.reject(Error(msg.error)) : job.resolve(msg.value);
       if (queue.length) pump();
@@ -47,10 +47,10 @@ function pump() {
     w.on('error', e => failed(w, e));
     w.on('exit', () => failed(w, Error('Storage worker stopped before confirming the operation.')));
   }
-  active = queue.shift();
+  active = queue.shift()!; // the queue is not empty: pump() returned above when it was
   worker.ref();
   try {
-    const { id, root, method, args } = active;
+    const { id, root, method, args } = active!;
     worker.postMessage({ id, root, method, args });
   } catch (e) {
     failed(worker, e);

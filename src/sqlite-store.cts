@@ -10,11 +10,11 @@ const FILE = 'decals.sqlite',
   APP = 0x53464443,
   VERSION = 2,
   MAX = 160 * 1024 * 1024;
-const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-const own = (o, k, v) =>
+const hash = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
+const own = (o: any, k: string, v: any) =>
   Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true });
-const filename = id => 'project-' + hash(id).slice(0, 24) + '.sfsheet';
-function connection(file, create = false) {
+const filename = (id: string) => 'project-' + hash(id).slice(0, 24) + '.sfsheet';
+function connection(file: string, create = false) {
   if (!create) {
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.isSymbolicLink()) throw Error('Choose a regular Decals database file.');
@@ -39,8 +39,8 @@ function connection(file, create = false) {
       db.prepare('INSERT INTO state VALUES(?,?)').run('revision', '0');
     } else {
       if (
-        Number(db.prepare('PRAGMA application_id').get().application_id) !== APP ||
-        ![1, VERSION].includes(Number(db.prepare('PRAGMA user_version').get().user_version))
+        Number(db.prepare('PRAGMA application_id').get()!.application_id) !== APP ||
+        ![1, VERSION].includes(Number(db.prepare('PRAGMA user_version').get()!.user_version))
       )
         throw Error(
           'Unsupported Decals database. Keep this file and use a compatible app or restore a complete backup.'
@@ -82,20 +82,20 @@ function connection(file, create = false) {
     throw e;
   }
 }
-function asset(db, value) {
+function asset(db: DB, value: any) {
   const id = hash(value);
   db.prepare('INSERT OR IGNORE INTO assets VALUES(?,?)').run(id, Buffer.from(value));
   return id;
 }
-function readAsset(db, id) {
+function readAsset(db: DB, id: string) {
   const row = db.prepare('SELECT value FROM assets WHERE hash=?').get(id);
   if (!row || hash(row.value) !== id)
     throw Error('An artwork asset is missing or damaged. Restore a verified backup.');
   return Buffer.from(row.value).toString('utf8');
 }
-function pack(db, value) {
-  const refs = [];
-  function visit(v, trail = []) {
+function pack(db: DB, value: any) {
+  const refs: { path: (string | number)[]; asset?: string; document?: string }[] = [];
+  function visit(v: any, trail: (string | number)[] = []): any {
     if (
       typeof v === 'string' &&
       (/^data:(image|font)\//.test(v) || (trail.at(-1) === 'svg' && v.startsWith('<svg')))
@@ -105,7 +105,7 @@ function pack(db, value) {
     }
     if (Array.isArray(v))
       return v.map((entry, n) => {
-        if (['items', 'library'].includes(trail.at(-1))) {
+        if (['items', 'library'].includes(trail.at(-1) as string)) {
           refs.push({ path: [...trail, n], document: pack(db, entry) });
           return null;
         }
@@ -124,11 +124,11 @@ function pack(db, value) {
   if (inserted)
     for (const ref of refs) {
       if (ref.asset) db.prepare('INSERT OR IGNORE INTO asset_links VALUES(?,?)').run(id, ref.asset);
-      else db.prepare('INSERT OR IGNORE INTO document_links VALUES(?,?)').run(id, ref.document);
+      else db.prepare('INSERT OR IGNORE INTO document_links VALUES(?,?)').run(id, ref.document!);
     }
   return id;
 }
-function unpack(db, id, ancestors = new Set()) {
+function unpack(db: DB, id: string, ancestors = new Set()) {
   if (ancestors.has(id) || ancestors.size > 20) throw Error('Invalid stored artwork references.');
   const next = new Set([...ancestors, id]);
   const row = db.prepare('SELECT json FROM documents WHERE hash=?').get(id);
@@ -150,8 +150,8 @@ function unpack(db, id, ancestors = new Set()) {
   }
   return data.value;
 }
-const state = (db, key) => db.prepare('SELECT value FROM state WHERE key=?').get(key)?.value;
-const setState = (db, key, value) =>
+const state = (db: any, key: string) => db.prepare('SELECT value FROM state WHERE key=?').get(key)?.value;
+const setState = (db: any, key: string, value: any) =>
   db
     .prepare('INSERT INTO state VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
     .run(key, String(value));
@@ -161,7 +161,7 @@ const setState = (db, key, value) =>
 // so its schema (and compatibility with older Decals versions) is unchanged. collectAll() remains
 // the full sweep and is what the tests compare against.
 const tracked = new WeakSet();
-function track(db) {
+function track(db: DB) {
   if (tracked.has(db)) return;
   db.exec(`CREATE TEMP TABLE IF NOT EXISTS gc_documents(hash TEXT PRIMARY KEY) WITHOUT ROWID;
  CREATE TEMP TABLE IF NOT EXISTS gc_batch(hash TEXT PRIMARY KEY) WITHOUT ROWID;
@@ -174,9 +174,9 @@ function track(db) {
  CREATE TEMP TRIGGER IF NOT EXISTS gc_asset_unlink AFTER DELETE ON main.asset_links BEGIN INSERT OR IGNORE INTO gc_assets VALUES(old.asset); END;`);
   tracked.add(db);
 }
-function collect(db) {
+function collect(db: DB) {
   // Bulk changes (restore, migration, large imports) are cheaper as one full sweep.
-  if (db.prepare('SELECT count(*) n FROM gc_documents').get().n > 2000) {
+  if (db.prepare('SELECT count(*) n FROM gc_documents').get()!.n > 2000) {
     db.exec('DELETE FROM gc_documents; DELETE FROM gc_assets;');
     collectAll(db);
     return;
@@ -195,7 +195,7 @@ function collect(db) {
     'DELETE FROM assets WHERE hash IN (SELECT hash FROM gc_assets) AND NOT EXISTS (SELECT 1 FROM asset_links WHERE asset=assets.hash); DELETE FROM gc_assets; DELETE FROM gc_batch;'
   );
 }
-function collectAll(db) {
+function collectAll(db: DB) {
   let count,
     total = 0;
   do {
@@ -203,10 +203,12 @@ function collectAll(db) {
       .prepare(
         'DELETE FROM documents WHERE hash NOT IN (SELECT document FROM records) AND hash NOT IN (SELECT child FROM document_links)'
       )
-      .run().changes;
+      .run().changes as number;
   } while (count);
   return (
-    total + db.prepare('DELETE FROM assets WHERE hash NOT IN (SELECT asset FROM asset_links)').run().changes
+    total +
+    (db.prepare('DELETE FROM assets WHERE hash NOT IN (SELECT asset FROM asset_links)').run()
+      .changes as number)
   );
 }
 // How long the newest snapshot stays before a new one is taken (tests set it to 0).
@@ -214,7 +216,7 @@ const snapshotEvery = () =>
   process.env.SLOTFORGE_SNAPSHOT_MS === undefined
     ? 10 * 60 * 1000
     : Number(process.env.SLOTFORGE_SNAPSHOT_MS);
-function transaction(db, fn) {
+function transaction(db: DB, fn: () => any) {
   track(db);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -229,7 +231,7 @@ function transaction(db, fn) {
     throw e;
   }
 }
-function put(db, scope, key, value, metadata = {}) {
+function put(db: DB, scope: string, key: string, value: any, metadata = {}) {
   metadata = require('./catalog.cjs').indexMetadata(metadata);
   const id = pack(db, value),
     old = db.prepare('SELECT * FROM records WHERE scope=? AND key=?').get(scope, key),
@@ -243,9 +245,9 @@ function put(db, scope, key, value, metadata = {}) {
   return { scope, key, document: id, metadata: meta, revision };
 }
 // Library decals a sheet holds a copy of, also inside groups (for "On your sheets").
-function libraryIds(project) {
+function libraryIds(project: any) {
   const ids = new Set(),
-    walk = list => {
+    walk = (list: any) => {
       for (const i of list || []) {
         if (typeof i.libraryId === 'string') ids.add(i.libraryId);
         walk(i.children);
@@ -254,7 +256,7 @@ function libraryIds(project) {
   walk(project?.items);
   return [...ids].slice(0, 500);
 }
-function meta(project, modified = new Date().toISOString()) {
+function meta(project: any, modified = new Date().toISOString()) {
   return {
     id: project.id,
     name: project.name,
@@ -270,7 +272,7 @@ function meta(project, modified = new Date().toISOString()) {
     recent: modified
   };
 }
-function safeLegacy(root, relative) {
+function safeLegacy(root: string, relative: string) {
   const file = path.join(root, relative),
     stat = fs.lstatSync(file);
   if (
@@ -282,12 +284,12 @@ function safeLegacy(root, relative) {
   if (stat.size > MAX) throw Error('Legacy file exceeds the existing 160 MB limit.');
   return { raw: JSON.parse(fs.readFileSync(file, 'utf8')), stat };
 }
-function sheet(raw) {
+function sheet(raw: any) {
   if (raw?.format !== 'slotforge-decals-sheet' || ![1, 2].includes(raw.version))
     throw Error('Unsupported saved sheet.');
   return { ...raw, project: DM.validateProject(raw.project) };
 }
-function migrate(root, file) {
+function migrate(root: string, file: string) {
   const temp = file + '.migration-' + crypto.randomUUID(),
     db = connection(temp, true);
   let published = false;
@@ -295,7 +297,7 @@ function migrate(root, file) {
     transaction(db, () => {
       let current = null,
         currentFailed = false,
-        recent = {};
+        recent: Record<string, any> = {};
       try {
         const value = safeLegacy(root, 'Projects/.recent.json').raw;
         if (value && typeof value === 'object' && !Array.isArray(value)) recent = value;
@@ -311,7 +313,11 @@ function migrate(root, file) {
           source = { data: DM.validateWorkspace(raw), stat };
         } catch (e) {
           if (relative === 'workspace.json') currentFailed = true;
-          db.prepare('INSERT INTO migration_issues VALUES(?,?,?)').run(relative, 'workspace', e.message);
+          db.prepare('INSERT INTO migration_issues VALUES(?,?,?)').run(
+            relative,
+            'workspace',
+            (e as Error).message
+          );
           continue;
         }
         const { data, stat } = source,
@@ -343,7 +349,11 @@ function migrate(root, file) {
             const { raw, stat } = safeLegacy(root, relative);
             source = { data: sheet(raw), stat };
           } catch (e) {
-            db.prepare('INSERT INTO migration_issues VALUES(?,?,?)').run(relative, scope, e.message);
+            db.prepare('INSERT INTO migration_issues VALUES(?,?,?)').run(
+              relative,
+              scope,
+              (e as Error).message
+            );
             continue;
           }
           const { data, stat } = source;
@@ -384,8 +394,8 @@ function migrate(root, file) {
 // Half-written copies left when Decals was stopped in the middle of a backup, restore or first
 // start (a crash, a power cut). Their names hold a random id, so they never match real files.
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
-  escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function removeStale(dir, pattern) {
+  escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function removeStale(dir: string, pattern: RegExp) {
   let names;
   try {
     names = fs.readdirSync(dir);
@@ -400,7 +410,7 @@ function removeStale(dir, pattern) {
 }
 // Runs whenever the database is opened; storage calls run one at a time, so none of these files
 // can belong to a backup or restore that is still running.
-function tidy(root) {
+function tidy(root: string) {
   removeStale(
     root,
     new RegExp(
@@ -417,7 +427,7 @@ function tidy(root) {
   );
   removeStale(path.join(root, 'Backups'), new RegExp('\\.sfdbbackup\\.' + UUID + '\\.tmp$'));
 }
-function initialize(root, migrateMissing = true) {
+function initialize(root: string, migrateMissing = true) {
   fs.mkdirSync(root, { recursive: true });
   const real = fs.realpathSync(root);
   for (const folder of ['Projects', 'Projects/History', 'Library', 'Backups', 'Exports']) {
@@ -431,7 +441,7 @@ function initialize(root, migrateMissing = true) {
   if (migrateMissing && !fs.existsSync(file)) migrate(root, file);
   return file;
 }
-function validateRecord(row, value) {
+function validateRecord(row: SqlRow, value: any) {
   if (row.scope === 'decals') {
     require('./catalog.cjs').validateDecal(value);
     return;
@@ -444,9 +454,9 @@ function validateRecord(row, value) {
   else if (['projects', 'history'].includes(row.scope)) sheet(value);
   else throw Error('Invalid saved record type.');
 }
-function verifyAll(db) {
+function verifyAll(db: DB) {
   if (
-    db.prepare('PRAGMA quick_check').get().quick_check !== 'ok' ||
+    db.prepare('PRAGMA quick_check').get()!.quick_check !== 'ok' ||
     db.prepare('PRAGMA foreign_key_check').all().length
   )
     throw Error('Database integrity check failed.');
@@ -454,8 +464,9 @@ function verifyAll(db) {
     if (hash(row.json) !== row.hash) throw Error('Saved document integrity check failed.');
     const document = JSON.parse(row.json);
     if (!Array.isArray(document.refs)) throw Error('Invalid saved references.');
-    const expectedAssets = [...new Set(document.refs.filter(r => r.asset).map(r => r.asset))].sort(),
-      expectedDocuments = [...new Set(document.refs.filter(r => r.document).map(r => r.document))].sort();
+    const refs: { asset?: string; document?: string }[] = document.refs,
+      expectedAssets = [...new Set(refs.filter(r => r.asset).map(r => r.asset))].sort(),
+      expectedDocuments = [...new Set(refs.filter(r => r.document).map(r => r.document))].sort();
     assert.deepEqual(
       db
         .prepare('SELECT asset FROM asset_links WHERE document=? ORDER BY asset')
@@ -483,20 +494,20 @@ function verifyAll(db) {
   for (const row of db.prepare('SELECT hash,value FROM assets').iterate())
     if (hash(row.value) !== row.hash) throw Error('Asset integrity check failed.');
 }
-function token(db, row) {
+function token(db: DB, row: SqlRow) {
   return state(db, 'identity') + ':' + row.revision + ':' + row.document;
 }
-function workspaceRead(db) {
+function workspaceRead(db: DB) {
   const row = db.prepare("SELECT * FROM records WHERE scope='workspace' AND key='current'").get();
   return {
     data: row ? DM.validateWorkspace(unpack(db, row.document)) : null,
     recovered: state(db, 'recovered') === 'true',
     stamp: row ? token(db, row) : state(db, 'identity') + ':empty',
-    libraryCount: db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get().n,
+    libraryCount: db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get()!.n,
     warnings: db.prepare('SELECT file,message FROM migration_issues').all()
   };
 }
-function workspaceSave(db, { data, expected }) {
+function workspaceSave(db: DB, { data, expected }: any) {
   const valid = DM.validateWorkspace(data);
   valid.libraryMode = 'external';
   if (valid.library.length || valid.libraryFonts.length)
@@ -534,7 +545,7 @@ function workspaceSave(db, { data, expected }) {
     return { stamp: token(db, row) };
   });
 }
-function list(db, { scope = 'projects', projectId }: { scope?: string; projectId?: string } = {}) {
+function list(db: DB, { scope = 'projects', projectId }: { scope?: string; projectId?: string } = {}) {
   if (!['projects', 'history', 'workspace'].includes(scope)) throw Error('Invalid project list.');
   let entries = db
     .prepare('SELECT * FROM records WHERE scope=?')
@@ -555,10 +566,10 @@ function list(db, { scope = 'projects', projectId }: { scope?: string; projectId
   entries.sort((a, b) => b.recent.localeCompare(a.recent) || a.file.localeCompare(b.file));
   return {
     entries,
-    unreadable: db.prepare('SELECT count(*) n FROM migration_issues WHERE scope=?').get(scope).n
+    unreadable: db.prepare('SELECT count(*) n FROM migration_issues WHERE scope=?').get(scope)!.n
   };
 }
-function entryFile(entry) {
+function entryFile(entry: any) {
   if (
     !['projects', 'history', 'workspace'].includes(entry?.scope) ||
     typeof entry.file !== 'string' ||
@@ -569,7 +580,7 @@ function entryFile(entry) {
 }
 // The stored thumbnail of a saved sheet, read without unpacking the sheet itself. Null when the
 // sheet has none (imported sheets) or the entry is stale; the library then renders one.
-function thumbnail(db, { entry }) {
+function thumbnail(db: DB, { entry }: any) {
   entryFile(entry);
   const row = db.prepare('SELECT * FROM records WHERE scope=? AND key=?').get(entry.scope, entry.file);
   if (!row || (entry.stamp && entry.stamp !== token(db, row))) return null;
@@ -582,7 +593,7 @@ function thumbnail(db, { entry }) {
   const png = readAsset(db, ref.asset);
   return png.length < 2e6 && /^data:image\/png;base64,[A-Za-z\d+/=]+$/.test(png) ? png : null;
 }
-function read(db, { entry, remember = false }) {
+function read(db: DB, { entry, remember = false }: any) {
   entryFile(entry);
   const row = db.prepare('SELECT * FROM records WHERE scope=? AND key=?').get(entry.scope, entry.file);
   if (!row) throw Error('This saved sheet is unavailable. Refresh the library.');
@@ -612,7 +623,7 @@ function read(db, { entry, remember = false }) {
     modified: JSON.parse(row.metadata).modified
   };
 }
-function saveSheet(db, { project, thumbnail }: { project: any; thumbnail?: any }, failAt?: unknown) {
+function saveSheet(db: DB, { project, thumbnail }: { project: any; thumbnail?: any }, failAt?: unknown) {
   const p = DM.validateProject(project),
     key = filename(p.id),
     data = {
@@ -644,7 +655,7 @@ function saveSheet(db, { project, thumbnail }: { project: any; thumbnail?: any }
 }
 // Deleting a sheet keeps it: its last saved state moves into its history, marked as deleted, so
 // Workshop → Recover can open it again. Its earlier versions stay in history too.
-function deleteSheet(db, { id, stamp }) {
+function deleteSheet(db: DB, { id, stamp }: any) {
   if (typeof id !== 'string' || id.length > 200) throw Error('Invalid sheet.');
   const rows = db
     .prepare("SELECT * FROM records WHERE scope='projects' AND json_extract(metadata,'$.id')=?")
@@ -663,19 +674,19 @@ function deleteSheet(db, { id, stamp }) {
   for (const row of rows) db.prepare("DELETE FROM records WHERE scope='projects' AND key=?").run(row.key);
   return true;
 }
-function stats(db, file) {
+function stats(db: DB, file: string) {
   return {
     bytes: fs.statSync(file).size,
-    assets: db.prepare('SELECT count(*) n FROM assets').get().n,
-    assetBytes: db.prepare('SELECT coalesce(sum(length(value)),0) n FROM assets').get().n,
-    decals: db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get().n,
+    assets: db.prepare('SELECT count(*) n FROM assets').get()!.n,
+    assetBytes: db.prepare('SELECT coalesce(sum(length(value)),0) n FROM assets').get()!.n,
+    decals: db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get()!.n,
     sheets: db
       .prepare("SELECT count(DISTINCT json_extract(metadata,'$.id')) n FROM records WHERE scope='projects'")
-      .get().n,
-    history: db.prepare("SELECT count(*) n FROM records WHERE scope='history'").get().n
+      .get()!.n,
+    history: db.prepare("SELECT count(*) n FROM records WHERE scope='history'").get()!.n
   };
 }
-function backup(db, file, destination) {
+function backup(db: DB, file: string, destination: string) {
   destination = path.resolve(destination);
   if (!destination.endsWith('.sfdbbackup') || destination === path.resolve(file))
     throw Error('Choose a separate .sfdbbackup file.');
@@ -706,7 +717,7 @@ function backup(db, file, destination) {
     } catch {}
   }
 }
-function restore(root, source) {
+function restore(root: string, source: string) {
   source = path.resolve(source);
   const file = path.join(root, FILE);
   if (source === path.resolve(file)) throw Error('Choose a separate backup file.');
@@ -806,14 +817,14 @@ function execute(root: string, method: string, args: any = {}) {
 // the database for every call. Checks run once when it opens; any error closes it so the next call
 // starts fresh, and restore always works on closed files.
 const sessions = new Map();
-function closeSession(root) {
+function closeSession(root: string) {
   const open = sessions.get(root);
   sessions.delete(root);
   try {
     open?.db.close();
   } catch {}
 }
-function session(root, method, args = {}) {
+function session(root: string, method: string, args = {}) {
   if (method === 'close') return void closeSession(root);
   if (method === 'restore') {
     closeSession(root);
@@ -842,7 +853,7 @@ function session(root, method, args = {}) {
     throw e;
   }
 }
-function run(db, file: string, method: string, args: any = {}) {
+function run(db: DB, file: string, method: string, args: any = {}) {
   const catalog: typeof import('./catalog.cjs') = require('./catalog.cjs');
   if (method.startsWith('catalog-')) return catalog.execute(db, method.slice(8), args);
   if (method === 'legacy-restore') return catalog.restoreLegacy(db, file, args);

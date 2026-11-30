@@ -5,8 +5,11 @@
     "noEmit": true,
     "target": "ES2023",
     "skipLibCheck": true,
-    "strict": false,
     "types": [],
-    "erasableSyntaxOnly": true
+    "erasableSyntaxOnly": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "useUnknownInCatchVariables": false
   }
 }

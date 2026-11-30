@@ -15,7 +15,7 @@ async function convert({
   if (!['eps', 'pdf'].includes(format) || !bytes?.length || bytes.length > 25 * 1024 * 1024)
     throw Error('Choose an EPS or PDF smaller than 25 MB.');
   let input = Buffer.from(bytes),
-    temp;
+    temp: string | undefined;
   try {
     if (format === 'eps') {
       if (

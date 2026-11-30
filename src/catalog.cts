@@ -7,42 +7,42 @@ const DM: typeof import('../renderer/model.js') = require('../renderer/model.js'
   S: typeof import('./sqlite-store.cjs') = require('./sqlite-store.cjs');
 const MAX = 160e6,
   PAGE = 60;
-const normalize = value =>
+const normalize = (value: any) =>
   String(value || '')
     .normalize('NFKC')
     .toLowerCase();
-function indexMetadata(m) {
+function indexMetadata(m: any) {
   return {
     ...m,
     sortName: normalize(m.name).replace(/\d+/g, n => n.padStart(20, '0')),
     search: normalize([m.name, m.tags, m.creator].filter(Boolean).join(' '))
   };
 }
-function indexes(db) {
+function indexes(db: DB) {
   db.exec(`CREATE INDEX IF NOT EXISTS catalog_name ON records(scope,json_extract(metadata,'$.sortName'),key);
  CREATE INDEX IF NOT EXISTS catalog_added ON records(scope,json_extract(metadata,'$.added'),key);
  CREATE INDEX IF NOT EXISTS catalog_updated ON records(scope,json_extract(metadata,'$.updated'),key);
  CREATE INDEX IF NOT EXISTS catalog_identity ON records(scope,json_extract(metadata,'$.id'),json_extract(metadata,'$.modified'),key);`);
 }
-function validateDecal(value) {
+function validateDecal(value: any) {
   if (!value?.decal) throw Error('Invalid saved decal.');
   const valid = DM.validateLibrary([value.decal], value.fonts || []);
   return { decal: valid.library[0], fonts: valid.libraryFonts };
 }
 // Tags are typed as "Sponsors, Team Forge". tagKey holds them lower-case between commas, so one tag
 // is found with LIKE '%,sponsors,%'.
-const tagList = tags => {
+const tagList = (tags: any) => {
   const seen = new Map();
   for (const t of String(tags || '').split(','))
     if (t.trim() && !seen.has(normalize(t.trim()))) seen.set(normalize(t.trim()), t.trim().slice(0, 60));
   return [...seen.values()].slice(0, 30);
 };
-const tagKey = tags =>
+const tagKey = (tags: any) =>
   ',' +
   tagList(tags)
     .map(t => normalize(t) + ',')
     .join('');
-function decalMeta(d) {
+function decalMeta(d: any) {
   return {
     id: d.id,
     name: d.name,
@@ -58,7 +58,7 @@ function decalMeta(d) {
     updated: d.updated
   };
 }
-function writeDecal(db, value) {
+function writeDecal(db: DB, value: any) {
   const v = validateDecal(value);
   if (Buffer.byteLength(JSON.stringify(v)) > MAX) throw Error('Decal exceeds 160 MB.');
   // Favourite and last use belong to this library, not to the artwork: keep them across saves.
@@ -71,9 +71,9 @@ function writeDecal(db, value) {
   });
 }
 // Runs fn in one transaction, or inside the one already open.
-const batch = (db, fn) => (db.isTransaction ? fn() : S.transaction(db, fn));
+const batch = (db: any, fn: () => any) => (db.isTransaction ? fn() : S.transaction(db, fn));
 // Libraries saved before tag shelves get their tag keys on first use.
-function backfillTags(db) {
+function backfillTags(db: DB) {
   const rows = db
     .prepare(
       "SELECT key,metadata FROM records WHERE scope='decals' AND json_extract(metadata,'$.tagKey') IS NULL"
@@ -90,7 +90,7 @@ function backfillTags(db) {
   });
 }
 // The shelves of the Decal Library: every tag with its count, favourites, recently used and kinds.
-function shelves(db) {
+function shelves(db: DB) {
   backfillTags(db);
   const tags = new Map<string, { tag: string; count: number }>(),
     out: {
@@ -129,7 +129,7 @@ function shelves(db) {
 }
 // Favourite, and the moment a decal was last added to a sheet. Only the index changes, so the
 // decal's stamp stays valid.
-function mark(db, args) {
+function mark(db: DB, args: any) {
   return S.transaction(db, () => {
     const row = decalRow(db, args?.id),
       m = JSON.parse(row.metadata);
@@ -146,7 +146,7 @@ function mark(db, args) {
   });
 }
 // Saved sheets that hold a copy of this decal (latest version of each sheet only).
-function usedOn(db, args) {
+function usedOn(db: DB, args: any) {
   const id = String(args?.id || '');
   if (!id || id.length > 1000) throw Error('Invalid decal identity.');
   const missing = db
@@ -176,14 +176,14 @@ function usedOn(db, args) {
     updated: e.updated
   }));
 }
-function count(db) {
-  return db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get().n;
+function count(db: DB) {
+  return db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get()!.n;
 }
-function lean(data) {
+function lean(data: any) {
   const result = DM.validateWorkspace({ ...data, library: [], libraryFonts: [], libraryMode: 'external' });
   return result;
 }
-function replace(db, data) {
+function replace(db: DB, data: any) {
   if (data.library.length > 1000)
     throw Error(
       'Legacy workspace backups support up to 1,000 decals. Use a complete database backup for larger libraries.'
@@ -216,8 +216,8 @@ function replace(db, data) {
   p.fonts = [...new Map([...used, ...p.fonts].map(f => [f.family, f])).values()];
   return lean({ ...data, project: p });
 }
-function upgrade(db, file, keepBackup = true) {
-  if (db.prepare('PRAGMA user_version').get().user_version === 2) return;
+function upgrade(db: DB, file: string, keepBackup = true) {
+  if (db.prepare('PRAGMA user_version').get()!.user_version === 2) return;
   if (keepBackup)
     S.backup(
       db,
@@ -246,10 +246,10 @@ function upgrade(db, file, keepBackup = true) {
     db.exec('PRAGMA user_version=2');
   });
 }
-function rowMeta(db, row) {
+function rowMeta(db: DB, row: SqlRow) {
   return { ...JSON.parse(row.metadata), scope: row.scope, file: row.key, stamp: S.token(db, row) };
 }
-function query(db, args: any = {}) {
+function query(db: DB, args: any = {}) {
   const { scope = 'decals', search = '', sort = 'added', filter = 'all', projectId, excludeId } = args;
   if (!['decals', 'projects', 'history', 'workspace', 'deleted'].includes(scope))
     throw Error('Invalid library.');
@@ -264,7 +264,7 @@ function query(db, args: any = {}) {
     offset > 1e7
   )
     throw Error('Invalid library page.');
-  const fields = {
+  const fields: Record<string, string> = {
     name: "json_extract(metadata,'$.sortName') ASC",
     'name-desc': "json_extract(metadata,'$.sortName') DESC",
     added: "json_extract(metadata,'$.added') DESC",
@@ -323,7 +323,7 @@ function query(db, args: any = {}) {
     else throw Error('Invalid library filter.');
   }
   const clause = where.join(' AND '),
-    total = db.prepare('SELECT count(*) n FROM records WHERE ' + clause).get(...params).n;
+    total = db.prepare('SELECT count(*) n FROM records WHERE ' + clause).get(...params)!.n;
   const rows = db
     .prepare(
       `SELECT key,scope,metadata,revision,document FROM records WHERE ${clause} ORDER BY ${fields[sort]},key ASC LIMIT ? OFFSET ?`
@@ -339,10 +339,10 @@ function query(db, args: any = {}) {
     // Deleted sheets live in the history records.
     unreadable: db
       .prepare('SELECT count(*) n FROM migration_issues WHERE scope=?')
-      .get(scope === 'deleted' ? 'history' : scope).n
+      .get(scope === 'deleted' ? 'history' : scope)!.n
   };
 }
-function decalRow(db, entry) {
+function decalRow(db: DB, entry: any) {
   const id = typeof entry === 'string' ? entry : entry?.id;
   if (typeof id !== 'string' || id.length > 1000) throw Error('Invalid decal identity.');
   const row = db.prepare("SELECT * FROM records WHERE scope='decals' AND key=?").get(id);
@@ -351,11 +351,11 @@ function decalRow(db, entry) {
     throw Error('This decal changed. Refresh the library before using it.');
   return row;
 }
-function readDecal(db, entry) {
+function readDecal(db: DB, entry: any) {
   const row = decalRow(db, entry);
   return { ...validateDecal(S.unpack(db, row.document)), entry: rowMeta(db, row) };
 }
-function save(db, args) {
+function save(db: DB, args: any) {
   return S.transaction(db, () => {
     const value = validateDecal(args),
       id = value.decal.id;
@@ -376,7 +376,7 @@ function save(db, args) {
     return rowMeta(db, writeDecal(db, value));
   });
 }
-function importDecals(db, args) {
+function importDecals(db: DB, args: any) {
   if (!Array.isArray(args.decals) || !args.decals.length || args.decals.length > 500)
     throw Error('Import 1–500 decals at a time.');
   if (Buffer.byteLength(JSON.stringify(args)) > MAX) throw Error('Import exceeds 160 MB.');
@@ -391,7 +391,7 @@ function importDecals(db, args) {
     });
   });
 }
-function mergeFonts(target, incoming) {
+function mergeFonts(target: any, incoming: any) {
   for (const font of incoming) {
     const previous = target.get(font.family);
     if (previous && previous.data !== font.data)
@@ -402,13 +402,13 @@ function mergeFonts(target, incoming) {
   }
   if (target.size > 30) throw Error('A portable file supports up to 30 embedded fonts. Export fewer items.');
 }
-function checkedJSON(value) {
+function checkedJSON(value: any) {
   const body = JSON.stringify(value);
   if (Buffer.byteLength(body) > MAX)
     throw Error('Export exceeds 160 MB. Select fewer items or use a complete backup.');
   return body;
 }
-function exportSelected(db, { kind, entries, current }) {
+function exportSelected(db: DB, { kind, entries, current }: any) {
   const max = kind === 'decals' ? 500 : 100;
   if (
     !['decals', 'sheets'].includes(kind) ||
@@ -417,7 +417,7 @@ function exportSelected(db, { kind, entries, current }) {
     entries.length > max
   )
     throw Error('Select 1–' + max + ' items per export.');
-  const values = [],
+  const values: SheetProject[] = [],
     fonts = new Map();
   let bytes = 0;
   for (const entry of entries) {
@@ -436,7 +436,7 @@ function exportSelected(db, { kind, entries, current }) {
   }
   return checkedJSON(kind === 'decals' ? DM.pack(values, [...fonts.values()]) : SheetFiles.pack(values));
 }
-function exportLegacy(db, { data }) {
+function exportLegacy(db: DB, { data }: any) {
   if (count(db) > 1000)
     throw Error(
       'Legacy workspace backups support up to 1,000 decals. Use Export Complete Backup for your full library.'
@@ -459,7 +459,7 @@ function exportLegacy(db, { data }) {
   result.libraryFonts = [...fonts.values()];
   return checkedJSON(result);
 }
-function restoreLegacy(db, file, { data, expected }) {
+function restoreLegacy(db: DB, file: string, { data, expected }: any) {
   const valid = DM.validateWorkspace(data);
   if (valid.library.length > 1000 || Buffer.byteLength(JSON.stringify(valid)) > MAX)
     throw Error('Legacy backup exceeds supported limits.');
@@ -481,7 +481,7 @@ function restoreLegacy(db, file, { data, expected }) {
     return S.workspaceRead(db);
   });
 }
-function execute(db, method, args) {
+function execute(db: DB, method: string, args: any) {
   switch (method) {
     case 'query':
       return query(db, args);

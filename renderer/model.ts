@@ -30,7 +30,10 @@ var DM = (() => {
   const esc = (s: unknown): string =>
     String(s ?? '').replace(
       /[&<>"']/g,
-      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+      c =>
+        (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[
+          c
+        ]
     );
   const PAGE_SIZES = Object.freeze({
     a4: Object.freeze({ label: 'A4', w: 210, h: 297 }),
@@ -58,7 +61,7 @@ var DM = (() => {
     }
     if (typeof key !== 'string' || !Object.hasOwn(PAGE_SIZES, key))
       throw Error('Unsupported sheet size. Choose A4, A5, US Letter, Photo 4×6 in or a custom size.');
-    return PAGE_SIZES[key];
+    return PAGE_SIZES[key as keyof typeof PAGE_SIZES];
   }
   const size = (p: {
     pageSize?: string;
@@ -81,8 +84,8 @@ var DM = (() => {
     'modern-prototype': Object.freeze({ label: 'Modern endurance prototype', length: 5100 }),
     'stock-car': Object.freeze({ label: 'Stock car', length: 4912 })
   });
-  const fileVersion = p => (pageFormat(p) === PAGE_SIZES.a4 ? 1 : 2);
-  const proofBars = p => {
+  const fileVersion = (p: SheetProject) => (pageFormat(p) === PAGE_SIZES.a4 ? 1 : 2);
+  const proofBars = (p: SheetProject) => {
     const s = size(p);
     return { x: s.w >= 120 ? 100 : 50, y: s.h >= 120 ? 100 : 50 };
   };
@@ -132,14 +135,15 @@ var DM = (() => {
   // Accumulate actual child geometry through every group transform. Include the
   // design frame too, so intentionally empty margins retain their physical size.
   function polygons(item: SheetItem): { x: number; y: number }[][] {
-    const out = [];
-    const visit = (i, parent) => {
+    const out: { x: number; y: number }[][] = [];
+    type Point = { x: number; y: number };
+    const visit = (i: SheetItem, parent: (p: Point) => Point) => {
       const a = ((i.rotation || 0) * Math.PI) / 180,
         c = Math.cos(a),
         s = Math.sin(a),
         cx = i.x + i.w / 2,
         cy = i.y + i.h / 2;
-      const point = (x, y) =>
+      const point = (x: number, y: number) =>
         parent({
           x: cx + (x - i.w / 2) * c - (y - i.h / 2) * s,
           y: cy + (x - i.w / 2) * s + (y - i.h / 2) * c
@@ -153,7 +157,7 @@ var DM = (() => {
         ].map(([x, y]) => point(x, y))
       );
       if (i.kind === 'group')
-        for (const child of i.children)
+        for (const child of i.children!)
           visit(child, p =>
             point(
               ((i.flipX ? i.baseW - p.x : p.x) * i.w) / i.baseW,
@@ -227,7 +231,7 @@ var DM = (() => {
     );
   }
   function containsSlice(i: SheetItem): boolean {
-    return i.kind === 'slice' || (i.kind === 'group' && i.children.some(containsSlice));
+    return i.kind === 'slice' || (i.kind === 'group' && i.children!.some(containsSlice));
   }
   function group(items: SheetItem[]): SheetItem {
     if (!items.length || items.some(i => i.page !== items[0].page))
@@ -255,22 +259,22 @@ var DM = (() => {
   // A slice's ink field is a summary, so bake a group override into its
   // contents before validation. Existing white-only artwork must stay off
   // the colour plate when adding white backing.
-  function inheritInk(i, ink) {
+  function inheritInk(i: SheetItem, ink: string) {
     if (i.kind === 'slice') {
-      i.children.forEach(c => inheritInk(c, ink));
-      i.ink = i.children.some(hasWhite) ? 'colour-white' : 'colour';
+      i.children!.forEach(c => inheritInk(c, ink));
+      i.ink = i.children!.some(hasWhite) ? 'colour-white' : 'colour';
     } else i.ink = ink === 'white-only' || i.ink === 'white-only' ? 'white-only' : ink;
     return i;
   }
   function fitPlacement(i: SheetItem, p: SheetProject): { x: number; y: number } {
     const b = bounds(i),
       s = size(p);
-    const clamp = (position, length, paper) => {
+    const clamp = (position: number, length: number, paper: number) => {
       const margin = length <= paper - 2 * p.margin ? p.margin : 0;
       return Math.max(margin, Math.min(position, Math.max(margin, paper - margin - length)));
     };
     // Round to a nanometre so float noise (e.g. 215.9 mm Letter) does not leave 1e-14 offsets.
-    const tidy = v => Math.round(v * 1e6) / 1e6;
+    const tidy = (v: number) => Math.round(v * 1e6) / 1e6;
     return { x: tidy(clamp(b.x, b.w, s.w) + (i.x - b.x)), y: tidy(clamp(b.y, b.h, s.h) + (i.y - b.y)) };
   }
   // First free position inside the margins, scanning rows top-left to bottom-right and
@@ -290,7 +294,7 @@ var DM = (() => {
       boxes = others.map(bounds),
       eps = 1e-6;
     if (b.w > s.w - 2 * m + eps || b.h > s.h - 2 * m + eps) return null;
-    const first = fromY > m ? m + Math.floor(fromY - m + eps) : m;
+    const first = fromY !== undefined && fromY > m ? m + Math.floor(fromY - m + eps) : m;
     for (let y = first; y + b.h <= s.h - m + eps; y += 1) {
       let x = m;
       while (x + b.w <= s.w - m + eps) {
@@ -306,7 +310,7 @@ var DM = (() => {
   function ungroup(g: SheetItem): SheetItem[] {
     if (g.locked) throw Error('Unlock this group before ungrouping.');
     if (g.opacity > 0 && g.opacity < 1) {
-      const bs = g.children.map(bounds);
+      const bs = g.children!.map(bounds);
       for (let a = 0; a < bs.length; a++)
         for (let b = a + 1; b < bs.length; b++)
           if (overlaps(bs[a], bs[b]))
@@ -318,7 +322,7 @@ var DM = (() => {
     if (Math.abs(g.w / g.baseW - g.h / g.baseH) > 0.0001)
       throw Error('Restore the group’s original proportions before ungrouping.');
     const k = g.w / g.baseW;
-    return g.children.map(i => {
+    return g.children!.map(i => {
       const child = {
         ...clone(i),
         id: uid(),
@@ -377,10 +381,10 @@ var DM = (() => {
   }
   function warnings(p: SheetProject) {
     const s = size(p),
-      out = [],
+      out: { id: string; other?: string; type: string; text: string }[] = [],
       boxes = new Map(p.items.map(i => [i, bounds(i)] as const));
     for (const i of p.items) {
-      const b = boxes.get(i);
+      const b = boxes.get(i)!;
       if (
         b.x < p.margin - 0.001 ||
         b.y < p.margin - 0.001 ||
@@ -409,10 +413,10 @@ var DM = (() => {
     }
     // Only decals on the same page can be too close: compare within each page (same order as
     // comparing every pair, a fraction of the work on a sheet with several pages).
-    const byPage = new Map();
+    const byPage = new Map<number, SheetItem[]>();
     for (const i of p.items) {
       if (!byPage.has(i.page)) byPage.set(i.page, []);
-      byPage.get(i.page).push(i);
+      byPage.get(i.page)!.push(i);
     }
     const later = new Map();
     for (const list of byPage.values()) list.forEach((i, n) => later.set(i, [list, n + 1]));
@@ -420,7 +424,7 @@ var DM = (() => {
       const [list, from] = later.get(x);
       for (let b = from; b < list.length; b++) {
         const y = list[b];
-        if (overlaps(boxes.get(x), boxes.get(y), p.gap))
+        if (overlaps(boxes.get(x)!, boxes.get(y)!, p.gap))
           out.push({
             id: x.id,
             other: y.id,
@@ -433,11 +437,12 @@ var DM = (() => {
     return out;
   }
   function hasWhite(i: SheetItem): boolean {
-    return i.ink !== 'colour' || (['group', 'slice'].includes(i.kind) && i.children.some(hasWhite));
+    return i.ink !== 'colour' || (['group', 'slice'].includes(i.kind) && i.children!.some(hasWhite));
   }
-  function rasters(i, kx = 1, ky = 1) {
+  /** The print resolution (ppi) of every bitmap in a decal, groups and slices included. */
+  function rasters(i: SheetItem, kx = 1, ky = 1): { ppi: number }[] {
     if (i.kind === 'group' || i.kind === 'slice')
-      return i.children.flatMap(c => rasters(c, (kx * i.w) / i.baseW, (ky * i.h) / i.baseH));
+      return i.children!.flatMap(c => rasters(c, (kx * i.w) / i.baseW, (ky * i.h) / i.baseH));
     if (i.kind === 'image')
       return [{ ppi: Math.min((i.pixelsW / (i.w * kx)) * 25.4, (i.pixelsH / (i.h * ky)) * 25.4) }];
     return [];
@@ -451,7 +456,7 @@ var DM = (() => {
           ? 'Traced vector'
           : 'Vector';
     if (i.kind === 'group' || i.kind === 'slice') {
-      const types = new Set<string>(i.children.map(artworkType));
+      const types = new Set<string>(i.children!.map(artworkType));
       if (types.size === 1) return [...types][0];
       if (types.has('Mixed raster / vector') || types.has('Raster')) return 'Mixed raster / vector';
       return 'Vector + traced';
@@ -461,7 +466,7 @@ var DM = (() => {
   // Image and font data URLs are checked once: every change validates the whole project, and the
   // regex over megabytes of base64 cost about 1 ms per MB each time. Clones share these strings.
   const checked = new Set();
-  const checkedURL = (pattern, s) => {
+  const checkedURL = (pattern: RegExp, s: unknown) => {
     if (typeof s !== 'string') return false;
     if (checked.has(s)) return true;
     if (!pattern.test(s)) return false;
@@ -469,8 +474,8 @@ var DM = (() => {
     checked.add(s);
     return true;
   };
-  const isImageURL = s => checkedURL(/^data:image\/(png|jpeg|webp);base64,[A-Za-z\d+/=]+$/, s),
-    isFontURL = s => checkedURL(/^data:font\/(ttf|otf|woff|woff2);base64,[A-Za-z\d+/=]+$/, s);
+  const isImageURL = (s: unknown) => checkedURL(/^data:image\/(png|jpeg|webp);base64,[A-Za-z\d+/=]+$/, s),
+    isFontURL = (s: unknown) => checkedURL(/^data:font\/(ttf|otf|woff|woff2);base64,[A-Za-z\d+/=]+$/, s);
   function validateItem(raw: any, depth = 0): SheetItem {
     if (
       depth > 8 ||
@@ -519,7 +524,7 @@ var DM = (() => {
         throw Error('Invalid decal group.');
       i.baseW = number(i.baseW, 0.1, 1000);
       i.baseH = number(i.baseH, 0.1, 1000);
-      i.children = i.children.map(c => validateItem(c, depth + 1));
+      i.children = i.children.map((c: unknown) => validateItem(c, depth + 1));
       if (i.kind === 'slice') i.ink = i.children.some(hasWhite) ? 'colour-white' : 'colour';
     }
     if (i.curve !== undefined) {
@@ -549,7 +554,7 @@ var DM = (() => {
       if (i.strokeWidth > Math.min(i.w, i.h)) throw Error('Outline thickness must fit inside the shape.');
       if (!Array.isArray(i.points) || i.points.length < 3 || i.points.length > 64)
         throw Error('Invalid polygon.');
-      i.points = i.points.map(p => {
+      i.points = i.points.map((p: unknown) => {
         if (!Array.isArray(p) || p.length !== 2) throw Error('Invalid polygon point.');
         return p.map(n => number(n, 0, 1, 'Polygon point'));
       });
@@ -559,7 +564,7 @@ var DM = (() => {
       if (!Array.isArray(i.pathContours) || !i.pathContours.length || i.pathContours.length > 200)
         throw Error('Invalid path contours.');
       let count = 0;
-      i.pathContours = i.pathContours.map(c => {
+      i.pathContours = i.pathContours.map((c: any) => {
         if (
           !c ||
           typeof c.closed !== 'boolean' ||
@@ -570,7 +575,7 @@ var DM = (() => {
           throw Error('A path needs 2–2,048 points.');
         return {
           closed: c.closed,
-          nodes: c.nodes.map(n =>
+          nodes: c.nodes.map((n: any) =>
             Object.fromEntries(
               ['p', 'i', 'o'].map(k => {
                 if (!n || !Array.isArray(n[k]) || n[k].length !== 2)
@@ -676,7 +681,7 @@ var DM = (() => {
         throw Error('Prepared image dimensions do not match its crop.');
     } else if (i.imageEdits) throw Error('Image preparation needs its retained original.');
     if (i.carPositions) {
-      const positions = {};
+      const positions: Record<string, { x: number; y: number }> = {};
       for (const view of ['side', 'top'])
         if (i.carPositions[view])
           positions[view] = {
@@ -714,7 +719,7 @@ var DM = (() => {
     p.gap = number(p.gap, 0, 30, 'Cutting gap');
     p.pages = number(p.pages, 1, 50, 'Pages');
     if (!Number.isInteger(p.pages)) throw Error('Invalid page count.');
-    p.items = p.items.map(i => validateItem(i));
+    p.items = p.items.map((i: unknown) => validateItem(i));
     const ids = new Set();
     for (const i of p.items) {
       if (ids.has(i.id) || i.page >= p.pages) throw Error('Duplicate item or invalid page.');
@@ -769,11 +774,11 @@ var DM = (() => {
   const LIMITS = { library: 10000, pack: 500, fonts: 30 };
   function fontsFor(items: SheetItem[], fonts: SheetFont[]): SheetFont[] {
     const families = new Set(),
-      svgs = [];
-    const visit = i => {
+      svgs: string[] = [];
+    const visit = (i: SheetItem) => {
       if (i.kind === 'text') families.add(i.font);
       if (i.kind === 'svg') svgs.push(i.svg);
-      if (['group', 'slice'].includes(i.kind)) i.children.forEach(visit);
+      if (['group', 'slice'].includes(i.kind)) i.children!.forEach(visit);
     };
     items.forEach(visit);
     return [...new Map(fonts.map(f => [f.family, f])).values()].filter(
@@ -835,7 +840,7 @@ var DM = (() => {
     const p = validateProject({ ...project(), fonts: raw.fonts || [] });
     return {
       fonts: p.fonts,
-      decals: raw.decals.map(d => ({
+      decals: raw.decals.map((d: any) => ({
         id: uid(),
         name: String(d.name || 'Imported decal').slice(0, 160),
         tags: String(d.tags || '').slice(0, 300),

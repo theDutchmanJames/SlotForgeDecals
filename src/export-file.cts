@@ -27,7 +27,7 @@ async function writeExport(
     const stat = await fs.lstat(destination);
     if (!stat.isFile() || stat.isSymbolicLink()) throw Error('Choose a regular export file.');
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   const temp = destination + '.' + crypto.randomUUID() + '.tmp';
   try {

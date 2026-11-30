@@ -9,15 +9,18 @@
     "moduleResolution": "bundler",
     "erasableSyntaxOnly": false,
     "esModuleInterop": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "strictNullChecks": true,
+    "useUnknownInCatchVariables": true,
+    "noImplicitAny": true
   },
   "include": [
     "*.cts",
     "preload.cjs",
-    "update-check.cjs",
     "../renderer/model.ts",
     "../renderer/sheet-files.ts",
     "../types/sheet.d.ts",
-    "../types/model.d.ts"
+    "../types/model.d.ts",
+    "../types/sqlite.d.ts"
   ]
 }
