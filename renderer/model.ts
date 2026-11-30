@@ -1,15 +1,14 @@
-(function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object') module.exports = api;
-  else root.DM = api;
-})(globalThis, () => {
+// The data model: sheets, decals, sizes, checks and portable packs. The window and its workers use it
+// as the global DM; the desktop side and the tests require('../renderer/model.js'), the file built
+// from this one (npm run build).
+var DM = (() => {
   'use strict';
   const uid = () => globalThis.crypto.randomUUID();
   // Copy editable containers without serializing immutable image/font strings.
-  function clone(value) {
+  function clone<T>(value: T): T {
     if (value === null || typeof value !== 'object')
-      return typeof value === 'number' && !Number.isFinite(value) ? null : value;
-    if (Array.isArray(value)) return value.map(v => (v === undefined ? null : clone(v)));
+      return (typeof value === 'number' && !Number.isFinite(value) ? null : value) as T;
+    if (Array.isArray(value)) return value.map(v => (v === undefined ? null : clone(v))) as T;
     const out = {};
     for (const [key, v] of Object.entries(value))
       if (v !== undefined)
@@ -19,16 +18,16 @@
           writable: true,
           configurable: true
         });
-    return out;
+    return out as T;
   }
-  const timestamp = value =>
+  const timestamp = (value: unknown): string | null =>
     typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
-  const number = (v, min, max, label = 'Number') => {
+  const number = (v: unknown, min: number, max: number, label = 'Number'): number => {
     const n = Number(v);
     if (!Number.isFinite(n) || n < min || n > max) throw Error(`${label} must be between ${min} and ${max}.`);
     return n;
   };
-  const esc = s =>
+  const esc = (s: unknown): string =>
     String(s ?? '').replace(
       /[&<>"']/g,
       c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
@@ -41,12 +40,17 @@
   });
   // Custom paper (for odd decal-paper sizes) is stored as portrait width × height in mm.
   const CUSTOM_PAGE = Object.freeze({ min: 50, max: 600 });
-  function customPage(c) {
+  function customPage(c: any): { w: number; h: number } {
     const w = number(c?.w, CUSTOM_PAGE.min, CUSTOM_PAGE.max, 'Custom paper width'),
       h = number(c?.h, CUSTOM_PAGE.min, CUSTOM_PAGE.max, 'Custom paper height');
     return { w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 };
   }
-  function pageFormat(p) {
+  function pageFormat(p: { pageSize?: string; customPage?: any }): {
+    label: string;
+    w: number;
+    h: number;
+    custom?: boolean;
+  } {
     const key = p.pageSize ?? 'a4';
     if (key === 'custom') {
       const c = customPage(p.customPage);
@@ -56,7 +60,11 @@
       throw Error('Unsupported sheet size. Choose A4, A5, US Letter, Photo 4×6 in or a custom size.');
     return PAGE_SIZES[key];
   }
-  const size = p => {
+  const size = (p: {
+    pageSize?: string;
+    customPage?: any;
+    orientation?: string;
+  }): { w: number; h: number } => {
     const s = pageFormat(p);
     return p.orientation === 'landscape' ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
   };
@@ -78,7 +86,7 @@
     const s = size(p);
     return { x: s.w >= 120 ? 100 : 50, y: s.h >= 120 ? 100 : 50 };
   };
-  function project(name = 'Untitled sheet') {
+  function project(name = 'Untitled sheet'): SheetProject {
     return {
       id: uid(),
       name,
@@ -99,12 +107,7 @@
       updated: new Date().toISOString()
     };
   }
-  /**
-   * @param {string} kind
-   * @param {Record<string, any>} [extra]
-   * @returns {SheetItem}
-   */
-  function item(kind, extra = {}) {
+  function item(kind: string, extra: Record<string, any> = {}): SheetItem {
     return {
       id: uid(),
       kind,
@@ -128,7 +131,7 @@
   }
   // Accumulate actual child geometry through every group transform. Include the
   // design frame too, so intentionally empty margins retain their physical size.
-  function polygons(item) {
+  function polygons(item: SheetItem): { x: number; y: number }[][] {
     const out = [];
     const visit = (i, parent) => {
       const a = ((i.rotation || 0) * Math.PI) / 180,
@@ -161,7 +164,7 @@
     visit(item, p => p);
     return out;
   }
-  function bounds(i) {
+  function bounds(i: SheetItem): Box {
     let x = Infinity,
       y = Infinity,
       right = -Infinity,
@@ -175,7 +178,7 @@
       }
     return { x, y, w: right - x, h: bottom - y };
   }
-  function resizeDimensions(i, w, h, proportional = true) {
+  function resizeDimensions(i: SheetItem, w: number, h: number, proportional = true) {
     if (!Number.isFinite(w) || !Number.isFinite(h)) throw Error('Invalid resize.');
     const stroke = i.strokeWidth || 0,
       upper = Math.min(1000 / i.w, proportional ? 1000 / i.h : Infinity, stroke ? 50 / stroke : Infinity),
@@ -187,14 +190,14 @@
       strokeWidth: Math.min(50, stroke * k)
     };
   }
-  function union(items) {
+  function union(items: SheetItem[]): Box {
     const bs = items.map(bounds);
     const x = Math.min(...bs.map(b => b.x)),
       y = Math.min(...bs.map(b => b.y));
     return { x, y, w: Math.max(...bs.map(b => b.x + b.w)) - x, h: Math.max(...bs.map(b => b.y + b.h)) - y };
   }
   // Separating-axis test: a marquee must touch the rotated artwork, not just its bounding box.
-  function intersectsSelection(i, r) {
+  function intersectsSelection(i: SheetItem, r: Box): boolean {
     const box = [
       { x: r.x, y: r.y },
       { x: r.x + r.w, y: r.y },
@@ -214,7 +217,7 @@
       });
     });
   }
-  function overlaps(a, b, gap = 0) {
+  function overlaps(a: Box, b: Box, gap = 0): boolean {
     const epsilon = 0.00001;
     return (
       a.x < b.x + b.w + gap - epsilon &&
@@ -223,10 +226,10 @@
       a.y + a.h + gap > b.y + epsilon
     );
   }
-  function containsSlice(i) {
+  function containsSlice(i: SheetItem): boolean {
     return i.kind === 'slice' || (i.kind === 'group' && i.children.some(containsSlice));
   }
-  function group(items) {
+  function group(items: SheetItem[]): SheetItem {
     if (!items.length || items.some(i => i.page !== items[0].page))
       throw Error('Select artwork on the same page.');
     const retainInk = items.some(containsSlice);
@@ -295,7 +298,7 @@
     }
     return null;
   }
-  function ungroup(g) {
+  function ungroup(g: SheetItem): SheetItem[] {
     if (g.locked) throw Error('Unlock this group before ungrouping.');
     if (g.opacity > 0 && g.opacity < 1) {
       const bs = g.children.map(bounds);
@@ -328,7 +331,7 @@
       return g.ink === 'colour' ? child : inheritInk(child, g.ink);
     });
   }
-  function arrange(p) {
+  function arrange(p: SheetProject) {
     const out = clone(p),
       s = size(p),
       m = p.margin,
@@ -367,10 +370,10 @@
     out.pages = Math.max(1, ...out.items.map(i => i.page + 1));
     return out;
   }
-  function warnings(p) {
+  function warnings(p: SheetProject) {
     const s = size(p),
       out = [],
-      boxes = new Map(p.items.map(i => [i, bounds(i)]));
+      boxes = new Map(p.items.map(i => [i, bounds(i)] as const));
     for (const i of p.items) {
       const b = boxes.get(i);
       if (
@@ -424,7 +427,7 @@
     }
     return out;
   }
-  function hasWhite(i) {
+  function hasWhite(i: SheetItem): boolean {
     return i.ink !== 'colour' || (['group', 'slice'].includes(i.kind) && i.children.some(hasWhite));
   }
   function rasters(i, kx = 1, ky = 1) {
@@ -434,7 +437,7 @@
       return [{ ppi: Math.min((i.pixelsW / (i.w * kx)) * 25.4, (i.pixelsH / (i.h * ky)) * 25.4) }];
     return [];
   }
-  function artworkType(i) {
+  function artworkType(i: SheetItem): string {
     if (i.kind === 'image') return 'Raster';
     if (i.kind === 'svg')
       return i.mixed || /<(?:\w+:)?image\b/i.test(i.svg || '')
@@ -443,7 +446,7 @@
           ? 'Traced vector'
           : 'Vector';
     if (i.kind === 'group' || i.kind === 'slice') {
-      const types = new Set(i.children.map(artworkType));
+      const types = new Set<string>(i.children.map(artworkType));
       if (types.size === 1) return [...types][0];
       if (types.has('Mixed raster / vector') || types.has('Raster')) return 'Mixed raster / vector';
       return 'Vector + traced';
@@ -463,7 +466,7 @@
   };
   const isImageURL = s => checkedURL(/^data:image\/(png|jpeg|webp);base64,[A-Za-z\d+/=]+$/, s),
     isFontURL = s => checkedURL(/^data:font\/(ttf|otf|woff|woff2);base64,[A-Za-z\d+/=]+$/, s);
-  function validateItem(raw, depth = 0) {
+  function validateItem(raw: any, depth = 0): SheetItem {
     if (
       depth > 8 ||
       !raw ||
@@ -688,7 +691,7 @@
     }
     return i;
   }
-  function validateProject(raw) {
+  function validateProject(raw: any): SheetProject {
     if (!raw || !Array.isArray(raw.items) || raw.items.length > 2000)
       throw Error('Invalid sheet project (maximum 2,000 decals).');
     const p = { ...project(), ...clone(raw) };
@@ -746,8 +749,8 @@
   }
   // Print & cut: how each decal is cut out. "shape" follows the artwork's outline,
   // "rect" cuts a rectangle; both are grown by the offset (mm) around the artwork.
-  const CUT_MODES = ['shape', 'rect', 'none'];
-  function cutSettings(raw) {
+  const CUT_MODES: CutSettings['mode'][] = ['shape', 'rect', 'none'];
+  function cutSettings(raw?: any): CutSettings {
     const c = raw && typeof raw === 'object' ? raw : {};
     return {
       mode: CUT_MODES.includes(c.mode) ? c.mode : 'shape',
@@ -756,9 +759,10 @@
       pdfLines: c.pdfLines === true
     };
   }
-  const cutMode = (i, p) => i.cutMode || cutSettings(p.cut).mode;
+  const cutMode = (i: SheetItem, p: SheetProject): CutSettings['mode'] =>
+    i.cutMode || cutSettings(p.cut).mode;
   const LIMITS = { library: 10000, pack: 500, fonts: 30 };
-  function fontsFor(items, fonts) {
+  function fontsFor(items: SheetItem[], fonts: SheetFont[]): SheetFont[] {
     const families = new Set(),
       svgs = [];
     const visit = i => {
@@ -771,7 +775,7 @@
       f => families.has(f.family) || svgs.some(s => s.includes(f.family))
     );
   }
-  function validateLibrary(entries, fonts = []) {
+  function validateLibrary(entries: any[], fonts: SheetFont[] = []) {
     if (!Array.isArray(entries) || entries.length > LIMITS.library)
       throw Error('The library limit is 10,000 decals. Remove a saved decal before adding another.');
     const library = entries.map(d => ({
@@ -787,7 +791,7 @@
     }));
     return { library, libraryFonts: validateProject({ ...project(), fonts }).fonts };
   }
-  function validateWorkspace(data) {
+  function validateWorkspace(data: any) {
     if (data?.format !== 'slotforge-decals-workspace' || ![1, 2].includes(data.version))
       throw Error('Unsupported workspace version.');
     const p = validateProject(data.project);
@@ -798,7 +802,7 @@
       ...validateLibrary(data.library || [], data.libraryFonts || [])
     };
   }
-  function pack(decals, fonts = []) {
+  function pack(decals: any[], fonts: SheetFont[] = []) {
     if (!Array.isArray(decals) || !decals.length || decals.length > LIMITS.pack)
       throw Error('Select 1–500 decals per pack. Export larger collections in separate packs.');
     const selectedFonts = fontsFor(
@@ -814,7 +818,7 @@
       fonts: clone(selectedFonts)
     };
   }
-  function readPack(raw) {
+  function readPack(raw: any) {
     if (
       raw?.format !== 'slotforge-decals' ||
       raw.version !== 1 ||
@@ -879,4 +883,5 @@
     pack,
     readPack
   };
-});
+})();
+if (typeof module === 'object') module.exports = DM;

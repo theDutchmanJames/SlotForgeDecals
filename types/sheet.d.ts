@@ -1,0 +1,84 @@
+// The shapes of a sheet and its decals, shared by the window (renderer) and the desktop side (src),
+// which both use renderer/model.ts.
+
+/**
+ * A decal on a sheet (DM.item makes one). Every kind has the fields below; each kind adds its own
+ * (text, svg, src, children, ratio, …), which are typed loosely for now.
+ */
+interface SheetItem {
+  id: string;
+  kind: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  page: number;
+  rotation: number;
+  flipX: boolean;
+  flipY: boolean;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  locked: boolean;
+  ink: string;
+  [field: string]: any;
+}
+
+/** A rectangle in millimetres on the sheet. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A font embedded in a sheet or pack. */
+interface SheetFont {
+  family: string;
+  name?: string;
+  /** The font file as a data: URL. */
+  data: string;
+  [field: string]: any;
+}
+
+/** How the decals are cut out (Print & share). */
+interface CutSettings {
+  mode: 'shape' | 'rect' | 'none';
+  /** Grown around the artwork, 0–5 mm. */
+  offset: number;
+  preview: boolean;
+  pdfLines: boolean;
+}
+
+/** A sheet of decals (DM.project makes one; DM.validateProject checks one read from a file). */
+interface SheetProject {
+  id: string;
+  name: string;
+  added: string;
+  updated: string;
+  pageSize: string;
+  customPage?: { w: number; h: number };
+  orientation: string;
+  /** Model scale: 24 means 1:24. */
+  scale: number;
+  margin: number;
+  gap: number;
+  pages: number;
+  items: SheetItem[];
+  fonts: SheetFont[];
+  paper: string;
+  whiteInk: boolean;
+  spotName: string;
+  preview: {
+    view: string;
+    body: string;
+    length: number;
+    width: number;
+    height: number;
+    [field: string]: any;
+  };
+  cut: CutSettings;
+  [field: string]: any;
+}

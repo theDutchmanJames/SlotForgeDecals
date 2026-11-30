@@ -10,3 +10,6 @@ source-assets/
 release-assets/
 design-preview/
 .DS_Store
+
+# Built from renderer/*.ts by npm run build (scripts/build-ts.cjs)
+renderer/model.js

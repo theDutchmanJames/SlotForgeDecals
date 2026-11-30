@@ -8,21 +8,23 @@
   "author": "theDutchmanJames",
   "main": "src/main.cjs",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test tests/*.test.cjs",
+    "build": "node scripts/build-ts.cjs",
+    "prepare": "node scripts/build-ts.cjs",
+    "start": "npm run build && electron .",
+    "test": "node scripts/build-ts.cjs && node --test tests/*.test.cjs",
     "check": "node scripts/check.cjs",
-    "format": "prettier --write \"src/**/*.cjs\" \"renderer/**/*.{js,css}\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"types/**/*.ts\" \"src/*.d.cts\"",
-    "format:check": "prettier --check \"src/**/*.cjs\" \"renderer/**/*.{js,css}\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"types/**/*.ts\" \"src/*.d.cts\"",
+    "format": "prettier --write \"src/**/*.cjs\" \"renderer/**/*.{js,ts,css}\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"types/**/*.ts\" \"src/*.d.cts\"",
+    "format:check": "prettier --check \"src/**/*.cjs\" \"renderer/**/*.{js,ts,css}\" \"scripts/**/*.cjs\" \"tests/**/*.cjs\" \"types/**/*.ts\" \"src/*.d.cts\"",
     "build:icons": "node scripts/build-icon.cjs",
-    "pack": "npm run build:icons && node scripts/pack.cjs",
+    "pack": "npm run build && npm run build:icons && node scripts/pack.cjs",
     "setup:converter": "node scripts/setup-converter.cjs",
-    "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux",
-    "test:desktop": "node scripts/test-desktop.cjs",
-    "test:package": "node scripts/package-smoke.cjs",
-    "coverage": "node scripts/coverage.cjs",
-    "monkey": "node tests/monkey.cjs",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "test:desktop": "npm run build && node scripts/test-desktop.cjs",
+    "test:package": "npm run build && node scripts/package-smoke.cjs",
+    "coverage": "npm run build && node scripts/coverage.cjs",
+    "monkey": "npm run build && node tests/monkey.cjs",
     "typecheck": "tsc -p renderer/tsconfig.json && tsc -p src/tsconfig.json"
   },
   "dependencies": {
@@ -65,7 +67,8 @@
       "THIRD-PARTY-NOTICES.txt",
       "vendor/paper/**/*",
       "!**/tsconfig.json",
-      "!src/*.d.cts"
+      "!src/*.d.cts",
+      "!renderer/*.ts"
     ],
     "asarUnpack": [
       "node_modules/mupdf/**/*"

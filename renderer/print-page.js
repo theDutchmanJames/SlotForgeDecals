@@ -308,7 +308,7 @@ const PrintPage = (() => {
     if (b.dataset.ppPaper) return run(() => mutate(() => (project.paper = b.dataset.ppPaper)), '#none');
     if (b.dataset.ppCutmode)
       return run(() =>
-        mutate(() => (project.cut = { ...DM.cutSettings(project.cut), mode: b.dataset.ppCutmode }))
+        mutate(() => (project.cut = DM.cutSettings({ ...project.cut, mode: b.dataset.ppCutmode })))
       );
     if (b.id === 'pp-save') return run(() => exportPDF(false, true), '#none');
     if (b.id === 'cutter-go')

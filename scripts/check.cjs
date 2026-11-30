@@ -2,6 +2,14 @@ const fs = require('node:fs'),
   path = require('node:path'),
   { spawnSync } = require('node:child_process');
 let failed = false;
+// The .js files built from renderer/*.ts must match their source (npm run build makes them).
+const built = spawnSync(process.execPath, [path.join(__dirname, 'build-ts.cjs'), '--check'], {
+  encoding: 'utf8'
+});
+if (built.status) {
+  console.error(built.stderr || built.stdout);
+  process.exit(1);
+}
 for (const dir of ['src', 'renderer', 'scripts', 'tests'])
   for (const name of fs.readdirSync(dir)) {
     if (!/\.(c?js)$/.test(name) || name === 'pdf-lib.cjs') continue;
@@ -14,7 +22,7 @@ for (const dir of ['src', 'renderer', 'scripts', 'tests'])
   }
 if (failed) process.exit(1);
 console.log('JavaScript syntax checks passed.');
-// Type check (TypeScript over the JavaScript, no build step): the window code and the desktop side.
+// Type check: the .ts files and the JavaScript beside them, for the window and the desktop side.
 const tsc = require.resolve('typescript/bin/tsc');
 for (const project of ['renderer/tsconfig.json', 'src/tsconfig.json']) {
   const r = spawnSync(process.execPath, [tsc, '-p', project], { encoding: 'utf8' });

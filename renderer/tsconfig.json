@@ -3,8 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
     "module": "preserve",
-    "moduleDetection": "legacy"
+    "moduleDetection": "legacy",
+    "moduleSuffixes": [".types", ""],
+    "moduleResolution": "bundler"
   },
-  "include": ["*.js", "../types/renderer/*.d.ts", "../types/sheet-item.d.ts"],
-  "exclude": ["*-worker.js"]
+  "include": ["*.js", "*.ts", "../types/renderer/*.d.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
+  "exclude": ["*-worker.js", "model.js"]
 }

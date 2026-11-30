@@ -29,14 +29,20 @@ Run builds as your normal user.
 
 First-party JavaScript and CSS are formatted with Prettier (pinned in devDependencies, settings in `.prettierrc.json`). Run `npm run format` after editing and `npm run format:check` to verify. Vendored code, `src/pdf-lib.cjs`, HTML and Markdown are excluded via `.prettierignore`. The one-time reformat commit is listed in `.git-blame-ignore-revs`; use `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it.
 
-## Type checking
+## TypeScript
 
-TypeScript checks the JavaScript as it is: there is no build step, and the files that run are still the `.js` and `.cjs` files in the folder. `npm run check` runs it after the syntax checks (or run `npm run typecheck` on its own). There are two projects:
+Decals is moving to TypeScript one file at a time. So far `renderer/model.ts` (the data model, `DM`) is TypeScript; everything else is JavaScript that TypeScript checks as it is.
 
-- `renderer/tsconfig.json`: the window. `index.html` loads its files as classic scripts that share globals, so `types/renderer/globals.d.ts` says what each shared name is. Modules written as `root.X = api` get their type from their own file; the others are top-level `var X = …`, which TypeScript sees directly. That file also tells TypeScript that event targets and looked-up elements are HTML elements, as they always are here. The workers aren't checked yet.
+**Building.** `npm run build` (`scripts/build-ts.cjs`) turns each `renderer/*.ts` into the `.js` file beside it, which is what `index.html`, the workers, the desktop side and the tests load. It uses Node's type stripping (`module.stripTypeScriptTypes`), which replaces the types with spaces, so the `.js` keeps every line and column of the `.ts`: error lines, the coverage map and debugging point straight at the source, with no source maps. `erasableSyntaxOnly` in the tsconfig keeps every `.ts` file strippable (no `enum`, `namespace` or parameter properties). Type stripping is still marked experimental in Node 24; if it ever changes, `tsc` can emit the same files. The built files are listed in `.gitignore` and left out of the source archive; `npm ci` builds them (`prepare`), and so do `npm start`, `npm test`, `test:desktop`, `test:package`, `coverage`, `monkey`, `pack` and the `dist:*` scripts. After editing a `.ts` file, run `npm run build` before running a single test file with `node tests/….cjs`. `npm run check` fails when a built file is out of date. Edit the `.ts`, never its `.js`.
+
+**Checking.** `npm run check` runs the type check after the syntax checks (or run `npm run typecheck` on its own). There are two projects:
+
+- `renderer/tsconfig.json`: the window. `index.html` loads its files as classic scripts that share globals, so `types/renderer/globals.d.ts` says what each shared name is. `model.ts` declares `DM` itself; modules written as `root.X = api` get their type from their own file; the others are top-level `var X = …`, which TypeScript sees directly. That file also tells TypeScript that event targets and looked-up elements are HTML elements, as they always are here. The workers aren't checked yet.
 - `src/tsconfig.json`: the desktop side. `types/desktop.d.ts` is the `desktop` object the preload gives the window; `src/preload.cjs` is checked against it, so a new method goes in both. `src/pdf-lib.d.cts` keeps the bundled pdf-lib out of the check.
 
-`types/sheet-item.d.ts` describes a decal for both sides. The check is not strict yet (`strict: false`), and in `.js` files TypeScript lets an object literal gain fields, so a misspelt `DM.` function is only caught once that file becomes `.ts`. `tests/` and `scripts/` aren't checked.
+`types/sheet.d.ts` describes a sheet, a decal, a font and the cut settings for both sides. `model.ts` is a plain script (so the window gets the global `DM`), which leaves `require('./model.js')` without exports; `renderer/model.types.ts` answers that require with the same type, found first through `moduleSuffixes`, and is never built. The check is not strict yet (`strict: false`). In `.js` files TypeScript lets an object literal gain fields, so a misspelt function on a module that is still `.js` (such as `Layout.`) is only caught once that file becomes `.ts`. `tests/` and `scripts/` aren't checked.
+
+**Converting the next file:** rename it with `git mv x.js x.ts`, add its `.js` to `.gitignore` and to `exclude` in `renderer/tsconfig.json`, turn its JSDoc types into TypeScript, and if it is a `root.X = api` module make it a top-level `var X` the way `model.ts` is (and give its `require` a `.types.ts` file).
 
 ## Native builders
 
