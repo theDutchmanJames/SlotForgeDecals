@@ -32,6 +32,11 @@ renderer/colour-kit.js
 renderer/trace-refine.js
 renderer/outline-ui.js
 renderer/slice-ui.js
+renderer/projects-ui.js
+renderer/creation-ui.js
+renderer/vector-edit-ui.js
+renderer/library-ui.js
+renderer/image-prep-ui.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

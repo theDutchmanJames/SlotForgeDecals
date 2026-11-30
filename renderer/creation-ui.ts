@@ -16,7 +16,9 @@ var CreationUI = (function () {
       .join('');
   // Racing numbers, in the Number flyout (remake option B, docs/ui-reference/making-2026-11):
   // commit(art or list, count) adds them in free space; place(…) waits for a click on the sheet.
-  function numberDialog(commit, host, place) {
+  /** art: one number plate, or one per number of a batch; count: copies of each. */
+  type NumberDone = (art: SheetItem | SheetItem[], count: number) => void;
+  function numberDialog(commit: NumberDone, host: Element, place: NumberDone) {
     host.innerHTML = `
    <div class="number-layout"><div class="number-styles seg" role="group" aria-label="Number style">${Object.entries(
      Creation.styles
@@ -60,7 +62,7 @@ var CreationUI = (function () {
           Number(q('#number-w').value) / 5,
           Number(q('#number-h').value) / 5
         );
-        const options = {
+        const options: Record<string, any> = {
           style,
           text: q('#number-text').value,
           font: q('#number-font').value,
@@ -93,7 +95,7 @@ var CreationUI = (function () {
           x.setAttribute('aria-pressed', String(x === b));
         update();
       };
-    const made = () => {
+    const made = (): [SheetItem | SheetItem[], number] | null => {
       update();
       if (!decal) return null;
       return [
@@ -123,7 +125,7 @@ var CreationUI = (function () {
     };
     update();
   }
-  function groupDialog(source, commit) {
+  function groupDialog(source: SheetItem, commit: (group: SheetItem) => void) {
     const session = Creation.session(source);
     let scope = [],
       index = 0;
@@ -140,7 +142,10 @@ var CreationUI = (function () {
       q('#dialog-error').textContent = e.message;
       q('#group-apply').disabled = true;
     };
-    function change(fn, options) {
+    function change(
+      fn: (node: SheetItem, parent: SheetItem, n: number) => void,
+      options?: { unlock?: boolean }
+    ) {
       try {
         session.change([...scope, index], fn, options);
         render();

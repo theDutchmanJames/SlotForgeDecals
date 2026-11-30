@@ -3,7 +3,7 @@
    lies over the original with a line to drag across, so both are seen in one place. */
 var ImagePrepUI = {
   // host: the bay's step area. hooks.change(result) runs whenever a usable result appears or goes.
-  mount(host, item, hooks = {}) {
+  mount(host: Element, item: SheetItem, hooks: { change?: (result: unknown) => void } = {}) {
     const source = ImagePrep.source(item);
     if (item.kind !== 'image' || !source.src) throw Error('Select a PNG, JPEG or WebP image to prepare.');
     if (source.pixelsW * source.pixelsH > ImagePrep.MAX_PIXELS)
@@ -46,7 +46,7 @@ var ImagePrepUI = {
       loaded = false,
       picking = false,
       cropDrag = null;
-    const error = text => (q('.bay-error').textContent = text || '');
+    const error = (text?: string) => (q('.bay-error').textContent = text || '');
     const changed = () => hooks.change?.(result);
     const stop = () => {
       worker?.terminate();

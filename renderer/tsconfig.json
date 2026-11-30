@@ -29,6 +29,11 @@
     "colour-kit.js",
     "trace-refine.js",
     "outline-ui.js",
-    "slice-ui.js"
+    "slice-ui.js",
+    "projects-ui.js",
+    "creation-ui.js",
+    "vector-edit-ui.js",
+    "library-ui.js",
+    "image-prep-ui.js"
   ]
 }

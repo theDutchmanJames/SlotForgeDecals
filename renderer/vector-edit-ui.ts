@@ -35,7 +35,7 @@ const VectorEdit = (() => {
       }
     };
   }
-  function open(item, onApply) {
+  function open(item: SheetItem, onApply: (edited: SheetItem) => void) {
     if (item.kind !== 'svg') throw Error('Select imported vector artwork.');
     if (item.locked) throw Error('Unlock this decal before editing it.');
     const original = item.vectorSource?.svg || item.svg,
@@ -57,7 +57,7 @@ const VectorEdit = (() => {
       '<p id="vector-selected" class="lens-status" role="status">Click a shape in the picture or in the list.</p><p id="vector-error" class="dialog-error lens-error" role="alert"></p>';
     $('.editor-panel').append(lens);
     const dialog = lens,
-      error = text => ($('#vector-error').textContent = text || ''),
+      error = (text?: string) => ($('#vector-error').textContent = text || ''),
       host = $('#vector-art'),
       shadow = host.attachShadow({ mode: 'open' }),
       view = $('#vector-view'),
@@ -239,7 +239,7 @@ const VectorEdit = (() => {
     $('#vector-apply').onclick = () => {
       try {
         const clean = Art.sanitize(editor.svg()),
-          next = { ...DM.clone(item), svg: clean.svg, mixed: clean.mixed };
+          next: SheetItem = { ...DM.clone(item), svg: clean.svg, mixed: clean.mixed };
         if (restored && clean.svg === Art.sanitize(original).svg) delete next.vectorSource;
         else next.vectorSource = { svg: original };
         DM.validateItem(next);

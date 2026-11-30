@@ -6,7 +6,7 @@ const projectDate = value => {
     ? 'Unknown date'
     : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 };
-async function projectThumbnail(p) {
+async function projectThumbnail(p: SheetProject) {
   const svg = Art.sheet(p, 0),
     img = new Image();
   img.src = Art.url(svg);
@@ -67,7 +67,10 @@ async function saveEditableProject() {
 async function exportEditableProject(entry = null) {
   await sheetExportDialog(entry ? [entry] : undefined);
 }
-async function switchProject(incoming, { recovered = false, imported = false } = {}) {
+async function switchProject(
+  incoming: unknown,
+  { recovered = false, imported = false }: { recovered?: boolean; imported?: boolean } = {}
+) {
   const next = DM.validateProject(incoming);
   Art.inspectItems(next.items);
   if (recovered) {
@@ -118,7 +121,7 @@ async function openProjectEntry(entry) {
 async function newProject() {
   await projectRun(() => switchProject(DM.project()));
 }
-function sheetRow(p, source = {}) {
+function sheetRow(p: SheetProject, source: Record<string, any> = {}) {
   return {
     ...source,
     id: p.id,
@@ -138,7 +141,9 @@ function sheetRow(p, source = {}) {
       p.scale
   };
 }
-async function sheetEntries(args = {}) {
+async function sheetEntries(
+  args: { search?: string; offset?: number; limit?: number; [field: string]: any } = {}
+) {
   const includeCurrent =
       !args.search ||
       project.name.normalize('NFKC').toLowerCase().includes(args.search.normalize('NFKC').toLowerCase()),

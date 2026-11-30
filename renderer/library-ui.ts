@@ -71,7 +71,8 @@ const Library = (() => {
       },
       valid
     );
-  async function save(decal, fonts, expected) {
+  /** expected: the stamp of the copy being replaced, so a newer save elsewhere isn't overwritten. */
+  async function save(decal: Record<string, any>, fonts: SheetFont[], expected?: string) {
     const result = await desktop.saveDecal({ decal, fonts: DM.fontsFor([decal.art], fonts), expected });
     if (!expected) count++;
     invalidate();
@@ -207,7 +208,8 @@ const Library = (() => {
   };
 })();
 
-async function addFromLibrary(id, point) {
+/** point: where it was dropped on the sheet, in mm; without one it goes to free space. */
+async function addFromLibrary(id: string, point?: { x: number; y: number }) {
   const target = project.id,
     targetPage = page,
     value = await desktop.readDecal(id),
