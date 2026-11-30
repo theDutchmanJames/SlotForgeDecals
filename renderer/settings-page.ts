@@ -24,8 +24,8 @@ const SettingsPage = (() => {
   const days = iso => (Number.isFinite(Date.parse(iso)) ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity);
 
   // Short how-tos: three steps each and a "Show me" that goes to the place it describes.
-  /** @type {[number, string, string, string[], () => void][]} */
-  const HOW = [
+  /** [order, title, time, steps, Show me] for each how-to. */
+  const HOW: [number, string, string, string[], () => void][] = [
     [
       0,
       'Your first sheet',

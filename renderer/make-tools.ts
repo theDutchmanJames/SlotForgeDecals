@@ -39,7 +39,7 @@ const MakeTools = (() => {
   const box = () => $('#make-flyout');
   const thumb = art => `<img src="${E(Art.url(Art.standalone(art, activeFonts())))}" alt="">`;
 
-  function basicItem(kind, w, h) {
+  function basicItem(kind: string, w?: number, h?: number): SheetItem {
     const sizes = { line: [40, 1], stripe: [55, 5], ellipse: [22, 22] }[kind] || [22, 16];
     const i = DM.item(kind, {
       w: w ?? sizes[0],
@@ -66,7 +66,7 @@ const MakeTools = (() => {
   }
 
   // ---- flyouts
-  function show(kind, anchor) {
+  function show(kind: string, anchor?: Element) {
     try {
       CanvasTools.resolve();
     } catch (e) {
@@ -147,8 +147,19 @@ const MakeTools = (() => {
   }
 
   // ---- waiting for the sheet: a canvas tool that draws, drops or adds
-  /** @param {{ name: string, hint: string, draw?: boolean, make: (w?: number, h?: number) => any, after?: (item: any) => void }} tool */
-  function waitForSheet({ name, hint, draw = false, make, after }) {
+  function waitForSheet({
+    name,
+    hint,
+    draw = false,
+    make,
+    after
+  }: {
+    name: string;
+    hint: string;
+    draw?: boolean;
+    make: (w?: number, h?: number) => SheetItem;
+    after?: (item: SheetItem) => void;
+  }) {
     CanvasTools.active?.kind === 'place' && CanvasTools.active.cancel(true);
     let start = null,
       end = null,
@@ -189,7 +200,8 @@ const MakeTools = (() => {
         h
       };
     };
-    function done(point, size) {
+    /** point: where it was clicked or dragged on the sheet, in mm; null for free space. */
+    function done(point: { x: number; y: number } | null, size?: { w: number; h: number }) {
       const tool = CanvasTools.active;
       CanvasTools.active = null;
       canvasToolOverlay().innerHTML = '';

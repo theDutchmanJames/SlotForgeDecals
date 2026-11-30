@@ -4,6 +4,10 @@
 // vector (bitmaps), Size & place. Every step but the last is optional. The Decal tab's Clean up and
 // Trace tools open the same window on an existing decal, at that step.
 const ImportBay = (() => {
+  /** A finished import: the decals to place, the scale their sizes were set for, and the copies. */
+  type Placed = { arts: SheetItem[]; referenceScale: number; copies: number };
+  /** A finished edit: the changed decal, whether to add it as a copy, and whether it was traced. */
+  type Edited = { art: SheetItem; copy: boolean; traced: boolean };
   const STEPS = {
     pages: ['Choose pages', 'From a PDF or EPS'],
     clean: ['Clean up', 'Crop and remove the background'],
@@ -11,8 +15,7 @@ const ImportBay = (() => {
     size: ['Size & place', 'Millimetres, checked on the car']
   };
   // Typical decal widths as a share of the car's length (a 140 mm 1:32 GT: 18, 26, 34 and 60 mm).
-  /** @type {[string, string, number][]} */
-  const PICKS = [
+  const PICKS: [string, string, number][] = [
     ['door', 'Door number', 0.13],
     ['bonnet', 'Bonnet', 0.19],
     ['side', 'Side logo', 0.24],
@@ -94,7 +97,7 @@ const ImportBay = (() => {
   const next = () => session.steps[session.steps.findIndex(x => x[0] === session.step) + 1]?.[0];
   const back = () => session.steps[session.steps.findIndex(x => x[0] === session.step) - 1]?.[0];
   // Import: Back · Skip · Next, then Add to sheet. Editing a decal: Cancel · Add as copy · Apply.
-  function navFoot(ready, ids = {}) {
+  function navFoot(ready, ids: { apply?: string; copy?: string } = {}) {
     const n = next(),
       b = back();
     if (session.mode === 'edit')
@@ -444,7 +447,7 @@ const ImportBay = (() => {
   }
 
   // ---- Finishing: import resolves with what to place; editing hands the result to the sheet.
-  function finish(value) {
+  function finish(value: Placed | Edited) {
     const s = session;
     session = null;
     s.prep?.dispose();
@@ -468,7 +471,7 @@ const ImportBay = (() => {
     }
     finish({ art, copy, traced: !!s.vector && !s.original.traceSource });
   }
-  function start(state, first) {
+  function start(state, first): Promise<any> {
     return new Promise(resolve => {
       session = { ...state, resolve, visited: new Set(), step: null };
       session.cancel = () => {
@@ -493,7 +496,7 @@ const ImportBay = (() => {
 
   const fileInfo = (name, lines) => `<b>${E(name)}</b>${lines.map(E).join('<br>')}`;
   // Imports one file. Resolves with { arts, referenceScale, copies }, or null when cancelled.
-  function importArt({ art, name, sourceW, warning, pages, payload }) {
+  function importArt({ art, name, sourceW, warning, pages, payload }): Promise<Placed | null> {
     const raster = art?.kind === 'image';
     const steps = pages
       ? [
@@ -537,7 +540,7 @@ const ImportBay = (() => {
     );
   }
   // Opens an existing decal at Clean up or Image or vector. Resolves with { art, copy } or null.
-  function edit(item, step) {
+  function edit(item: SheetItem, step: string): Promise<Edited | null> {
     const image = item.kind === 'image' ? item : null,
       steps = [
         ['clean', image ? '' : 'Only for bitmaps; restore the image first'],

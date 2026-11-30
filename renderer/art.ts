@@ -262,7 +262,7 @@ var Art = (function () {
     i.h = b.h * k;
     i.x += (w - i.w) / 2;
     i.y += (h - i.h) / 2;
-    for (const pos of Object.values(i.carPositions || {})) {
+    for (const pos of Object.values(i.carPositions || {}) as { x: number; y: number }[]) {
       pos.x += (w - i.w) / 2;
       pos.y += (h - i.h) / 2;
     }
@@ -372,15 +372,16 @@ var Art = (function () {
   const url = svg => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
   // fonts: false leaves the font CSS out (the print document has it once in its head).
   function sheet(
-    p,
-    page,
+    p: SheetProject,
+    page: number,
     proof = false,
     white = false,
-    dimensions,
+    dimensions?: { w: number; h: number },
     preview = false,
     extra = '',
-    fonts = p.fonts
-  ) {
+    /** false: no fonts in the drawing (the print file embeds each font once for all pages). */
+    fonts: SheetFont[] | false = p.fonts
+  ): string {
     const s = dimensions || DM.size(p);
     let content = drawing({ solid: white, proof }, () =>
       p.items
@@ -450,7 +451,12 @@ var Art = (function () {
     return out;
   }
   // extras[page] is extra SVG markup drawn on top of that page, such as printed cut lines.
-  function printHTML(p, proof = false, dimensions, extras = []) {
+  function printHTML(
+    p: SheetProject,
+    proof = false,
+    dimensions?: { w: number; h: number },
+    extras: string[] = []
+  ): string {
     const s = dimensions || DM.size(p);
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;"><style>@page{size:${s.w}mm ${s.h}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}section{width:${s.w}mm;height:${s.h}mm;overflow:hidden;break-after:page}section:last-child{break-after:auto}svg{display:block}${fontsCSS(DM.fontsFor(p.items, p.fonts))}</style></head><body>${Array.from({ length: p.pages }, (_, page) => `<section>${sheet(p, page, proof, false, dimensions, false, extras[page] || '', false)}</section>`).join('')}</body></html>`;
   }

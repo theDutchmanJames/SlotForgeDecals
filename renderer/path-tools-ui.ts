@@ -42,8 +42,7 @@ const CanvasTools = {
   }
 };
 function canvasToolOverlay() {
-  /** @type {Element} */
-  let overlay = $('#canvas-tool-overlay');
+  let overlay: Element = $('#canvas-tool-overlay');
   if (!overlay) {
     overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     overlay.id = 'canvas-tool-overlay';
@@ -531,8 +530,7 @@ function startCombineTool() {
   if ($('#dialog').open) closeDialog();
   let result = null,
     chosen = [],
-    /** @type {PathOperation} */
-    operation = 'unite',
+    operation: PathOperation = 'unite',
     baseId = null,
     keep = false;
   function mount() {
@@ -542,7 +540,7 @@ function startCombineTool() {
     $('#combine-operation').value = operation;
     $('#combine-keep').checked = keep;
     $('#combine-operation').onchange = e => {
-      operation = /** @type {PathOperation} */ (e.target.value);
+      operation = e.target.value as PathOperation;
       renderPaper();
     };
     $('#combine-base').onchange = e => {

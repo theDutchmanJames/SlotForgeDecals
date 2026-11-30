@@ -42,6 +42,13 @@ renderer/collection-ui.js
 renderer/workshop-ui.js
 renderer/trace-ui.js
 renderer/layout-ui.js
+renderer/path-tools-ui.js
+renderer/car-page.js
+renderer/library-shelf.js
+renderer/import-bay.js
+renderer/art.js
+renderer/settings-page.js
+renderer/make-tools.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

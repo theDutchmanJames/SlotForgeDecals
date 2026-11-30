@@ -19,7 +19,7 @@ const CarPage = (() => {
   const source = v => project.preview[v] || carData[carBody()]?.[v];
   const pct = (a, b) => Math.round((a / b) * 100);
 
-  function show(options = {}) {
+  function show(options: { garage?: boolean; focus?: string } = {}) {
     try {
       CanvasTools.resolve();
     } catch (e) {
@@ -369,7 +369,7 @@ const CarPage = (() => {
         i.strokeWidth *= k;
       }
       i[key] = v;
-      for (const p of Object.values(i.carPositions || {})) {
+      for (const p of Object.values(i.carPositions || {}) as { x: number; y: number }[]) {
         p.x += (w - i.w) / 2;
         p.y += (h - i.h) / 2;
       }

@@ -47,7 +47,7 @@ const Shelf = (() => {
     return shelf.slice(4);
   };
 
-  function show(options = {}) {
+  function show(options: { focus?: string } = {}) {
     try {
       CanvasTools.resolve();
     } catch (e) {

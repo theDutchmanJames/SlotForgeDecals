@@ -39,6 +39,13 @@
     "collection-ui.js",
     "workshop-ui.js",
     "trace-ui.js",
-    "layout-ui.js"
+    "layout-ui.js",
+    "path-tools-ui.js",
+    "car-page.js",
+    "library-shelf.js",
+    "import-bay.js",
+    "art.js",
+    "settings-page.js",
+    "make-tools.js"
   ]
 }
