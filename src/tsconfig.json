@@ -8,6 +8,13 @@
     "moduleSuffixes": [".types", ""],
     "moduleResolution": "bundler"
   },
-  "include": ["*.cjs", "*.d.cts", "../renderer/model.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
+  "include": [
+    "*.cjs",
+    "*.d.cts",
+    "../renderer/model.ts",
+    "../renderer/sheet-files.ts",
+    "../types/sheet.d.ts",
+    "../types/model.d.ts"
+  ],
   "exclude": ["pdf-lib.cjs"]
 }

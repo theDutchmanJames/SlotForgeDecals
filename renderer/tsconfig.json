@@ -8,5 +8,20 @@
     "moduleResolution": "bundler"
   },
   "include": ["*.js", "*.ts", "../types/renderer/*.d.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
-  "exclude": ["*-worker.js", "model.js", "layout.js", "creation.js", "cutlines.js", "slice.js"]
+  "exclude": [
+    "*-worker.js",
+    "model.js",
+    "layout.js",
+    "creation.js",
+    "cutlines.js",
+    "slice.js",
+    "shape-tools.js",
+    "finishing.js",
+    "pdf-review.js",
+    "sheet-files.js",
+    "cutter-export.js",
+    "path-tools.js",
+    "trace-core.js",
+    "image-prep-core.js"
+  ]
 }

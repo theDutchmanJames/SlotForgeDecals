@@ -1,9 +1,7 @@
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.ShapeTools = api;
-})(globalThis, DM => {
-  const presets = {
+// Shape presets (star, arrow, chevron, checkerboard, racing stripes…) and their settings. The window
+// uses it as the global ShapeTools; the tests require the built shape-tools.js.
+var ShapeTools = ((DM: DMApi) => {
+  const presets: Record<string, string> = {
     diamond: 'Diamond',
     star: 'Star',
     polygon: 'Regular polygon',
@@ -14,7 +12,8 @@
     checkerboard: 'Checkerboard',
     stripes: 'Racing stripes'
   };
-  const parameters = {
+  /** [setting, label, default, min, max, step] for each setting a shape has. */
+  const parameters: Record<string, [string, string, number, number, number, number][]> = {
     star: [
       ['count', 'Points', 5, 3, 12, 1],
       ['inset', 'Inner radius (%)', 45, 15, 85, 1]
@@ -36,9 +35,9 @@
     ],
     stripes: [['count', 'Stripe count', 3, 1, 12, 1]]
   };
-  function create(type, raw = {}) {
+  function create(type: string, raw: Record<string, any> = {}): SheetItem {
     if (!Object.hasOwn(presets, type)) throw Error('Choose a supported shape.');
-    const o = {
+    const o: Record<string, any> = {
       type,
       w: DM.number(
         raw.w ?? (['checkerboard', 'stripes'].includes(type) ? 60 : type === 'arrow' ? 40 : 25),
@@ -82,7 +81,7 @@
     for (const key of ['fill', 'fill2', 'stroke'])
       if (!/^#[a-f\d]{6}$/i.test(o[key]) && !(key === 'fill' && o[key] === 'none'))
         throw Error('Choose a valid colour.');
-    let points;
+    let points: number[][];
     if (type === 'diamond')
       points = [
         [0.5, 0],
@@ -161,7 +160,7 @@
         })
       );
     // Keep child geometry editable even when the printed pattern is very small.
-    const children = [],
+    const children: SheetItem[] = [],
       baseW = Math.max(o.w, type === 'checkerboard' ? o.columns * 0.2 : 0.1),
       baseH = Math.max(o.h, type === 'checkerboard' ? o.rows * 0.2 : (o.h * 0.2) / Math.min(...o.widths));
     if (type === 'checkerboard')
@@ -199,8 +198,8 @@
       })
     );
   }
-  function optionsFor(source) {
-    const o = {
+  function optionsFor(source: SheetItem): Record<string, any> {
+    const o: Record<string, any> = {
       ...source.shapeOptions,
       w: source.w,
       h: source.h,
@@ -233,4 +232,5 @@
     return o;
   }
   return { presets, parameters, create, optionsFor };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = ShapeTools;

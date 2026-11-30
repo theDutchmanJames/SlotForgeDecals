@@ -1,11 +1,14 @@
-(function (root, factory) {
-  if (typeof module === 'object') module.exports = factory();
-  else root.ImagePrep = factory();
-})(globalThis, () => {
+// Clean up an imported bitmap: crop, remove a background colour, trim, and keep the decal's size and
+// place on the sheet and the car. The window and the clean-up worker use it as the global ImagePrep;
+// the tests require the built image-prep-core.js.
+var ImagePrep = (() => {
   'use strict';
+  type PrepSettings = { crop: Box; color: string; tolerance: number; removeBackground: boolean };
+  /** RGBA pixels, 4 bytes each. */
+  type Pixels = { width: number; height: number; data: Uint8ClampedArray };
   const MAX_PIXELS = 16e6;
-  const clone = o => JSON.parse(JSON.stringify(o));
-  function cropRect(raw, width, height) {
+  const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
+  function cropRect(raw: any, width: number, height: number): Box {
     const r = {
       x: Number(raw?.x ?? 0),
       y: Number(raw?.y ?? 0),
@@ -24,7 +27,7 @@
       throw Error('Crop coordinates must be whole pixels inside the original image.');
     return r;
   }
-  function settings(raw, width, height) {
+  function settings(raw: any, width: number, height: number): PrepSettings {
     const crop = cropRect(raw?.crop, width, height),
       color = raw?.color ?? '#ffffff',
       tolerance = Number(raw?.tolerance ?? 12);
@@ -33,7 +36,10 @@
       throw Error('Tolerance must be between 0 and 100.');
     return { crop, color, tolerance, removeBackground: raw?.removeBackground === true };
   }
-  function process(image, raw = {}) {
+  function process(
+    image: Pixels,
+    raw: Record<string, any> = {}
+  ): Pixels & { settings: PrepSettings; removed: number } {
     const { width, height } = image;
     if (
       !Number.isInteger(width) ||
@@ -66,7 +72,7 @@
         queue = new Uint32Array(w * h);
       let read = 0,
         write = 0;
-      const add = n => {
+      const add = (n: number) => {
         if (visited[n]) return;
         visited[n] = 1;
         const p = n * 4;
@@ -127,7 +133,11 @@
     }
     return { width: w, height: h, data, settings: options, removed };
   }
-  function geometry(item, previous, next) {
+  function geometry(
+    item: SheetItem,
+    previous: Box,
+    next: Box
+  ): Box & { carPositions?: Record<string, { x: number; y: number }> } {
     const sx = item.w / previous.w,
       sy = item.h / previous.h,
       w = next.w * sx,
@@ -141,17 +151,24 @@
       a = ((item.rotation || 0) * Math.PI) / 180,
       ox = dx * Math.cos(a) - dy * Math.sin(a) + (item.w - w) / 2,
       oy = dx * Math.sin(a) + dy * Math.cos(a) + (item.h - h) / 2;
-    const result = { w, h, x: item.x + ox, y: item.y + oy };
+    const result: ReturnType<typeof geometry> = { w, h, x: item.x + ox, y: item.y + oy };
     if (item.carPositions)
       result.carPositions = Object.fromEntries(
-        Object.entries(item.carPositions).map(([view, p]) => [view, { x: p.x + ox, y: p.y + oy }])
+        (Object.entries(item.carPositions) as [string, { x: number; y: number }][]).map(([view, p]) => [
+          view,
+          { x: p.x + ox, y: p.y + oy }
+        ])
       );
     return result;
   }
-  function source(item) {
+  function source(item: SheetItem): { src: string; pixelsW: number; pixelsH: number } {
     return item.imageSource || { src: item.src, pixelsW: item.pixelsW, pixelsH: item.pixelsH };
   }
-  function prepared(item, result, src) {
+  function prepared(
+    item: SheetItem,
+    result: { width: number; height: number; settings: PrepSettings },
+    src: string
+  ): SheetItem {
     const original = source(item),
       previous = item.imageEdits?.crop || { x: 0, y: 0, w: original.pixelsW, h: original.pixelsH };
     return {
@@ -165,7 +182,7 @@
       imageEdits: clone(result.settings)
     };
   }
-  function restore(item) {
+  function restore(item: SheetItem): SheetItem {
     if (!item.imageSource) throw Error('This image has no retained preparation original.');
     const s = item.imageSource,
       full = { x: 0, y: 0, w: s.pixelsW, h: s.pixelsH },
@@ -180,4 +197,5 @@
     return out;
   }
   return { MAX_PIXELS, cropRect, settings, process, geometry, source, prepared, restore };
-});
+})();
+if (typeof module === 'object') module.exports = ImagePrep;

@@ -1,10 +1,8 @@
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.Finishing = api;
-})(globalThis, DM => {
+// Finishing touches: bending text along an arc and outlining imported artwork. The window uses it
+// as the global Finishing; the tests require the built finishing.js.
+var Finishing = ((DM: DMApi) => {
   'use strict';
-  function arc(length, degrees) {
+  function arc(length: number, degrees: unknown): string | null {
     const angle = DM.number(degrees, -300, 300, 'Text bend');
     if (!angle) return null;
     length = DM.number(length, 0.001, 1000000, 'Text length');
@@ -16,10 +14,10 @@
   }
   // ImageTracer contours use absolute M/L/Q/Z commands. Convert coordinates to
   // millimetres before stroking so the outline is round and physically uniform.
-  function scalePath(d, sx, sy) {
+  function scalePath(d: unknown, sx: number, sy: number): string {
     if (typeof d !== 'string' || /[^MLQZ\s,\d.eE+\-]/.test(d)) throw Error('Unsupported outline contour.');
     const tokens = d.match(/[MLQZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
-    let out = [],
+    let out: (string | number)[] = [],
       n = 0;
     while (n < tokens.length) {
       const command = tokens[n++],
@@ -34,7 +32,7 @@
     }
     return out.join(' ');
   }
-  function source(item) {
+  function source(item: SheetItem): SheetItem {
     if (!item.artOutline) {
       if (!['svg', 'image'].includes(item.kind)) throw Error('Select imported artwork or an outlined decal.');
       return DM.clone(item);
@@ -62,14 +60,18 @@
     for (const key of ['libraryId', 'referenceScale']) if (item[key] !== undefined) child[key] = item[key];
     if (item.carPositions) {
       child.carPositions = DM.clone(item.carPositions);
-      for (const pos of Object.values(child.carPositions)) {
+      for (const pos of Object.values(child.carPositions) as { x: number; y: number }[]) {
         pos.x += (item.w - w) / 2;
         pos.y += (item.h - h) / 2;
       }
     }
     return DM.validateItem(child);
   }
-  function outlined(original, paths, settings) {
+  function outlined(
+    original: SheetItem,
+    paths: string[],
+    settings: { width: unknown; threshold: unknown; color: string; ppi?: number }
+  ): SheetItem {
     if (!['svg', 'image'].includes(original.kind)) throw Error('Select imported artwork.');
     if (!Array.isArray(paths) || !paths.length || paths.length > 18000)
       throw Error('No supported silhouette was found.');
@@ -120,7 +122,7 @@
       if (original[key] !== undefined) group[key] = original[key];
     if (original.carPositions) {
       group.carPositions = DM.clone(original.carPositions);
-      for (const pos of Object.values(group.carPositions)) {
+      for (const pos of Object.values(group.carPositions) as { x: number; y: number }[]) {
         pos.x -= width;
         pos.y -= width;
       }
@@ -128,4 +130,5 @@
     return DM.validateItem(group);
   }
   return { arc, scalePath, source, outlined };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = Finishing;

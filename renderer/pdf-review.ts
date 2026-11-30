@@ -1,12 +1,14 @@
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.PdfReview = api;
-})(globalThis, DM => {
+// The PDF review's list of artwork types (vector, traced, raster). The window uses it as the global
+// PdfReview; the tests require the built pdf-review.js.
+var PdfReview = ((DM: DMApi) => {
   'use strict';
-  function artwork(items) {
-    const rows = [];
-    function visit(item, names, page) {
+  /** One piece of artwork: a decal, or a part inside a group or slice. */
+  type ArtworkRow = { name: string; page: number; type: string; raster: boolean };
+  /** One line of the PDF review list; identical decals are merged into count. */
+  type DecalRow = ArtworkRow & { parts: number; rasterParts: string[]; count: number };
+  function artwork(items: SheetItem[]): ArtworkRow[] {
+    const rows: ArtworkRow[] = [];
+    function visit(item: SheetItem, names: string[], page: number) {
       const path = [...names, item.name || 'Decal'];
       if (item.kind === 'group' || item.kind === 'slice') {
         for (const child of item.children) visit(child, path, page);
@@ -21,8 +23,8 @@
   }
   // One row per decal on the sheet; identical copies are merged (×N) and any bitmap parts
   // inside a group or slice are named, so the list stays short on busy sheets.
-  function decals(items) {
-    const rows = [];
+  function decals(items: SheetItem[]): DecalRow[] {
+    const rows: DecalRow[] = [];
     for (const item of items) {
       const parts = artwork([item]),
         types = [...new Set(parts.map(p => p.type))],
@@ -35,7 +37,7 @@
               : types.includes('Traced vector')
                 ? 'Vector + traced'
                 : 'Vector';
-      const row = {
+      const row: DecalRow = {
         name: item.name || 'Decal',
         page: (item.page || 0) + 1,
         type,
@@ -60,7 +62,7 @@
     }
     return rows;
   }
-  function markup(items, whiteInk = false) {
+  function markup(items: SheetItem[], whiteInk = false): string {
     const rows = artwork(items),
       raster = rows.filter(r => r.raster).length;
     const counts = ['Vector', 'Traced vector', 'Raster', 'Mixed raster / vector']
@@ -78,4 +80,5 @@
       )}</tbody></table></div>${whiteInk && items.some(DM.hasWhite) ? '<p class="hint pdf-white-note">White ink is exported separately as a 600 PPI raster mask, including backing for vector decals. The types above describe the source artwork.</p>' : ''}</section>`;
   }
   return { artwork, decals, markup };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = PdfReview;

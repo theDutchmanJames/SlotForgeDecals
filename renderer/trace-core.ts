@@ -1,11 +1,20 @@
-/* Deterministic colour preparation for the bundled ImageTracer engine. */
-(function (root, factory) {
-  if (typeof module === 'object') module.exports = factory();
-  else root.DecalTrace = factory();
-})(globalThis, () => {
+/* Deterministic colour preparation for the bundled ImageTracer engine. The window and the trace
+   worker use it as the global DecalTrace; the tests require the built trace-core.js. */
+var DecalTrace = (() => {
   'use strict';
+  type TraceOptions = {
+    colors: number;
+    threshold: number;
+    detail: 'smooth' | 'balanced' | 'fine';
+    removeWhite: boolean;
+  };
+  /** RGBA pixels, 4 bytes each. */
+  type Pixels = { width: number; height: number; data: Uint8ClampedArray | ArrayLike<number> };
+  /** A histogram bin: the summed colour of n pixels. */
+  type Bin = { key: number; r: number; g: number; b: number; n: number };
+  type Colour = { r: number; g: number; b: number; a: number };
   const MAX_EDGE = 1536;
-  function options(raw = {}) {
+  function options(raw: Record<string, any> = {}): TraceOptions {
     const colors = Number(raw.colors ?? 6),
       threshold = Number(raw.threshold ?? 128);
     if (!Number.isInteger(colors) || colors < 1 || colors > 16)
@@ -16,13 +25,13 @@
     if (!['smooth', 'balanced', 'fine'].includes(detail)) throw Error('Choose a supported detail level.');
     return { colors, threshold, detail, removeWhite: raw.removeWhite === true };
   }
-  function removeWhiteEdges(data, w, h) {
+  function removeWhiteEdges(data: Uint8ClampedArray, w: number, h: number): number {
     const visited = new Uint8Array(w * h),
       queue = new Uint32Array(w * h);
     let read = 0,
       write = 0,
       removed = 0;
-    const add = n => {
+    const add = (n: number) => {
       if (visited[n]) return;
       visited[n] = 1;
       const p = n * 4;
@@ -50,9 +59,9 @@
     }
     return removed;
   }
-  function paletteFor(hist, count) {
+  function paletteFor(hist: Map<number, Bin>, count: number): Colour[] {
     let boxes = [Array.from(hist.values())];
-    const extent = box => {
+    const extent = (box: Bin[]) => {
       const range = ['r', 'g', 'b'].map(
         k => Math.max(...box.map(c => c[k] / c.n)) - Math.min(...box.map(c => c[k] / c.n))
       );
@@ -95,7 +104,7 @@
       };
     });
   }
-  function prepare(image, raw) {
+  function prepare(image: Pixels, raw?: Record<string, any>) {
     const settings = options(raw),
       { width, height } = image;
     if (
@@ -110,7 +119,7 @@
     )
       throw Error('Invalid tracing image. Use at most 1536 pixels per edge.');
     const data = new Uint8ClampedArray(image.data),
-      hist = new Map();
+      hist = new Map<number, Bin>();
     let translucent = 0,
       visible = 0;
     for (let p = 0; p < data.length; p += 4) {
@@ -191,7 +200,8 @@
     if (visible < width * height) palette.push({ r: 0, g: 0, b: 0, a: 0 });
     return { image: { width, height, data }, palette, settings, translucent, removed };
   }
-  function trace(image, raw, engine) {
+  /** engine: the bundled ImageTracer (vendor/imagetracer). */
+  function trace(image: Pixels, raw: Record<string, any>, engine: any) {
     const p = prepare(image, raw),
       detail = {
         smooth: { ltres: 2, qtres: 2, pathomit: 12 },
@@ -232,4 +242,5 @@
     };
   }
   return { options, prepare, trace, MAX_EDGE };
-});
+})();
+if (typeof module === 'object') module.exports = DecalTrace;

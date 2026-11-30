@@ -1,15 +1,14 @@
-(function (root, factory) {
-  const api = factory(
-    typeof module === 'object' ? require('./model.js') : root.DM,
-    typeof module === 'object'
-      ? () => require('paper')
-      : // window.paper is also the sheet's <svg id="paper"> until the library loads.
-        () => (root.paper?.PaperScope ? root.paper : null)
-  );
-  if (typeof module === 'object') module.exports = api;
-  else root.PathTools = api;
-})(globalThis, (DM, getPaper) => {
+// Path tools: freehand and point-by-point paths, smoothing, and combining shapes (Merge & Cut) with
+// paper.js. The window uses it as the global PathTools; the tests require the built path-tools.js.
+/** How Merge & Cut combines shapes. */
+type PathOperation = 'unite' | 'subtract' | 'intersect' | 'exclude';
+var PathTools = ((DM: DMApi, getPaper: () => any) => {
   'use strict';
+  /** A point, [x, y]. */
+  type Pt = number[];
+  /** A curve point with its incoming and outgoing handles, all in millimetres on the sheet. */
+  type PathNode = { p: Pt; i: Pt; o: Pt };
+  type Contour = { closed: boolean; nodes: PathNode[] };
   // paper.js (vector booleans and curve fitting) takes about 0.4 s to load in a fresh window, so the
   // app loads it after startup (ready()). Only smoothing freehand paths and Merge & Cut need it.
   let shared = null,
@@ -25,9 +24,9 @@
     shared.activate();
     return shared;
   }
-  function ready() {
+  function ready(): Promise<void> {
     if (getPaper()) return Promise.resolve();
-    return (loading ??= new Promise((resolve, reject) => {
+    return (loading ??= new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.src = '../vendor/paper/paper-core.min.js';
       script.onload = () => resolve();
@@ -39,23 +38,24 @@
       document.head.append(script);
     }));
   }
-  function contours(item) {
+  function contours(item: SheetItem): Contour[] {
     return item.pathContours.map(c => ({
       closed: c.closed,
-      nodes: c.nodes.map(n =>
-        Object.fromEntries(
-          ['p', 'i', 'o'].map(k => [
-            k,
-            world(item, [
-              item.strokeWidth / 2 + n[k][0] * Math.max(0.001, item.w - item.strokeWidth),
-              item.strokeWidth / 2 + n[k][1] * Math.max(0.001, item.h - item.strokeWidth)
+      nodes: c.nodes.map(
+        n =>
+          Object.fromEntries(
+            ['p', 'i', 'o'].map(k => [
+              k,
+              world(item, [
+                item.strokeWidth / 2 + n[k][0] * Math.max(0.001, item.w - item.strokeWidth),
+                item.strokeWidth / 2 + n[k][1] * Math.max(0.001, item.h - item.strokeWidth)
+              ])
             ])
-          ])
-        )
+          ) as PathNode
       )
     }));
   }
-  function world(i, p) {
+  function world(i: SheetItem, p: Pt): Pt {
     const x = (i.flipX ? i.w - p[0] : p[0]) - i.w / 2,
       y = (i.flipY ? i.h - p[1] : p[1]) - i.h / 2,
       a = (i.rotation * Math.PI) / 180;
@@ -64,7 +64,7 @@
       i.y + i.h / 2 + x * Math.sin(a) + y * Math.cos(a)
     ];
   }
-  function artwork(contours, style = {}) {
+  function artwork(contours: Contour[], style: Record<string, any> = {}): SheetItem {
     const points = contours.flatMap(c => c.nodes.flatMap(n => [n.p, n.i, n.o]));
     if (!points.length) throw Error('Draw a path first.');
     const xs = points.map(p => p[0]),
@@ -76,16 +76,17 @@
       h = Math.max(0.1, Math.max(...ys) - top + sw);
     const normalized = contours.map(c => ({
       closed: !!c.closed,
-      nodes: c.nodes.map(n =>
-        Object.fromEntries(
-          ['p', 'i', 'o'].map(k => [
-            k,
-            [
-              Math.max(0, Math.min(1, (n[k][0] - left) / Math.max(0.001, w - sw))),
-              Math.max(0, Math.min(1, (n[k][1] - top) / Math.max(0.001, h - sw)))
-            ]
-          ])
-        )
+      nodes: c.nodes.map(
+        n =>
+          Object.fromEntries(
+            ['p', 'i', 'o'].map(k => [
+              k,
+              [
+                Math.max(0, Math.min(1, (n[k][0] - left) / Math.max(0.001, w - sw))),
+                Math.max(0, Math.min(1, (n[k][1] - top) / Math.max(0.001, h - sw)))
+              ]
+            ])
+          ) as PathNode
       )
     }));
     return DM.validateItem(
@@ -103,11 +104,11 @@
       })
     );
   }
-  function data(contours, map = p => p) {
+  function data(contours: Contour[], map: (p: Pt) => number[] = p => p): string {
     return contours
       .map(c => {
         if (!c.nodes.length) return '';
-        const xy = p => map(p).join(' '),
+        const xy = (p: Pt) => map(p).join(' '),
           nodes = c.nodes;
         let d = 'M ' + xy(nodes[0].p);
         for (let n = 1; n < nodes.length + (c.closed ? 1 : 0); n++) {
@@ -119,13 +120,13 @@
       })
       .join(' ');
   }
-  function paperPath(contours) {
+  function paperPath(contours: Contour[]) {
     const scope = use();
     const p = new scope.CompoundPath({ pathData: data(contours), insert: false });
     p.fillRule = 'evenodd';
     return p;
   }
-  function fromPaper(p) {
+  function fromPaper(p: any): Contour[] {
     return (p.className === 'Path' ? [p] : p.children || [])
       .filter(c => c.segments?.length >= 2)
       .map(c => ({
@@ -137,7 +138,7 @@
         }))
       }));
   }
-  function smooth(points, tolerance = 0.6) {
+  function smooth(points: Pt[], tolerance = 0.6): Contour {
     const scope = use();
     const p = new scope.Path({ segments: points, insert: false });
     try {
@@ -147,13 +148,13 @@
       p.remove();
     }
   }
-  function split(contour, index) {
+  function split(contour: Contour, index: number): number {
     const n = contour.nodes,
       next = (index + 1) % n.length;
     if (!contour.closed && next === 0) throw Error('Choose a point before the end of the line.');
     const a = n[index],
       b = n[next],
-      mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
       ab = mid(a.p, a.o),
       bc = mid(a.o, b.i),
       cd = mid(b.i, b.p),
@@ -165,7 +166,7 @@
     n.splice(index + 1, 0, { p, i: abc, o: bcd });
     return index + 1;
   }
-  function eligible(i) {
+  function eligible(i: SheetItem): boolean {
     return (
       !i.locked &&
       (i.kind === 'group'
@@ -175,7 +176,7 @@
           (i.kind !== 'path' || i.pathContours.every(c => c.closed)))
     );
   }
-  function geometry(i) {
+  function geometry(i: SheetItem): any {
     const scope = use();
     if (!eligible(i))
       throw Error(
@@ -206,8 +207,11 @@
       p = paperPath(
         i.pathContours.map(c => ({
           closed: c.closed,
-          nodes: c.nodes.map(n =>
-            Object.fromEntries(['p', 'i', 'o'].map(k => [k, [x + n[k][0] * w, x + n[k][1] * h]]))
+          nodes: c.nodes.map(
+            n =>
+              Object.fromEntries(
+                ['p', 'i', 'o'].map(k => [k, [x + n[k][0] * w, x + n[k][1] * h]])
+              ) as PathNode
           )
         }))
       );
@@ -248,16 +252,16 @@
     p.translate([i.x, i.y]);
     return p;
   }
-  function baseFill(i) {
+  function baseFill(i: SheetItem): string {
     return i.kind === 'group' ? baseFill(i.children[0]) : i.fill;
   }
-  function combine(items, operation, baseId) {
+  function combine(items: SheetItem[], operation: PathOperation, baseId?: string): SheetItem {
     if (!['unite', 'subtract', 'intersect', 'exclude'].includes(operation))
       throw Error('Choose a shape operation.');
     if (items.length < 2 || items.length > 20) throw Error('Select 2–20 shapes.');
     if (new Set(items.map(i => i.page)).size > 1) throw Error('Choose shapes on the same page.');
     let nodes = 0;
-    const count = i => {
+    const count = (i: SheetItem) => {
       nodes += i.pathContours?.reduce((n, c) => n + c.nodes.length, 0) || i.points?.length || 4;
       i.children?.forEach(count);
     };
@@ -265,7 +269,7 @@
     if (nodes > 4000) throw Error('Simplify the selection before combining (maximum 4,000 points).');
     const base = items.find(i => i.id === baseId) || items[0],
       ordered = [base, ...items.filter(i => i !== base)],
-      paths = [];
+      paths: any[] = [];
     try {
       for (const i of ordered) paths.push(geometry(i));
       let result = paths[0];
@@ -298,4 +302,11 @@
     }
   }
   return { contours, artwork, data, smooth, split, combine, eligible, ready };
-});
+})(
+  typeof module === 'object' ? require('./model.js') : DM,
+  typeof module === 'object'
+    ? () => require('paper')
+    : // window.paper is also the sheet's <svg id="paper"> until the library loads.
+      () => ((globalThis as any).paper?.PaperScope ? (globalThis as any).paper : null)
+);
+if (typeof module === 'object') module.exports = PathTools;

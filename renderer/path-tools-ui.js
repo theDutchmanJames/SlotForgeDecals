@@ -531,6 +531,7 @@ function startCombineTool() {
   if ($('#dialog').open) closeDialog();
   let result = null,
     chosen = [],
+    /** @type {PathOperation} */
     operation = 'unite',
     baseId = null,
     keep = false;
@@ -541,7 +542,7 @@ function startCombineTool() {
     $('#combine-operation').value = operation;
     $('#combine-keep').checked = keep;
     $('#combine-operation').onchange = e => {
-      operation = e.target.value;
+      operation = /** @type {PathOperation} */ (e.target.value);
       renderPaper();
     };
     $('#combine-base').onchange = e => {

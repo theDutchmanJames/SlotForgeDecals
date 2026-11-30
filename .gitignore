@@ -17,3 +17,11 @@ renderer/layout.js
 renderer/creation.js
 renderer/cutlines.js
 renderer/slice.js
+renderer/shape-tools.js
+renderer/finishing.js
+renderer/pdf-review.js
+renderer/sheet-files.js
+renderer/cutter-export.js
+renderer/path-tools.js
+renderer/trace-core.js
+renderer/image-prep-core.js

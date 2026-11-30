@@ -3,18 +3,18 @@
    (inkjets print white as no ink, but cutter software traces the border), plus sheet files
    for exact layouts: a page PNG + DXF cut lines (Silhouette Studio Basic) or an SVG with
    print and cut layers (Cricut, CanvasWorkspace). Physical units are millimetres. */
-(function (root, factory) {
-  const api = factory(
-    typeof module === 'object' ? require('./model.js') : root.DM,
-    typeof module === 'object' ? null : root.Cutlines
-  );
-  if (typeof module === 'object') module.exports = api;
-  else root.CutterExport = api;
-})(globalThis, (DM, Cutlines) => {
+/** How the decals are cut out: one of the cutting machines, or by hand. */
+type CutMachine = 'silhouette' | 'cricut' | 'scanncut' | 'hand';
+var CutterExport = ((DM: DMApi, Cutlines: CutlinesApi | null) => {
   'use strict';
+  type Point = { x: number; y: number };
+  type Size = { w: number; h: number };
+  /** A file in the package: its path inside the chosen folder, and PNG bytes or text. */
+  type PackageFile = { path: string; data: Uint8Array | string };
+  type Progress = (text: string) => void;
   const DPI = 300,
     PX_PER_MM = DPI / 25.4;
-  const MACHINES = {
+  const MACHINES: Record<CutMachine, { label: string; folder: string; description: string }> = {
     silhouette: {
       label: 'Silhouette Studio',
       folder: 'Silhouette',
@@ -38,13 +38,13 @@
   };
 
   // ---- Pure helpers (unit-tested in Node) ----
-  const safe = name =>
+  const safe = (name: unknown): string =>
     String(name || 'Decal')
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 60) || 'Decal';
-  const mm = v => (Math.round(v * 10) / 10).toString();
+  const mm = (v: number) => (Math.round(v * 10) / 10).toString();
   // CRC-32 for PNG chunks.
   const CRC = (() => {
     const t = new Uint32Array(256);
@@ -55,13 +55,13 @@
     }
     return t;
   })();
-  function crc32(bytes) {
+  function crc32(bytes: Uint8Array): number {
     let c = 0xffffffff;
     for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
   // Insert a pHYs chunk so cutter software opens the PNG at its printed size.
-  function withDPI(png, dpi = DPI) {
+  function withDPI(png: Uint8Array, dpi = DPI): Uint8Array {
     if (png[12] !== 0x49 || png[13] !== 0x48 || png[14] !== 0x44 || png[15] !== 0x52)
       throw Error('Not a PNG image.');
     const ppm = Math.round(dpi / 0.0254),
@@ -82,10 +82,10 @@
   }
   // AutoCAD R12 DXF in millimetres; DXF's Y axis points up, so the page is flipped.
   // A page-size frame on its own layer lets the cut lines be aligned to a page-size print.
-  function dxf(polygons, page) {
-    const out = [],
-      g = (code, value) => out.push(String(code), String(value)),
-      n = v => Number(v.toFixed(4));
+  function dxf(polygons: Point[][], page: Size): string {
+    const out: string[] = [],
+      g = (code: number, value: string | number) => out.push(String(code), String(value)),
+      n = (v: number) => Number(v.toFixed(4));
     (g(0, 'SECTION'), g(2, 'HEADER'), g(9, '$ACADVER'), g(1, 'AC1009'), g(9, '$INSUNITS'), g(70, 4));
     (g(9, '$EXTMIN'),
       g(10, 0),
@@ -98,10 +98,10 @@
     for (const [name, colour] of [
       ['CUT', 1],
       ['PAGE_FRAME', 8]
-    ])
+    ] as [string, number][])
       (g(0, 'LAYER'), g(2, name), g(70, 0), g(62, colour), g(6, 'CONTINUOUS'));
     (g(0, 'ENDTAB'), g(0, 'ENDSEC'), g(0, 'SECTION'), g(2, 'ENTITIES'));
-    const poly = (layer, points) => {
+    const poly = (layer: string, points: Point[]) => {
       (g(0, 'POLYLINE'), g(8, layer), g(66, 1), g(70, 1));
       for (const p of points) (g(0, 'VERTEX'), g(8, layer), g(10, n(p.x)), g(20, n(page.h - p.y)));
       (g(0, 'SEQEND'), g(8, layer));
@@ -116,13 +116,16 @@
     (g(0, 'ENDSEC'), g(0, 'EOF'));
     return out.join('\r\n') + '\r\n';
   }
-  function cutSVG(polygons, page, printImage) {
+  function cutSVG(polygons: Point[][], page: Size, printImage?: string): string {
     const d = polygons
       .map(p => 'M ' + p.map(pt => `${pt.x.toFixed(3)} ${pt.y.toFixed(3)}`).join(' L ') + ' Z')
       .join(' ');
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${page.w}mm" height="${page.h}mm" viewBox="0 0 ${page.w} ${page.h}"><g id="print">${printImage ? `<image width="${page.w}" height="${page.h}" xlink:href="${printImage}" href="${printImage}"/>` : ''}</g><g id="cut" fill="none" stroke="#ff0000" stroke-width="0.1">${d ? `<path d="${d}"/>` : ''}</g></svg>`;
   }
-  function instructions(machine, info) {
+  function instructions(
+    machine: string,
+    info: { sheet: string; paper: string; offset: number; decals: number; pages: number }
+  ): string {
     const { sheet, paper, offset, decals, pages } = info;
     const head = `SlotForge Decals print & cut package
 Sheet: ${sheet} · ${paper} · ${pages} ${pages === 1 ? 'page' : 'pages'}
@@ -132,7 +135,7 @@ Always print at Actual size / 100% (never "Fit to page"). Test on plain paper fi
 The white border around each decal PNG marks the cut line. Inkjet printers print white
 as no ink, so the border stays invisible on clear or white decal paper.
 `;
-    const steps = {
+    const steps: Record<string, string> = {
       silhouette: `
 SILHOUETTE STUDIO (all editions, including the free Basic edition)
 
@@ -189,7 +192,12 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
   }
 
   // ---- Browser rendering ----
-  async function png(svg, wPx, hPx, background = null) {
+  async function png(
+    svg: string,
+    wPx: number,
+    hPx: number,
+    background: string | null = null
+  ): Promise<Uint8Array> {
     const img = new Image();
     img.src = Art.url(svg);
     await img.decode();
@@ -202,24 +210,24 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
       ctx.fillRect(0, 0, wPx, hPx);
     }
     ctx.drawImage(img, 0, 0, wPx, hPx);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve, 'image/png'));
     canvas.width = canvas.height = 1;
     return withDPI(new Uint8Array(await blob.arrayBuffer()));
   }
   // Only the fonts the drawn decals use; every sheet font made each decal file megabytes larger.
-  const fontsCSS = (p, items = p.items) =>
+  const fontsCSS = (p: SheetProject, items: SheetItem[] = p.items) =>
     DM.fontsFor(items, p.fonts)
       .map(f => `@font-face{font-family:'${f.family}';src:url('${f.data}');}`)
       .join('');
-  const dataURL = bytes => {
+  const dataURL = (bytes: Uint8Array) => {
     let binary = '';
     for (let n = 0; n < bytes.length; n += 8192)
       binary += String.fromCharCode(...bytes.subarray(n, n + 8192));
     return 'data:image/png;base64,' + btoa(binary);
   };
   // One PNG per distinct decal: the artwork over a white shape along its cut line.
-  async function decalFiles(p, progress) {
-    const groups = new Map();
+  async function decalFiles(p: SheetProject, progress?: Progress): Promise<PackageFile[]> {
+    const groups = new Map<string, { item: SheetItem; count: number }>();
     for (const i of p.items) {
       if (DM.cutMode(i, p) === 'none') continue;
       const key = JSON.stringify({ ...i, id: '', x: 0, y: 0, page: 0, carPositions: null, locked: false });
@@ -227,7 +235,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
       else groups.set(key, { item: i, count: 1 });
     }
     if (groups.size > 300) throw Error('Export at most 300 different decals at once.');
-    const files = [];
+    const files: PackageFile[] = [];
     let n = 0;
     for (const { item, count } of groups.values()) {
       progress?.(`Preparing decal ${++n} of ${groups.size}…`);
@@ -254,9 +262,9 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     }
     return files;
   }
-  async function sheetFiles(p, machine, progress) {
+  async function sheetFiles(p: SheetProject, machine: string, progress?: Progress): Promise<PackageFile[]> {
     const s = DM.size(p),
-      files = [],
+      files: PackageFile[] = [],
       wPx = Math.round(s.w * PX_PER_MM),
       hPx = Math.round(s.h * PX_PER_MM);
     for (let page = 0; page < p.pages; page++) {
@@ -272,7 +280,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     }
     return files;
   }
-  async function build(p, machine, progress) {
+  async function build(p: SheetProject, machine: string, progress?: Progress): Promise<PackageFile[]> {
     await Art.loadFonts(p.fonts);
     const files = [...(await decalFiles(p, progress)), ...(await sheetFiles(p, machine, progress))];
     const info = {
@@ -287,8 +295,11 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
   }
   // Builds the package for a machine and lets the user choose its folder. "By hand" is the PDF with
   // printed cut lines instead. Resolves with a short message, or null when the folder was cancelled.
-  /** @param {(text: string) => void} [status] */
-  async function run(project, machine, status = () => {}) {
+  async function run(
+    project: SheetProject,
+    machine: CutMachine,
+    status: Progress = () => {}
+  ): Promise<string | null> {
     if (!MACHINES[machine]) throw Error('Choose how you cut.');
     if (!project.items.length) throw Error('Add artwork to your sheet first.');
     if (
@@ -311,4 +322,5 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     return `Cutter package saved with ${files.length} files. Open INSTRUCTIONS.txt for the steps.`;
   }
   return { MACHINES, safe, crc32, withDPI, dxf, cutSVG, instructions, build, run };
-});
+})(typeof module === 'object' ? require('./model.js') : DM, typeof module === 'object' ? null : Cutlines);
+if (typeof module === 'object') module.exports = CutterExport;
