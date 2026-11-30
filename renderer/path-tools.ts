@@ -11,17 +11,18 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
   type Contour = { closed: boolean; nodes: PathNode[] };
   // paper.js (vector booleans and curve fitting) takes about 0.4 s to load in a fresh window, so the
   // app loads it after startup (ready()). Only smoothing freehand paths and Merge & Cut need it.
-  let shared = null,
-    loading = null;
+  // paper.js has no types here; its scope is used as it comes.
+  let shared: any = null,
+    loading: Promise<void> | null = null;
   function use() {
     if (!shared) {
       const paper = getPaper();
       if (!paper) throw Error('Path tools are still loading. Try again in a moment.');
       shared = new paper.PaperScope();
-      shared.setup(new shared.Size(1000, 1000));
-      shared.settings.insertItems = false;
+      shared!.setup(new shared!.Size(1000, 1000));
+      shared!.settings.insertItems = false;
     }
-    shared.activate();
+    shared!.activate();
     return shared;
   }
   function ready(): Promise<void> {
@@ -39,12 +40,12 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
     }));
   }
   function contours(item: SheetItem): Contour[] {
-    return item.pathContours.map(c => ({
+    return item.pathContours!.map(c => ({
       closed: c.closed,
       nodes: c.nodes.map(
         n =>
           Object.fromEntries(
-            ['p', 'i', 'o'].map(k => [
+            (['p', 'i', 'o'] as const).map(k => [
               k,
               world(item, [
                 item.strokeWidth / 2 + n[k][0] * Math.max(0.001, item.w - item.strokeWidth),
@@ -79,7 +80,7 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
       nodes: c.nodes.map(
         n =>
           Object.fromEntries(
-            ['p', 'i', 'o'].map(k => [
+            (['p', 'i', 'o'] as const).map(k => [
               k,
               [
                 Math.max(0, Math.min(1, (n[k][0] - left) / Math.max(0.001, w - sw))),
@@ -122,25 +123,31 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
   }
   function paperPath(contours: Contour[]) {
     const scope = use();
-    const p = new scope.CompoundPath({ pathData: data(contours), insert: false });
+    const p = new scope!.CompoundPath({ pathData: data(contours), insert: false });
     p.fillRule = 'evenodd';
     return p;
   }
   function fromPaper(p: any): Contour[] {
     return (p.className === 'Path' ? [p] : p.children || [])
-      .filter(c => c.segments?.length >= 2)
-      .map(c => ({
+      .filter((c: { segments: string | any[] }) => c.segments?.length >= 2)
+      .map((c: { closed: any; segments: any[] }) => ({
         closed: c.closed,
-        nodes: c.segments.map(s => ({
-          p: [s.point.x, s.point.y],
-          i: [s.point.x + s.handleIn.x, s.point.y + s.handleIn.y],
-          o: [s.point.x + s.handleOut.x, s.point.y + s.handleOut.y]
-        }))
+        nodes: c.segments.map(
+          (s: {
+            point: { x: any; y: any };
+            handleIn: { x: any; y: any };
+            handleOut: { x: any; y: any };
+          }) => ({
+            p: [s.point.x, s.point.y],
+            i: [s.point.x + s.handleIn.x, s.point.y + s.handleIn.y],
+            o: [s.point.x + s.handleOut.x, s.point.y + s.handleOut.y]
+          })
+        )
       }));
   }
   function smooth(points: Pt[], tolerance = 0.6): Contour {
     const scope = use();
-    const p = new scope.Path({ segments: points, insert: false });
+    const p = new scope!.Path({ segments: points, insert: false });
     try {
       p.simplify(tolerance);
       return fromPaper(p)[0];
@@ -170,10 +177,10 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
     return (
       !i.locked &&
       (i.kind === 'group'
-        ? i.children.every(eligible)
+        ? i.children!.every(eligible)
         : ['rect', 'ellipse', 'triangle', 'polygon', 'line', 'stripe', 'path'].includes(i.kind) &&
           i.fill !== 'none' &&
-          (i.kind !== 'path' || i.pathContours.every(c => c.closed)))
+          (i.kind !== 'path' || i.pathContours!.every(c => c.closed)))
     );
   }
   function geometry(i: SheetItem): any {
@@ -182,13 +189,13 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
       throw Error(
         'Use unlocked, filled native shapes or closed paths. Ungroup to select individual shapes; imported images, SVGs and text cannot be combined here.'
       );
-    let p;
+    let p: any;
     const sw = i.strokeWidth || 0,
       x = sw / 2,
       w = Math.max(0.001, i.w - sw),
       h = Math.max(0.001, i.h - sw);
     if (i.kind === 'group') {
-      const children = i.children.map(geometry);
+      const children = i.children!.map(geometry);
       p = children.shift();
       try {
         for (const child of children) {
@@ -202,32 +209,32 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
         children.forEach(c => c.remove());
         throw e;
       }
-      p.scale(i.w / i.baseW, i.h / i.baseH, new scope.Point(0, 0));
+      p.scale(i.w / i.baseW, i.h / i.baseH, new scope!.Point(0, 0));
     } else if (i.kind === 'path')
       p = paperPath(
-        i.pathContours.map(c => ({
+        i.pathContours!.map(c => ({
           closed: c.closed,
           nodes: c.nodes.map(
             n =>
               Object.fromEntries(
-                ['p', 'i', 'o'].map(k => [k, [x + n[k][0] * w, x + n[k][1] * h]])
+                (['p', 'i', 'o'] as const).map(k => [k, [x + n[k][0] * w, x + n[k][1] * h]])
               ) as PathNode
           )
         }))
       );
     else if (i.kind === 'rect')
-      p = new scope.Path.Rectangle({
+      p = new scope!.Path.Rectangle({
         rectangle: [x, x, w, h],
         radius: Math.min(i.radius || 0, w / 2, h / 2),
         insert: false
       });
-    else if (i.kind === 'ellipse') p = new scope.Path.Ellipse({ rectangle: [x, x, w, h], insert: false });
-    else if (i.kind === 'line') p = new scope.Path.Rectangle({ rectangle: [0, 0, i.w, i.h], insert: false });
+    else if (i.kind === 'ellipse') p = new scope!.Path.Ellipse({ rectangle: [x, x, w, h], insert: false });
+    else if (i.kind === 'line') p = new scope!.Path.Rectangle({ rectangle: [0, 0, i.w, i.h], insert: false });
     else if (i.kind === 'stripe') {
-      p = new scope.CompoundPath({
+      p = new scope!.CompoundPath({
         children: [
-          new scope.Path.Rectangle({ rectangle: [0, 0, i.w, i.h * 0.42], insert: false }),
-          new scope.Path.Rectangle({ rectangle: [0, i.h * 0.58, i.w, i.h * 0.42], insert: false })
+          new scope!.Path.Rectangle({ rectangle: [0, 0, i.w, i.h * 0.42], insert: false }),
+          new scope!.Path.Rectangle({ rectangle: [0, i.h * 0.58, i.w, i.h * 0.42], insert: false })
         ],
         insert: false
       });
@@ -240,20 +247,20 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
               [0, 1]
             ]
           : i.points;
-      p = new scope.Path({
-        segments: points.map(([a, b]) => [x + a * w, x + b * h]),
+      p = new scope!.Path({
+        segments: points!.map(([a, b]) => [x + a * w, x + b * h]),
         closed: true,
         insert: false
       });
     }
     p.fillRule = 'evenodd';
-    p.scale(i.flipX ? -1 : 1, i.flipY ? -1 : 1, new scope.Point(i.w / 2, i.h / 2));
-    p.rotate(i.rotation || 0, new scope.Point(i.w / 2, i.h / 2));
+    p.scale(i.flipX ? -1 : 1, i.flipY ? -1 : 1, new scope!.Point(i.w / 2, i.h / 2));
+    p.rotate(i.rotation || 0, new scope!.Point(i.w / 2, i.h / 2));
     p.translate([i.x, i.y]);
     return p;
   }
   function baseFill(i: SheetItem): string {
-    return i.kind === 'group' ? baseFill(i.children[0]) : i.fill;
+    return i.kind === 'group' ? baseFill(i.children![0]) : i.fill;
   }
   function combine(items: SheetItem[], operation: PathOperation, baseId?: string): SheetItem {
     if (!['unite', 'subtract', 'intersect', 'exclude'].includes(operation))
@@ -280,7 +287,9 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
       const c = fromPaper(result);
       if (
         !c.length ||
-        !(result.className === 'Path' ? [result] : result.children || []).some(p => Math.abs(p.area) > 1e-8)
+        !(result.className === 'Path' ? [result] : result.children || []).some(
+          (p: { area: number }) => Math.abs(p.area) > 1e-8
+        )
       )
         throw Error('This operation leaves no shape. Try another operation or reposition the shapes.');
       return artwork(c, {

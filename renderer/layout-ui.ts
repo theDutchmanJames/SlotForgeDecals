@@ -28,9 +28,23 @@ const LayoutTab = (() => {
     order: 'largest',
     pairs: true
   };
-  let fillCache = { key: '', project: null, count: 0 },
-    packCache = { key: '', project: null, result: null, error: '' };
-  const host = () => document.getElementById('layout-tab');
+  let fillCache: { key: string; project: SheetProject | null; count: number } = {
+      key: '',
+      project: null,
+      count: 0
+    },
+    packCache: {
+      key: string;
+      project: SheetProject | null;
+      result: ReturnType<typeof Layout.pack> | null;
+      error: string;
+    } = {
+      key: '',
+      project: null,
+      result: null,
+      error: ''
+    };
+  const host = () => document.getElementById('layout-tab') as PageElement;
   // A full page (Workshop, Library, Car, Print, Settings) covers the editor: the tab waits and
   // catches up once the editor shows again.
   const PAGES = '.workshop-mode,.shelf-mode,.carpage-mode,.printpage-mode,.settingspage-mode';
@@ -47,16 +61,17 @@ const LayoutTab = (() => {
   const open = () =>
     settings.layoutSection === 'none'
       ? ''
-      : SECTIONS.includes(settings.layoutSection)
+      : SECTIONS.includes(settings.layoutSection!)
         ? settings.layoutSection
         : 'align';
   const list = () => project.items.filter(i => selected.has(i.id));
-  const mm = v => (Math.round(v * 10) / 10).toFixed(1);
-  const n = (v, fallback) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Number(v) : fallback);
+  const mm = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+  const n = (v: string | number | null, fallback: number) =>
+    Number.isFinite(Number(v)) && v !== '' && v !== null ? Number(v) : fallback;
   const sectionKey = () => JSON.stringify([page, project.pages, [...selected].sort(), open()]);
   let builtKey = '';
 
-  function show(section) {
+  function show(section: string | undefined) {
     if (section) settings.layoutSection = section;
     revision++;
     scheduleSave();
@@ -66,25 +81,25 @@ const LayoutTab = (() => {
     host()?.querySelector(`[data-layout-sec="${open()}"]`)?.scrollIntoView({ block: 'nearest' });
   }
   // Small page picture: the decals as grey blocks, optionally highlighted.
-  function pageThumb(p, pageNo, width, mark = new Set(), colour = '#9aa3ad') {
+  function pageThumb(p: SheetProject, pageNo: number, width: number, mark = new Set(), colour = '#9aa3ad') {
     const s = DM.size(p);
     return `<svg viewBox="0 0 ${s.w} ${s.h}" width="${width}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="${s.w}" height="${s.h}" fill="#fff"/>${p.items
-      .filter(i => i.page === pageNo)
-      .map(i => {
+      .filter((i: { page: any }) => i.page === pageNo)
+      .map((i: SheetItem) => {
         const b = DM.bounds(i);
         return `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="1" fill="${mark.has(i.id) ? '#e5484d' : colour}"/>`;
       })
       .join('')}</svg>`;
   }
-  const head = (key, title, small) =>
+  const head = (key: string | undefined, title: any, small: any) =>
     `<button class="lt-head" data-layout-open="${key}" aria-expanded="${open() === key}"><h3>${title}</h3><small>${small}</small>${icon('chev')}</button>`;
 
-  function alignBody(sel, locked) {
+  function alignBody(sel: SheetItem[], locked: boolean) {
     const b = sel.length ? DM.union(sel) : null,
       min = state.to === 'selection' ? 2 : 1,
-      off = need => (locked || sel.length < need ? 'disabled' : ''),
+      off = (need: number) => (locked || sel.length < need ? 'disabled' : ''),
       gap = n(state.gap, project.gap);
-    const op = (operation, iconName, title, need) =>
+    const op = (operation: string, iconName: string, title: string, need: number) =>
       `<button data-layout-operation="${operation}" title="${title}" aria-label="${title}" ${off(need)}>${icon(iconName)}</button>`;
     return `<div class="field"><span class="lt-label">Align to</span><div class="seg lt-seg" role="group" aria-label="Align to">${[
       ['selection', 'Selection'],
@@ -110,8 +125,18 @@ const LayoutTab = (() => {
       ${sel.length ? '' : '<p class="lt-empty">Select decals on the sheet to align and space them.</p>'}`;
   }
   // The repeat summary, with a warning when copies would land on decals already on the sheet.
-  function repeatSummary(p) {
-    const ids = new Set(p.sources.map(i => i.id)),
+  function repeatSummary(p: {
+    sources: any;
+    bounds: any;
+    rows: any;
+    columns: any;
+    gapX: any;
+    gapY: any;
+    width: any;
+    height: any;
+    added: any;
+  }) {
+    const ids = new Set(p.sources.map((i: { id: any }) => i.id)),
       others = project.items.filter(i => i.page === p.sources[0].page && !ids.has(i.id)).map(DM.bounds);
     let hits = 0;
     for (let row = 0; row < p.rows; row++)
@@ -138,7 +163,7 @@ const LayoutTab = (() => {
       gapY = n(state.gapY, project.gap);
     return Layout.gridPlan(project, [...selected], { rows: state.rows, columns: state.columns, gapX, gapY });
   }
-  function repeatBody(sel) {
+  function repeatBody(sel: SheetItem[]) {
     if (!sel.length)
       return '<p class="lt-empty">Select the decal or decals to repeat in rows and columns.</p>';
     const gapX = n(state.gapX, project.gap),
@@ -151,7 +176,7 @@ const LayoutTab = (() => {
     } catch (e) {
       ok = false;
       warn = true;
-      summary = e.message;
+      summary = (e as Error).message;
     }
     // Keyed on the project object itself: every change, undo or sheet switch replaces it.
     const key = JSON.stringify([revision, page, [...selected].sort()]);
@@ -162,7 +187,7 @@ const LayoutTab = (() => {
         fillCache = { key, project, count: 0 };
       }
     }
-    const stepper = (id, label, value) =>
+    const stepper = (id: string, label: string, value: number) =>
       `<div class="field"><label for="${id}">${label}</label><div class="lt-step"><button data-step="${id}" data-by="-1" aria-label="Fewer ${label.toLowerCase()}">−</button><input id="${id}" type="number" min="1" max="100" step="1" value="${value}"><button data-step="${id}" data-by="1" aria-label="More ${label.toLowerCase()}">+</button></div></div>`;
     return `<div class="fields2">${stepper('grid-columns', 'Columns', state.columns)}${stepper('grid-rows', 'Rows', state.rows)}
       <div class="field"><label for="grid-gap-x">Gap across (mm)</label><input id="grid-gap-x" type="number" min="0" max="100" step=".1" value="${gapX}"></div><div class="field"><label for="grid-gap-y">Gap down (mm)</label><input id="grid-gap-y" type="number" min="0" max="100" step=".1" value="${gapY}"></div></div>
@@ -170,7 +195,7 @@ const LayoutTab = (() => {
       <p class="lt-sum ${warn ? 'warn' : ''}" id="grid-summary" aria-live="polite">${E(summary)}</p>
       <div class="lt-line end"><button id="grid-reset">Reset</button><button class="primary" id="grid-apply" ${ok ? '' : 'disabled'}>${ok ? `Add ${plan().added} ${plan().added === 1 ? 'copy' : 'copies'}` : 'Add copies'}</button></div>`;
   }
-  function pagesBody(sel, locked) {
+  function pagesBody(sel: SheetItem[], locked: boolean) {
     const from = sel[0]?.page ?? page,
       count = sel.length;
     const cards = Array.from({ length: project.pages }, (_, n) => {
@@ -207,7 +232,7 @@ const LayoutTab = (() => {
         error: ''
       };
     } catch (e) {
-      packCache = { key, project, result: null, error: e.message };
+      packCache = { key, project, result: null, error: (e as Error).message };
     }
     return packCache;
   }
@@ -238,7 +263,7 @@ const LayoutTab = (() => {
     if (!el || !isShown()) return drawGhosts();
     // Keep a field being typed in: refresh only the summaries then.
     const typing =
-      el.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox])');
+      el.contains(document.activeElement) && document.activeElement!.matches('input:not([type=checkbox])');
     const key = sectionKey();
     if (typing && key === builtKey) {
       refreshSummaries();
@@ -256,10 +281,12 @@ const LayoutTab = (() => {
     };
     const body = { align: alignBody, repeat: repeatBody, pages: pagesBody, pack: packBody };
     const titles = { align: 'Align & space', repeat: 'Repeat', pages: 'Pages', pack: 'Auto-arrange' };
-    el.innerHTML = SECTIONS.map(
-      k =>
-        `<section class="lt-sec ${k === sec ? 'open' : ''}" data-layout-sec="${k}">${head(k, titles[k], small[k])}${k === sec ? `<div class="lt-body">${body[k](sel, locked)}</div>` : ''}</section>`
-    ).join('');
+    el.innerHTML = (SECTIONS as (keyof typeof body)[])
+      .map(
+        k =>
+          `<section class="lt-sec ${k === sec ? 'open' : ''}" data-layout-sec="${k}">${head(k, titles[k], small[k])}${k === sec ? `<div class="lt-body">${body[k](sel, locked)}</div>` : ''}</section>`
+      )
+      .join('');
     if ($('#pack-order')) $('#pack-order').value = state.order;
     drawGhosts();
   }
@@ -283,7 +310,7 @@ const LayoutTab = (() => {
         $('#grid-apply').textContent = `Add ${p.added} ${p.added === 1 ? 'copy' : 'copies'}`;
       } catch (e) {
         $('#grid-summary').classList.add('warn');
-        $('#grid-summary').textContent = e.message;
+        $('#grid-summary').textContent = (e as Error).message;
         $('#grid-apply').disabled = true;
         $('#grid-apply').textContent = 'Add copies';
       }
@@ -328,8 +355,8 @@ const LayoutTab = (() => {
   };
   document.addEventListener('click', ev => {
     const el = host();
-    if (!el || !el.contains(ev.target)) return;
-    const b = ev.target.closest('button');
+    if (!el || !el.contains(ev.target as PageElement)) return;
+    const b = (ev.target as PageElement).closest('button');
     if (!b || b.disabled) return;
     const ids = [...selected];
     if (b.dataset.layoutOpen) {
@@ -455,8 +482,8 @@ const LayoutTab = (() => {
   });
   document.addEventListener('input', ev => {
     const el = host();
-    if (!el || !el.contains(ev.target)) return;
-    const t = ev.target;
+    if (!el || !el.contains(ev.target as PageElement)) return;
+    const t = ev.target as PageElement;
     if (t.id === 'space-gap') state.gap = t.value;
     if (t.id === 'grid-rows') state.rows = t.value;
     if (t.id === 'grid-columns') state.columns = t.value;
@@ -467,10 +494,10 @@ const LayoutTab = (() => {
   });
   document.addEventListener('change', ev => {
     const el = host();
-    if (!el || !el.contains(ev.target)) return;
-    if (ev.target.id === 'pack-order') state.order = ev.target.value;
-    if (ev.target.id === 'pack-pairs') state.pairs = ev.target.checked;
-    if (['pack-order', 'pack-pairs'].includes(ev.target.id)) {
+    if (!el || !el.contains(ev.target as PageElement)) return;
+    if ((ev.target as PageElement).id === 'pack-order') state.order = (ev.target as PageElement).value;
+    if ((ev.target as PageElement).id === 'pack-pairs') state.pairs = (ev.target as PageElement).checked;
+    if (['pack-order', 'pack-pairs'].includes((ev.target as PageElement).id)) {
       builtKey = '';
       render();
     }

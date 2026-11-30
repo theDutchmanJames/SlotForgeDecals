@@ -35,7 +35,7 @@ function sliceDialog(state?: SliceState) {
     ]
       .map(
         ([k, label]) =>
-          `<div class="field"><label for="slice-${k}">${label} (mm)</label><input id="slice-${k}" type="number" step="0.1" min="${k === 'x' || k === 'y' ? 0 : 1}" max="${k === 'x' || k === 'w' ? size.w : size.h}" value="${state.box[k]}"></div>`
+          `<div class="field"><label for="slice-${k}">${label} (mm)</label><input id="slice-${k}" type="number" step="0.1" min="${k === 'x' || k === 'y' ? 0 : 1}" max="${k === 'x' || k === 'w' ? size.w : size.h}" value="${state.box[k as keyof Box]}"></div>`
       )
       .join(
         ''
@@ -61,7 +61,7 @@ function sliceDialog(state?: SliceState) {
       $('#dialog-error').textContent = '';
     } catch (e) {
       result = null;
-      $('#dialog-error').textContent = e.message;
+      $('#dialog-error').textContent = (e as Error).message;
       $('#slice-summary').textContent = 'Adjust the rectangle to continue.';
       $('#slice-overlay').innerHTML = '';
     }
@@ -75,11 +75,11 @@ function sliceDialog(state?: SliceState) {
     const x = format(b.x),
       y = format(b.y);
     b = { x, y, w: Math.min(format(b.w), size.w - x), h: Math.min(format(b.h), size.h - y) };
-    for (const k of ['x', 'y', 'w', 'h']) $('#slice-' + k).value = format(b[k]);
+    for (const k of ['x', 'y', 'w', 'h']) $('#slice-' + k).value = format(b[k as keyof Box]);
     update();
   };
   const point = (e: PointerEvent) => {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM()!.inverse());
     return { x: Math.max(0, Math.min(size.w, p.x)), y: Math.max(0, Math.min(size.h, p.y)) };
   };
   canvas.onpointerdown = e => {
@@ -122,7 +122,7 @@ function sliceDialog(state?: SliceState) {
   $('#slice-save').onclick = async () => {
     try {
       remember();
-      const art = Slice.artwork(result, state.name),
+      const art = Slice.artwork(result!, state.name),
         entry = {
           id: DM.uid(),
           name: state.name,
@@ -136,7 +136,7 @@ function sliceDialog(state?: SliceState) {
       renderLibrary();
       toast('Slice saved to your library. Your original sheet is unchanged.');
     } catch (e) {
-      if ($('#dialog').open) $('#dialog-error').textContent = e.message;
+      if ($('#dialog').open) $('#dialog-error').textContent = (e as Error).message;
       else fail(e);
     }
   };
@@ -147,9 +147,9 @@ function sliceDialog(state?: SliceState) {
     $('#' + id).onclick = () => {
       try {
         remember();
-        slicePrintPreview(state, result, cropped);
+        slicePrintPreview(state, result!, cropped);
       } catch (e) {
-        $('#dialog-error').textContent = e.message;
+        $('#dialog-error').textContent = (e as Error).message;
       }
     };
   update();
@@ -196,7 +196,7 @@ function slicePrintPreview(state: SliceState, result: SliceRegion, cropped: bool
         toast('Slice PDF saved. Print at Actual size / 100%.');
       }
     } catch (e) {
-      if (button.isConnected && $('#dialog').open) $('#dialog-error').textContent = e.message;
+      if (button.isConnected && $('#dialog').open) $('#dialog-error').textContent = (e as Error).message;
       else fail(e);
     } finally {
       busy = false;

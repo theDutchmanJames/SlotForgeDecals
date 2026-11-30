@@ -6,18 +6,35 @@
 const CarPage = (() => {
   const VIEWS = ['side', 'top'];
   let mode = 'livery', // 'livery' | 'garage' | 'measure'
-    focus = null,
-    gesture = null,
-    measure = null, // { view, src, width, height, pins: [] }
+    focus: string | null | undefined = null,
+    gesture: {
+      before: any;
+      kind?: string;
+      corner?: string | undefined;
+      view?: string | undefined;
+      id?: string;
+      start?: { x: number; y: number };
+      origin?: {
+        w: number;
+        h: number;
+        stroke: number;
+        pos: any;
+        positions: Record<string, { x: number; y: number }> | undefined;
+      };
+      moved?: boolean;
+      pointer?: number;
+    } | null = null,
+    measure: { pins: any; width: any; view?: any; src?: any; height?: any } | null = null, // { view, src, width, height, pins: [] }
     editing = false;
-  const root = () => document.getElementById('car-page');
+  const root = () => document.getElementById('car-page') as PageElement;
   const isOpen = () => !!root() && !root().hidden;
-  const view = () => (['side', 'top', 'both'].includes(settings.carPageView) ? settings.carPageView : 'both');
+  const view = () =>
+    ['side', 'top', 'both'].includes(settings.carPageView!) ? settings.carPageView : 'both';
   const decals = () => project.items;
-  const item = id => project.items.find(i => i.id === id);
-  const heightOf = v => (v === 'top' ? project.preview.width : project.preview.height);
-  const source = v => project.preview[v] || carData[carBody()]?.[v];
-  const pct = (a, b) => Math.round((a / b) * 100);
+  const item = (id: string | undefined) => project.items.find(i => i.id === id);
+  const heightOf = (v: string) => (v === 'top' ? project.preview.width : project.preview.height);
+  const source = (v: string) => project.preview[v] || carData[carBody()]?.[v];
+  const pct = (a: number, b: number) => Math.round((a / b) * 100);
 
   function show(options: { garage?: boolean; focus?: string } = {}) {
     try {
@@ -33,7 +50,7 @@ const CarPage = (() => {
     closeDialog();
     mode = options.garage ? 'garage' : 'livery';
     if (options.focus) focus = options.focus;
-    else if (!item(focus)) focus = [...selected][0] || null;
+    else if (!item(focus!)) focus = [...selected][0] || null;
     root().hidden = false;
     document.body.classList.add('carpage-mode');
     for (const b of $$('.wb-nav .nav')) b.classList.toggle('active', b.dataset.action === 'car-page');
@@ -54,18 +71,18 @@ const CarPage = (() => {
 
   // One view of the car in millimetres: the picture, every decal placed on that view, and the
   // chosen decal's outline and corner handles.
-  function viewMarkup(v, widthPx, bare = false) {
-    const src = source(v);
+  function viewMarkup(v: string | undefined, widthPx: number, bare = false) {
+    const src = source(v!);
     if (!src) return `<div class="cp-loading">Loading the car…</div>`;
     const length = project.preview.length,
-      h = heightOf(v),
+      h = heightOf(v!),
       b = src.bounds || { x: 0, y: 0, w: src.width, h: src.height },
       k = widthPx / length,
       hs = 9 / k;
     const placed = decals()
-      .filter(i => !bare && i.carPositions?.[v])
+      .filter(i => !bare && i.carPositions?.[v!])
       .map((i, n) => {
-        const p = i.carPositions[v],
+        const p = i.carPositions![v!],
           on = i.id === focus,
           rot = `rotate(${i.rotation || 0} ${p.x + i.w / 2} ${p.y + i.h / 2})`;
         return `<g class="cp-decal ${on ? 'on' : ''}" data-cp-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, `cp-${v}-${n}`, 'all')}<rect transform="${rot}" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" ${on ? `stroke="#2f8cff" stroke-width="${1.5 / k}" stroke-dasharray="${4 / k} ${3 / k}"` : ''}/>${
@@ -89,7 +106,7 @@ const CarPage = (() => {
       .join('');
     return `<svg class="cp-svg" data-cp-svg="${v}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${length} ${h}" width="${widthPx}" height="${(widthPx * h) / length}"><svg width="${length}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${E(src.src)}" width="${src.width}" height="${src.height}"/></svg>${placed}</svg>`;
   }
-  function thumb(i, n) {
+  function thumb(i: SheetItem, n: string | number) {
     const b = DM.bounds(i);
     return `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${Art.element(i, 'cpl-' + n, 'all')}</svg>`;
   }
@@ -106,7 +123,7 @@ const CarPage = (() => {
     return `<aside class="cp-list" id="cp-list"><h3>On this sheet · ${items.length} ${items.length === 1 ? 'decal' : 'decals'}</h3>${rows || '<p class="cp-hint">Add decals to the sheet in the Editor first.</p>'}<p class="cp-hint">Drag a decal onto the car. Its place there is saved with the sheet; its size is the size it prints.</p></aside>`;
   }
   function inspector() {
-    const i = item(focus);
+    const i = item(focus!);
     if (!i)
       return `<aside class="cp-insp" id="cp-insp"><div class="cp-empty"><b>Pick a decal</b><span>Click one in the list or on the car to size and place it.</span></div></aside>`;
     const share = pct(i.w, project.preview.length);
@@ -179,35 +196,41 @@ const CarPage = (() => {
   function measureMarkup() {
     const m = measure,
       w = 720,
-      h = (w * m.height) / m.width,
+      h = (w * m!.height) / m!.width,
       steps = [
         ['Photo', true],
-        ['Nose', m.pins.length > 0],
-        ['Tail', m.pins.length > 1],
+        ['Nose', m!.pins.length > 0],
+        ['Tail', m!.pins.length > 1],
         ['Length', false]
       ],
-      now = Math.min(m.pins.length + 1, 3);
-    const pins = m.pins
-      .map((x, n) => `<span class="cp-pin" style="left:${(x / m.width) * w}px"><b>${n + 1}</b></span>`)
+      now = Math.min(m!.pins.length + 1, 3);
+    const pins = m!.pins
+      .map(
+        (x: number, n: number) =>
+          `<span class="cp-pin" style="left:${(x / m!.width) * w}px"><b>${n + 1}</b></span>`
+      )
       .join('');
     const line =
-      m.pins.length === 2
-        ? `<span class="cp-measure" style="left:${(Math.min(...m.pins) / m.width) * w}px;width:${(Math.abs(m.pins[1] - m.pins[0]) / m.width) * w}px"></span>`
+      m!.pins.length === 2
+        ? `<span class="cp-measure" style="left:${(Math.min(...m!.pins) / m!.width) * w}px;width:${(Math.abs(m!.pins[1] - m!.pins[0]) / m!.width) * w}px"></span>`
         : '';
     return `<div class="cp-garage" id="cp-measure-page"><header class="cp-ghead"><h2>Measure your photo</h2><span class="spacer"></span><div class="cp-steps">${steps.map(([l, done], n) => `<span class="${done ? 'done' : n + 1 === now ? 'now' : ''}"><i>${done ? '✓' : n + 1}</i>${l}</span>`).join('')}</div></header>
-      <div class="cp-grow"><div class="cp-photo" id="cp-photo" style="width:${w}px;height:${h}px"><img src="${E(m.src)}" alt="Your ${m.view === 'top' ? 'top' : 'side'} photo" draggable="false">${pins}${line}</div>
-      <section class="cp-panel cp-side"><h3>${m.pins.length < 2 ? (m.pins.length ? 'Now click the very back' : 'Click the very front of the car') : 'How long is your model?'}</h3><p class="muted">Pin 1 on the nose, pin 2 on the tail. Then measure your model from nose to tail with a ruler.</p>
+      <div class="cp-grow"><div class="cp-photo" id="cp-photo" style="width:${w}px;height:${h}px"><img src="${E(m!.src)}" alt="Your ${m!.view === 'top' ? 'top' : 'side'} photo" draggable="false">${pins}${line}</div>
+      <section class="cp-panel cp-side"><h3>${m!.pins.length < 2 ? (m!.pins.length ? 'Now click the very back' : 'Click the very front of the car') : 'How long is your model?'}</h3><p class="muted">Pin 1 on the nose, pin 2 on the tail. Then measure your model from nose to tail with a ruler.</p>
         <div class="field"><label for="cp-measure-length">Nose to tail on your model (mm)</label><input id="cp-measure-length" class="cp-big" type="number" min="5" max="1000" step=".1" value="${fmt(project.preview.length)}"></div>
         <div class="cp-kv" id="cp-measure-facts"></div>
         <p class="cp-error" id="cp-measure-error" role="alert"></p><span class="spacer"></span>
-        <div class="cp-line"><button id="cp-measure-reset">Start over</button><button id="cp-measure-whole">Use the whole photo</button><span class="spacer"></span><button class="primary" id="cp-measure-apply" ${m.pins.length === 2 ? '' : 'disabled'}>Use this car</button></div></section></div></div>`;
+        <div class="cp-line"><button id="cp-measure-reset">Start over</button><button id="cp-measure-whole">Use the whole photo</button><span class="spacer"></span><button class="primary" id="cp-measure-apply" ${m!.pins.length === 2 ? '' : 'disabled'}>Use this car</button></div></section></div></div>`;
   }
   function measureFacts() {
     const m = measure,
       host = $('#cp-measure-facts');
     if (!m || !host) return;
     const length = Number($('#cp-measure-length').value);
-    if (m.pins.length < 2 || !(length > 0)) return (host.innerHTML = '');
+    if (m.pins.length < 2 || !(length > 0)) {
+      host.innerHTML = '';
+      return;
+    }
     const span = Math.abs(m.pins[1] - m.pins[0]),
       other = (length * m.height) / span,
       scale = DM.CAR_BODIES[carBody()].length / length;
@@ -220,18 +243,18 @@ const CarPage = (() => {
     const keepScroll = root().querySelector('#cp-list')?.scrollTop || 0;
     // While a size or measurement is being typed, keep that field: refresh the list and the car only.
     const typing =
-      root().contains(document.activeElement) && document.activeElement.matches('input[type=number]');
+      root().contains(document.activeElement) && document.activeElement!.matches('input[type=number]');
     if (typing) {
       root().querySelector('#cp-list')?.replaceWith(document.createRange().createContextualFragment(list()));
-      root().querySelector('#cp-list').scrollTop = keepScroll;
+      root().querySelector('#cp-list')!.scrollTop = keepScroll;
       if (mode === 'livery') {
         stageOnly();
-        const i = item(focus),
+        const i = item(focus!),
           share = i ? pct(i.w, project.preview.length) : 0,
           bar = root().querySelector('.cp-share');
         if (bar) {
-          bar.querySelector('b').style.width = Math.min(100, share) + '%';
-          bar.querySelector('strong').textContent = share + '%';
+          bar.querySelector('b')!.style.width = Math.min(100, share) + '%';
+          bar.querySelector('strong')!.textContent = share + '%';
         }
         for (const key of ['w', 'h']) {
           const input = $('#cp-' + key);
@@ -245,13 +268,13 @@ const CarPage = (() => {
     else if (mode === 'garage')
       root().innerHTML = list() + `<main class="cp-main">${stageBar()}${garage()}</main>`;
     else root().innerHTML = list() + `<main class="cp-main">${stageBar()}${stage()}</main>` + inspector();
-    if (root().querySelector('#cp-list')) root().querySelector('#cp-list').scrollTop = keepScroll;
+    if (root().querySelector('#cp-list')) root().querySelector('#cp-list')!.scrollTop = keepScroll;
     // The stage width is known only after layout: draw the views once more at the right size.
     if (mode === 'livery') {
       const host = root().querySelector('.cp-stage');
-      const want = Math.max(320, Math.min(1100, host.clientWidth - 80));
-      const svg = host.querySelector('.cp-svg');
-      if (svg && Math.abs(Number(svg.getAttribute('width')) - want) > 1) host.outerHTML = stage();
+      const want = Math.max(320, Math.min(1100, host!.clientWidth - 80));
+      const svg = host!.querySelector('.cp-svg');
+      if (svg && Math.abs(Number(svg.getAttribute('width')) - want) > 1) host!.outerHTML = stage();
     }
     measureFacts();
   }
@@ -261,8 +284,8 @@ const CarPage = (() => {
   }
 
   // Dragging decals on the car (move or resize) is one undo step; Esc puts it back.
-  const pointIn = (e, svg) => {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const pointIn = (e: MouseEvent, svg: PageElement | null) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg!.getScreenCTM()!.inverse());
     return { x: p.x, y: p.y };
   };
   function cancelGesture() {
@@ -272,93 +295,93 @@ const CarPage = (() => {
     render();
     renderPaper();
   }
-  function startGesture(e, kind) {
-    const svg = e.target.closest('[data-cp-svg]'),
-      v = svg.dataset.cpSvg,
-      g = e.target.closest('[data-cp-id]'),
-      i = item(g.dataset.cpId);
-    focus = i.id;
-    if (i.locked) return render();
+  function startGesture(e: PointerEvent, kind: string) {
+    const svg = (e.target as PageElement).closest('[data-cp-svg]'),
+      v = svg!.dataset.cpSvg,
+      g = (e.target as PageElement).closest('[data-cp-id]'),
+      i = item(g!.dataset.cpId);
+    focus = i!.id;
+    if (i!.locked) return render();
     e.preventDefault();
     gesture = {
       kind,
-      corner: e.target.dataset.cpHandle,
+      corner: (e.target as PageElement).dataset.cpHandle,
       view: v,
-      id: i.id,
+      id: i!.id,
       start: pointIn(e, svg),
       before: DM.clone(project),
       origin: DM.clone({
-        w: i.w,
-        h: i.h,
-        stroke: i.strokeWidth,
-        pos: i.carPositions[v],
-        positions: i.carPositions
+        w: i!.w,
+        h: i!.h,
+        stroke: i!.strokeWidth,
+        pos: i!.carPositions![v!],
+        positions: i!.carPositions
       }),
       moved: false,
       pointer: e.pointerId
     };
     root().setPointerCapture(e.pointerId);
   }
-  function moveGesture(e) {
+  function moveGesture(e: PointerEvent) {
     const d = gesture,
-      svg = root().querySelector(`[data-cp-svg="${d.view}"]`);
-    if (!svg || e.pointerId !== d.pointer) return;
+      svg = root().querySelector(`[data-cp-svg="${d!.view}"]`);
+    if (!svg || e.pointerId !== d!.pointer) return;
     const p = pointIn(e, svg),
-      dx = p.x - d.start.x,
-      dy = p.y - d.start.y;
-    if (!d.moved && Math.hypot(dx, dy) < 0.2) return;
-    d.moved = true;
-    const i = item(d.id),
-      o = d.origin;
-    if (d.kind === 'move')
-      i.carPositions = { ...i.carPositions, [d.view]: { x: o.pos.x + dx, y: o.pos.y + dy } };
+      dx = p.x - d!.start!.x,
+      dy = p.y - d!.start!.y;
+    if (!d!.moved && Math.hypot(dx, dy) < 0.2) return;
+    d!.moved = true;
+    const i = item(d!.id),
+      o = d!.origin;
+    if (d!.kind === 'move')
+      i!.carPositions = { ...i!.carPositions, [d!.view!]: { x: o!.pos.x + dx, y: o!.pos.y + dy } };
     else {
       // The opposite corner stays where it is.
-      const east = d.corner.includes('e'),
-        south = d.corner.includes('s'),
-        ax = east ? o.pos.x : o.pos.x + o.w,
-        ay = south ? o.pos.y : o.pos.y + o.h;
+      const east = d!.corner!.includes('e'),
+        south = d!.corner!.includes('s'),
+        ax = east ? o!.pos.x : o!.pos.x + o!.w,
+        ay = south ? o!.pos.y : o!.pos.y + o!.h;
       let w = Math.max(0.5, east ? p.x - ax : ax - p.x),
         h = Math.max(0.5, south ? p.y - ay : ay - p.y);
       if (settings.aspectLock !== false && !e.shiftKey) {
-        const k = Math.max(w / o.w, h / o.h);
-        w = o.w * k;
-        h = o.h * k;
-        i.strokeWidth = o.stroke * k;
+        const k = Math.max(w / o!.w, h / o!.h);
+        w = o!.w * k;
+        h = o!.h * k;
+        i!.strokeWidth = o!.stroke * k;
       }
-      i.w = Math.round(w * 100) / 100;
-      i.h = Math.round(h * 100) / 100;
-      const positions = {};
+      i!.w = Math.round(w * 100) / 100;
+      i!.h = Math.round(h * 100) / 100;
+      const positions: Record<string, { x: number; y: number }> = {};
       for (const v of VIEWS) {
-        const q = o.positions[v];
+        const q = o!.positions![v];
         if (!q) continue;
         positions[v] =
-          v === d.view
-            ? { x: east ? ax : ax - i.w, y: south ? ay : ay - i.h }
-            : { x: q.x + (o.w - i.w) / 2, y: q.y + (o.h - i.h) / 2 };
+          v === d!.view
+            ? { x: east ? ax : ax - i!.w, y: south ? ay : ay - i!.h }
+            : { x: q.x + (o!.w - i!.w) / 2, y: q.y + (o!.h - i!.h) / 2 };
       }
-      i.carPositions = positions;
+      i!.carPositions = positions;
     }
     stageOnly();
     const tag = root().querySelector('#cp-live');
     if (tag) tag.remove();
-    const box = root().querySelector(`[data-cp-view-box="${d.view}"]`);
+    const box = root().querySelector(`[data-cp-view-box="${d!.view}"]`);
     box?.insertAdjacentHTML(
       'beforeend',
-      `<span class="cp-live" id="cp-live">${fmt(i.w)} × ${fmt(i.h)} mm · ${pct(i.w, project.preview.length)}% of the car</span>`
+      `<span class="cp-live" id="cp-live">${fmt(i!.w)} × ${fmt(i!.h)} mm · ${pct(i!.w, project.preview.length)}% of the car</span>`
     );
   }
-  function endGesture(e) {
+  function endGesture(e: PointerEvent) {
     const d = gesture;
     if (!d || (e && e.pointerId !== d.pointer)) return;
     gesture = null;
-    if (root().hasPointerCapture?.(d.pointer)) root().releasePointerCapture(d.pointer);
+    if (root().hasPointerCapture?.(d.pointer!)) root().releasePointerCapture(d.pointer!);
     if (d.moved) commitGesture(d.before);
     render();
     renderPaper();
   }
-  function setSize(key, value) {
-    const i = item(focus);
+  function setSize(key: string, value: unknown) {
+    const i = item(focus!);
     if (!i || i.locked) return;
     const v = DM.number(value, 0.1, 1000, key === 'w' ? 'Width' : 'Height');
     if (v === i[key]) return;
@@ -382,18 +405,18 @@ const CarPage = (() => {
   document.addEventListener('pointerdown', e => {
     if (!isOpen() || e.button !== 0 || gesture) return;
     if (mode === 'measure') {
-      const photo = e.target.closest('#cp-photo');
-      if (!photo || measure.pins.length >= 2) return;
+      const photo = (e.target as PageElement).closest('#cp-photo');
+      if (!photo || measure!.pins.length >= 2) return;
       const r = photo.getBoundingClientRect();
-      measure.pins.push(
-        Math.max(0, Math.min(measure.width, ((e.clientX - r.left) / r.width) * measure.width))
+      measure!.pins.push(
+        Math.max(0, Math.min(measure!.width, ((e.clientX - r.left) / r.width) * measure!.width))
       );
       return render();
     }
-    if (!e.target.closest('#cp-stage')) return;
-    if (e.target.closest('[data-cp-handle]')) return startGesture(e, 'resize');
-    if (e.target.closest('[data-cp-id]')) return startGesture(e, 'move');
-    if (e.target.closest('[data-cp-svg]') && focus) {
+    if (!(e.target as PageElement).closest('#cp-stage')) return;
+    if ((e.target as PageElement).closest('[data-cp-handle]')) return startGesture(e, 'resize');
+    if ((e.target as PageElement).closest('[data-cp-id]')) return startGesture(e, 'move');
+    if ((e.target as PageElement).closest('[data-cp-svg]') && focus) {
       focus = null;
       render();
     }
@@ -414,7 +437,7 @@ const CarPage = (() => {
       }
       return;
     }
-    if (e.target.matches('input,textarea,select')) return;
+    if ((e.target as PageElement).matches('input,textarea,select')) return;
     const ctrl = e.ctrlKey || e.metaKey;
     // Undo while dragging would swap the sheet under the drag: finish the drag first.
     if (gesture && ctrl && 'zy'.includes(e.key.toLowerCase())) return e.preventDefault();
@@ -434,10 +457,10 @@ const CarPage = (() => {
     }
   });
   document.addEventListener('click', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    const b = e.target.closest('button');
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    const b = (e.target as PageElement).closest('button');
     if (!b || b.disabled) return;
-    const run = fn =>
+    const run = (fn: ((value: void) => void | PromiseLike<void>) | null | undefined) =>
       Promise.resolve()
         .then(fn)
         .catch(err => {
@@ -463,11 +486,11 @@ const CarPage = (() => {
       mode = 'livery';
       return render();
     }
-    const i = item(focus);
+    const i = item(focus!);
     if (b.dataset.cpPlace && i)
       return run(() =>
         mutate(() => {
-          const v = b.dataset.cpPlace;
+          const v = b.dataset.cpPlace!;
           i.carPositions = { ...i.carPositions, [v]: DM.clone(carPosition(i, v, [i])) };
         })
       );
@@ -475,7 +498,7 @@ const CarPage = (() => {
       return run(() =>
         mutate(() => {
           const rest = { ...i.carPositions };
-          delete rest[b.dataset.cpOff];
+          delete rest[b.dataset.cpOff!];
           if (Object.keys(rest).length) i.carPositions = rest;
           else delete i.carPositions;
         })
@@ -512,7 +535,7 @@ const CarPage = (() => {
         await chooseCarBody(carBody());
       });
     if (b.id === 'cp-measure-reset') {
-      measure.pins = [];
+      measure!.pins = [];
       return render();
     }
     if (b.id === 'cp-measure-whole' || b.id === 'cp-measure-apply')
@@ -520,23 +543,23 @@ const CarPage = (() => {
         const m = measure,
           length = DM.number($('#cp-measure-length').value, 5, 1000, 'Length'),
           whole = b.id === 'cp-measure-whole',
-          x0 = whole ? 0 : Math.min(...m.pins),
-          span = whole ? m.width : Math.abs(m.pins[1] - m.pins[0]);
+          x0 = whole ? 0 : Math.min(...m!.pins),
+          span = whole ? m!.width : Math.abs(m!.pins[1] - m!.pins[0]);
         if (span < 10) throw Error('Put the two pins further apart: on the very front and the very back.');
-        const other = (length * m.height) / span;
+        const other = (length * m!.height) / span;
         mutate(() => {
-          project.preview[m.view] = {
-            src: m.src,
-            width: m.width,
-            height: m.height,
-            bounds: { x: x0, y: 0, w: span, h: m.height }
+          project.preview[m!.view] = {
+            src: m!.src,
+            width: m!.width,
+            height: m!.height,
+            bounds: { x: x0, y: 0, w: span, h: m!.height }
           };
           project.preview.length = Math.round(length * 10) / 10;
-          project.preview[m.view === 'top' ? 'width' : 'height'] = Math.max(
+          project.preview[m!.view === 'top' ? 'width' : 'height'] = Math.max(
             5,
             Math.min(1000, Math.round(other * 10) / 10)
           );
-          project.preview.view = m.view;
+          project.preview.view = m!.view;
         });
         measure = null;
         mode = 'garage';
@@ -546,23 +569,24 @@ const CarPage = (() => {
   });
   document.addEventListener('input', e => {
     if (!isOpen()) return;
-    if (e.target.id === 'cp-measure-length') measureFacts();
-    if (e.target.id === 'cp-w' || e.target.id === 'cp-h')
+    if ((e.target as PageElement).id === 'cp-measure-length') measureFacts();
+    if ((e.target as PageElement).id === 'cp-w' || (e.target as PageElement).id === 'cp-h')
       try {
-        setSize(e.target.id === 'cp-w' ? 'w' : 'h', e.target.value);
-        e.target.removeAttribute('aria-invalid');
+        setSize((e.target as PageElement).id === 'cp-w' ? 'w' : 'h', (e.target as PageElement).value);
+        (e.target as PageElement).removeAttribute('aria-invalid');
         $('#cp-error').textContent = '';
       } catch (err) {
-        e.target.setAttribute('aria-invalid', 'true');
-        $('#cp-error').textContent = err.message;
+        (e.target as PageElement).setAttribute('aria-invalid', 'true');
+        $('#cp-error').textContent = (err as Error).message;
       }
   });
   document.addEventListener('focusin', e => {
-    if (isOpen() && (e.target.id === 'cp-w' || e.target.id === 'cp-h')) editing = false;
+    if (isOpen() && ((e.target as PageElement).id === 'cp-w' || (e.target as PageElement).id === 'cp-h'))
+      editing = false;
   });
   document.addEventListener('change', e => {
     if (!isOpen()) return;
-    const t = e.target;
+    const t = e.target as PageElement;
     if (t.id === 'cp-aspect') {
       settings.aspectLock = t.checked;
       revision++;
@@ -571,7 +595,7 @@ const CarPage = (() => {
     if (t.id === 'cp-w' || t.id === 'cp-h') {
       // Done typing: show the decal's real size again (an invalid value is dropped).
       editing = false;
-      const i = item(focus);
+      const i = item(focus!);
       if (i) t.value = Number(i[t.id === 'cp-w' ? 'w' : 'h'].toFixed(2));
       t.removeAttribute('aria-invalid');
       $('#cp-error').textContent = '';
@@ -580,36 +604,36 @@ const CarPage = (() => {
       try {
         const key = { 'cp-length': 'length', 'cp-height': 'height', 'cp-width': 'width' }[t.id],
           v = DM.number(t.value, 5, 1000, 'Model size');
-        mutate(() => (project.preview[key] = v));
+        mutate(() => (project.preview[key!] = v));
       } catch (err) {
-        $('#cp-garage-error').textContent = err.message;
+        $('#cp-garage-error').textContent = (err as Error).message;
       }
   });
   // Decals dragged from the list onto a view are placed where they are dropped.
   document.addEventListener('dragstart', e => {
-    const row = isOpen() && e.target.closest?.('[data-cp-item]');
+    const row = isOpen() && (e.target as PageElement).closest?.('[data-cp-item]');
     if (!row) return;
-    e.dataTransfer.setData('application/x-slotforge-car', row.dataset.cpItem);
-    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer!.setData('application/x-slotforge-car', row.dataset.cpItem!);
+    e.dataTransfer!.effectAllowed = 'copy';
   });
   document.addEventListener('dragover', e => {
-    if (!isOpen() || !e.target.closest?.('[data-cp-svg]')) return;
+    if (!isOpen() || !(e.target as PageElement).closest?.('[data-cp-svg]')) return;
     if ([...(e.dataTransfer?.types || [])].includes('application/x-slotforge-car')) e.preventDefault();
   });
   document.addEventListener('drop', e => {
-    const svg = isOpen() && e.target.closest?.('[data-cp-svg]');
-    const id = svg && e.dataTransfer.getData('application/x-slotforge-car');
+    const svg = isOpen() && (e.target as PageElement).closest?.('[data-cp-svg]');
+    const id = svg && e.dataTransfer!.getData('application/x-slotforge-car');
     if (!id) return;
     e.preventDefault();
     const i = item(id);
     if (!i || i.locked) return;
     const p = pointIn(e, svg),
-      v = svg.dataset.cpSvg;
+      v = svg.dataset.cpSvg!;
     focus = id;
     mutate(() => (i.carPositions = { ...i.carPositions, [v]: { x: p.x - i.w / 2, y: p.y - i.h / 2 } }));
   });
   // A photo was chosen for "Your own model": measure it next.
-  function measurePhoto(view, src, width, height) {
+  function measurePhoto(view: any, src: any, width: any, height: any) {
     measure = { view, src, width, height, pins: [] };
     mode = 'measure';
     if (!isOpen()) show();

@@ -23,7 +23,7 @@ var TraceUI = {
     };
     const canKeep = item.kind === 'image';
     let choice = canKeep && options.keepImage ? 'image' : initial.detail === 'fine' ? 'fine' : 'logo';
-    const choiceCard = (id, title, text) =>
+    const choiceCard = (id: string, title: string, text: string) =>
       `<button class="bay-choice" data-trace-choice="${id}" aria-pressed="false"><span class="bay-radio"></span><span><b>${title}</b><small>${text}</small></span></button>`;
     const ppi = item.kind === 'image' ? Math.round((item.pixelsW / item.w) * 25.4) : 0;
     host.innerHTML =
@@ -52,25 +52,32 @@ var TraceUI = {
       (initial.removeWhite ? 'checked' : '') +
       '>Remove white background connected to the image edges</label><p class="hint">Re-tracing starts again from the kept image and replaces refinements in this preview; Undo refinement brings them back.</p></details>' +
       '<button id="trace-update">Re-trace</button><p id="trace-status" class="bay-quality" role="status" aria-live="polite">Tracing runs locally on your computer.</p><p class="hint">Tracing approximates pixels: gradients and shadows become solid shapes. The original image is kept.</p><p class="dialog-error bay-error" role="alert"></p></aside>';
-    const dialog = host,
-      q = s => host.querySelector(s);
+    const q = (s: string) => host.querySelector(s) as PageElement;
     q('#trace-original').src = source.src;
     q('#trace-detail').value = initial.detail;
-    let worker = null,
-      timer = null,
-      result = null,
-      editor = null,
+    let worker: Worker | null = null,
+      timer: number | null | undefined = null,
+      result: {
+        svg: any;
+        paths?: any;
+        colors?: any;
+        width: any;
+        height: any;
+        settings: any;
+        regenerated?: any;
+      } | null = null,
+      editor: ReturnType<typeof TraceRefine.load> | null = null,
       sequence = 0,
       disposed = false,
       valid = false,
       colorPending = false,
       selected = -1,
-      undo = [],
-      redo = [];
+      undo: { result: any; selected: any }[] = [],
+      redo: { result: any; selected: number }[] = [];
     const stop = () => {
       worker?.terminate();
       worker = null;
-      clearTimeout(timer);
+      clearTimeout(timer!);
     };
     const dispose = () => {
       if (disposed) return;
@@ -80,10 +87,10 @@ var TraceUI = {
       resizeObserver.disconnect();
       document.removeEventListener('keydown', keys);
     };
-    const setError = text => (q('.bay-error').textContent = text || '');
+    const setError = (text: string) => (q('.bay-error').textContent = text || '');
     const capture = () =>
       editor && result ? { result: { ...DM.clone(result), svg: editor.svg() }, selected } : null;
-    const remember = state => {
+    const remember = (state: { result: any; selected: number } | null) => {
       if (state) {
         undo.push(state);
         if (undo.length > 20) undo.shift();
@@ -95,14 +102,14 @@ var TraceUI = {
       q('#trace-palette').disabled = q('#trace-shape-tools').disabled = !valid;
       q('#trace-edit-undo').disabled = !undo.length;
       q('#trace-edit-redo').disabled = !redo.length;
-      q('#trace-remove-shape').disabled = !valid || selected < 0 || editor.count < 2;
+      q('#trace-remove-shape').disabled = !valid || selected < 0 || editor!.count < 2;
     }
     function zoom() {
       if (disposed) return;
       const factor = Number(q('#trace-zoom').value),
         aspect = source.pixelsW / source.pixelsH,
         view = q('#trace-original-view'),
-        baseW = Math.min(view.clientWidth - 2, (view.clientHeight - 2) * aspect),
+        baseW = Math.min(view!.clientWidth - 2, (view!.clientHeight - 2) * aspect),
         baseH = baseW / aspect;
       for (const [viewport, content, picture] of [
         ['#trace-original-view', '#trace-original-zoom', '#trace-original'],
@@ -111,10 +118,10 @@ var TraceUI = {
         const v = q(viewport),
           c = q(content),
           p = q(picture);
-        c.style.width = Math.max(v.clientWidth, baseW * factor) + 'px';
-        c.style.height = Math.max(v.clientHeight, baseH * factor) + 'px';
-        p.style.width = baseW * factor + 'px';
-        p.style.height = baseH * factor + 'px';
+        c!.style.width = Math.max(v!.clientWidth, baseW * factor) + 'px';
+        c!.style.height = Math.max(v!.clientHeight, baseH * factor) + 'px';
+        p!.style.width = baseW * factor + 'px';
+        p!.style.height = baseH * factor + 'px';
       }
     }
     const resizeObserver = new ResizeObserver(zoom);
@@ -135,18 +142,18 @@ var TraceUI = {
         // newer user scroll to supersede it before that queued event is delivered.
         if (
           expected &&
-          Math.abs(x.scrollLeft - expected.left) < 0.5 &&
-          Math.abs(x.scrollTop - expected.top) < 0.5
+          Math.abs(x!.scrollLeft - expected.left) < 0.5 &&
+          Math.abs(x!.scrollTop - expected.top) < 0.5
         )
           return;
-        if (Math.abs(y.scrollLeft - x.scrollLeft) > 0.5 || Math.abs(y.scrollTop - x.scrollTop) > 0.5) {
-          scrollTargets.set(y, { left: x.scrollLeft, top: x.scrollTop });
-          y.scrollLeft = x.scrollLeft;
-          y.scrollTop = x.scrollTop;
+        if (Math.abs(y!.scrollLeft - x!.scrollLeft) > 0.5 || Math.abs(y!.scrollTop - x!.scrollTop) > 0.5) {
+          scrollTargets.set(y, { left: x!.scrollLeft, top: x!.scrollTop });
+          y!.scrollLeft = x!.scrollLeft;
+          y!.scrollTop = x!.scrollTop;
         }
       };
     function renderPalette() {
-      q('#trace-palette').innerHTML = editor
+      q('#trace-palette').innerHTML = editor!
         .palette()
         .map(
           ({ color, shapes }) =>
@@ -186,7 +193,7 @@ var TraceUI = {
           }
           colorPending = false;
           setError('');
-          if (next !== old) commit(() => editor.recolor(old, next));
+          if (next !== old) commit(() => editor!.recolor(old!, next));
           else {
             input.removeAttribute('aria-invalid');
             buttons();
@@ -195,33 +202,33 @@ var TraceUI = {
       }
     }
     function renderEditor(palette = true) {
-      result.svg = editor.svg();
-      result.paths = editor.count;
-      result.colors = editor.palette().length;
-      q('#trace-preview').innerHTML = editor.preview(selected);
+      result!.svg = editor!.svg();
+      result!.paths = editor!.count;
+      result!.colors = editor!.palette().length;
+      q('#trace-preview').innerHTML = editor!.preview(selected);
       q('#trace-preview').hidden = false;
       q('#trace-placeholder').hidden = true;
       q('#trace-badge').textContent =
-        'Traced vector · ' + editor.count.toLocaleString() + ' paths · ' + result.colors + ' colours';
+        'Traced vector · ' + editor!.count.toLocaleString() + ' paths · ' + result!.colors + ' colours';
       q('#trace-selected').textContent =
         selected < 0
           ? 'Click a vector shape to select it.'
           : 'Shape ' +
             (selected + 1) +
             ' of ' +
-            editor.count +
-            (editor.count === 1 ? ' · keep at least one shape' : '');
+            editor!.count +
+            (editor!.count === 1 ? ' · keep at least one shape' : '');
       q('#trace-status').textContent =
         'Printed size stays ' +
         item.w.toFixed(1) +
         ' × ' +
         item.h.toFixed(1) +
         ' mm. ' +
-        (result.width < source.pixelsW
+        (result!.width < source.pixelsW
           ? 'Trace generated at ' +
-            result.width +
+            result!.width +
             ' × ' +
-            result.height +
+            result!.height +
             ' px; the full-resolution original is kept. '
           : '') +
         'Review small lettering and cut-outs before applying.';
@@ -232,7 +239,7 @@ var TraceUI = {
       buttons();
       zoom();
     }
-    function commit(fn) {
+    function commit(fn: { (): any; (): void; (): void }) {
       if (!valid) return;
       try {
         const before = capture();
@@ -241,20 +248,20 @@ var TraceUI = {
         setError('');
         renderEditor();
       } catch (error) {
-        setError(error.message);
+        setError((error as Error).message);
       }
     }
-    function restore(state) {
+    function restore(state: { result: any; selected: number }) {
       sequence++;
       stop();
       result = DM.clone(state.result);
-      editor = TraceRefine.load(result.svg);
+      editor = TraceRefine.load(result!.svg);
       selected = state.selected < editor.count ? state.selected : -1;
       valid = true;
-      q('#trace-colors').value = result.settings.colors;
-      q('#trace-detail').value = result.settings.detail;
-      q('#trace-threshold').value = result.settings.threshold;
-      q('#trace-white').checked = result.settings.removeWhite;
+      q('#trace-colors').value = result!.settings.colors;
+      q('#trace-detail').value = result!.settings.detail;
+      q('#trace-threshold').value = result!.settings.threshold;
+      q('#trace-white').checked = result!.settings.removeWhite;
       setError('');
       renderEditor();
     }
@@ -262,36 +269,36 @@ var TraceUI = {
       if (!undo.length) return;
       const current = capture();
       if (current) redo.push(current);
-      restore(undo.pop());
+      restore(undo.pop()!);
     };
     q('#trace-edit-redo').onclick = () => {
       if (!redo.length) return;
       const current = capture();
       if (current) undo.push(current);
-      restore(redo.pop());
+      restore(redo.pop()!);
     };
     q('#trace-preview').onclick = e => {
       if (!valid) return;
-      const p = e.target.closest('[data-trace-shape]');
+      const p = (e.target as PageElement).closest('[data-trace-shape]');
       selected = p ? Number(p.dataset.traceShape) : -1;
       renderEditor(false);
     };
     q('#trace-prev-shape').onclick = () => {
-      selected = selected < 0 ? editor.count - 1 : (selected + editor.count - 1) % editor.count;
+      selected = selected < 0 ? editor!.count - 1 : (selected + editor!.count - 1) % editor!.count;
       renderEditor(false);
     };
     q('#trace-next-shape').onclick = () => {
-      selected = (selected + 1) % editor.count;
+      selected = (selected + 1) % editor!.count;
       renderEditor(false);
     };
     const remove = () =>
       commit(() => {
-        editor.remove(selected);
+        editor!.remove(selected);
         selected = -1;
       });
     q('#trace-remove-shape').onclick = remove;
-    function keys(e) {
-      if (disposed || !host.isConnected || e.target.matches('input,textarea,select')) return;
+    function keys(e: KeyboardEvent) {
+      if (disposed || !host.isConnected || (e.target as PageElement).matches('input,textarea,select')) return;
       if (e.key === 'Delete' && valid && selected >= 0) {
         e.preventDefault();
         remove();
@@ -339,10 +346,10 @@ var TraceUI = {
         canvas.width = Math.max(1, Math.round(image.naturalWidth * factor));
         canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        ctx!.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const pixels = ctx!.getImageData(0, 0, canvas.width, canvas.height);
         worker = new Worker('trace-worker.js');
-        const failed = message => {
+        const failed = (message: string) => {
           if (disposed || token !== sequence) return;
           stop();
           valid = false;
@@ -372,7 +379,7 @@ var TraceUI = {
             valid = true;
             renderEditor();
           } catch (error) {
-            failed(error.message);
+            failed((error as Error).message);
           }
         };
         timer = setTimeout(() => failed('Tracing took too long. Try fewer colours or Smooth detail.'), 45000);
@@ -386,7 +393,7 @@ var TraceUI = {
           stop();
           valid = false;
           buttons();
-          setError(error.message);
+          setError((error as Error).message);
           q('#trace-badge').textContent = 'No result';
         }
       }
@@ -397,7 +404,7 @@ var TraceUI = {
       const vector: SheetItem = {
         ...DM.clone(item),
         kind: 'svg',
-        svg: editor.svg(),
+        svg: editor!.svg(),
         mixed: false,
         traceSource: DM.clone(source),
         traceSettings: result.settings
@@ -410,11 +417,11 @@ var TraceUI = {
     };
     q('#trace-update').onclick = update;
     // Keep as image, Trace: logo or Trace: fine detail.
-    function choose(next, run = true) {
+    function choose(next: string, run = true) {
       choice = next;
       for (const b of host.querySelectorAll('[data-trace-choice]'))
         b.setAttribute('aria-pressed', String(b.dataset.traceChoice === choice));
-      host.querySelector('.bay-stage').classList.toggle('keep-image', choice === 'image');
+      host.querySelector('.bay-stage')!.classList.toggle('keep-image', choice === 'image');
       if (choice === 'image') {
         sequence++;
         stop();
@@ -435,7 +442,7 @@ var TraceUI = {
       else buttons();
     }
     for (const b of host.querySelectorAll('[data-trace-choice]'))
-      b.onclick = () => choose(b.dataset.traceChoice);
+      b.onclick = () => choose(b.dataset.traceChoice!);
     for (const b of host.querySelectorAll('[data-trace-compare]'))
       b.onclick = () => {
         q('.trace-compare').dataset.compare = b.dataset.traceCompare;
@@ -457,7 +464,7 @@ var TraceUI = {
         valid = true;
         renderEditor();
       } catch (error) {
-        setError(error.message);
+        setError((error as Error).message);
         q('#trace-badge').textContent = 'Re-trace to refine';
         q('#trace-placeholder').textContent = 'Use Re-trace to create editable paths.';
         buttons();

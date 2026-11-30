@@ -15,7 +15,7 @@ const ShapeToolsUI = {
     showDialog(
       source ? 'Adjust ' + ShapeTools.presets[type] : ShapeTools.presets[type],
       'Create at the exact size you want to print.',
-      `<div class="shape-config"><div class="shape-live-preview" id="shape-preview"></div><section>${type === 'checkerboard' ? '' : type === 'stripes' ? field('w', 'Stripe length (mm)', defaults.w, 0.1, 1000) : `<div class="fields2">${field('w', 'Width (mm)', defaults.w, 0.1, 1000)}${field('h', 'Height (mm)', defaults.h, 0.1, 1000)}</div>`}${(ShapeTools.parameters[type] || []).map(([key, label, value, min, max, step]) => field(key, label, defaults[key], min, max, step)).join('')}${type === 'stripes' ? `${field('gapMm', 'Space between stripes (mm)', defaults.gapMm, 0, 1000)}${field('stripeWidth', 'Default stripe width (mm)', defaults.stripeWidth, 0.001, 1000)}<button id="shape-equal-widths">Apply width to all stripes</button><details open><summary>Individual stripe widths</summary><div id="shape-stripe-widths" class="fields2"></div></details>` : ''}<div class="fields2"><div class="field"><label for="shape-fill">Colour</label><input id="shape-fill" data-shape-value="fill" type="color" value="${defaults.fill === 'none' ? '#e5484d' : defaults.fill}"></div>${['checkerboard', 'stripes'].includes(type) ? `<div class="field"><label for="shape-fill2">Second colour</label><input id="shape-fill2" data-shape-value="fill2" type="color" value="${defaults.fill2}"></div>` : ''}</div>${!['checkerboard', 'stripes'].includes(type) ? `<label class="check"><input id="shape-transparent" type="checkbox" ${defaults.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${field('strokeWidth', 'Outline (mm)', defaults.strokeWidth, 0, 50)}<div class="field"><label for="shape-stroke">Outline colour</label><input id="shape-stroke" type="color" data-shape-value="stroke" value="${defaults.stroke}"></div></div>` : ''}<p class="hint">${type === 'checkerboard' && source && Math.abs(source.w / defaults.columns - source.h / defaults.rows) > 0.00001 ? 'This pattern was stretched. Applying restores equal square sides using the square size above. ' : ''}${source?.kind === 'group' ? 'Applying regenerates the pattern and replaces individual child edits. Cancel keeps the existing pattern.' : 'Resize, rotate, recolour and add an outline using the inspector.'}</p></section></div>`,
+      `<div class="shape-config"><div class="shape-live-preview" id="shape-preview"></div><section>${type === 'checkerboard' ? '' : type === 'stripes' ? field('w', 'Stripe length (mm)', defaults.w, 0.1, 1000) : `<div class="fields2">${field('w', 'Width (mm)', defaults.w, 0.1, 1000)}${field('h', 'Height (mm)', defaults.h, 0.1, 1000)}</div>`}${(ShapeTools.parameters[type] || []).map(([key, label, , min, max, step]) => field(key, label, defaults[key], min, max, step)).join('')}${type === 'stripes' ? `${field('gapMm', 'Space between stripes (mm)', defaults.gapMm, 0, 1000)}${field('stripeWidth', 'Default stripe width (mm)', defaults.stripeWidth, 0.001, 1000)}<button id="shape-equal-widths">Apply width to all stripes</button><details open><summary>Individual stripe widths</summary><div id="shape-stripe-widths" class="fields2"></div></details>` : ''}<div class="fields2"><div class="field"><label for="shape-fill">Colour</label><input id="shape-fill" data-shape-value="fill" type="color" value="${defaults.fill === 'none' ? '#e5484d' : defaults.fill}"></div>${['checkerboard', 'stripes'].includes(type) ? `<div class="field"><label for="shape-fill2">Second colour</label><input id="shape-fill2" data-shape-value="fill2" type="color" value="${defaults.fill2}"></div>` : ''}</div>${!['checkerboard', 'stripes'].includes(type) ? `<label class="check"><input id="shape-transparent" type="checkbox" ${defaults.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${field('strokeWidth', 'Outline (mm)', defaults.strokeWidth, 0, 50)}<div class="field"><label for="shape-stroke">Outline colour</label><input id="shape-stroke" type="color" data-shape-value="stroke" value="${defaults.stroke}"></div></div>` : ''}<p class="hint">${type === 'checkerboard' && source && Math.abs(source.w / defaults.columns - source.h / defaults.rows) > 0.00001 ? 'This pattern was stretched. Applying restores equal square sides using the square size above. ' : ''}${source?.kind === 'group' ? 'Applying regenerates the pattern and replaces individual child edits. Cancel keeps the existing pattern.' : 'Resize, rotate, recolour and add an outline using the inspector.'}</p></section></div>`,
       '<button id="shape-back">' +
         (source ? 'Cancel' : 'Back to Shapes') +
         '</button><button id="shape-apply" class="primary">' +
@@ -43,7 +43,7 @@ const ShapeToolsUI = {
       try {
         const values: Record<string, any> = { ...defaults };
         for (const input of $$('[data-shape-value]'))
-          values[input.dataset.shapeValue] = input.type === 'color' ? input.value : Number(input.value);
+          values[input.dataset.shapeValue!] = input.type === 'color' ? input.value : Number(input.value);
         if (type === 'stripes') {
           if (!Number.isInteger(values.count) || values.count < 1 || values.count > 12)
             throw Error('Choose 1–12 stripes.');
@@ -61,7 +61,7 @@ const ShapeToolsUI = {
         $('#shape-apply').disabled = false;
       } catch (e) {
         draft = null;
-        $('#dialog-error').textContent = e.message;
+        $('#dialog-error').textContent = (e as Error).message;
         $('#shape-apply').disabled = true;
       }
     };
@@ -90,25 +90,25 @@ const ShapeToolsUI = {
             const i = project.items.find(i => i.id === source.id);
             if (!i || i.locked) throw Error('The selected shape is unavailable or locked.');
             Object.assign(i, {
-              w: draft.w,
-              h: draft.h,
-              fill: draft.fill,
-              stroke: draft.stroke,
-              strokeWidth: draft.strokeWidth,
-              shapeOptions: draft.shapeOptions
+              w: draft!.w,
+              h: draft!.h,
+              fill: draft!.fill,
+              stroke: draft!.stroke,
+              strokeWidth: draft!.strokeWidth,
+              shapeOptions: draft!.shapeOptions
             });
-            if (i.kind === 'polygon') i.points = draft.points;
+            if (i.kind === 'polygon') i.points = draft!.points;
             else
               Object.assign(
                 i,
                 { kind: 'group' },
-                { children: draft.children, baseW: draft.baseW, baseH: draft.baseH }
+                { children: draft!.children, baseW: draft!.baseW, baseH: draft!.baseH }
               );
-          } else place(DM.clone(draft));
+          } else place(DM.clone(draft)!);
         });
         closeDialog();
       } catch (e) {
-        $('#dialog-error').textContent = e.message;
+        $('#dialog-error').textContent = (e as Error).message;
       }
     };
   }

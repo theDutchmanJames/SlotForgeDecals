@@ -1,6 +1,6 @@
 var CreationUI = (function () {
   'use strict';
-  const q = s => document.querySelector(s),
+  const q = (s: string) => document.querySelector(s) as PageElement,
     E = DM.esc;
   const fonts = () => [
     ...new Map(
@@ -10,7 +10,7 @@ var CreationUI = (function () {
       ])
     ).entries()
   ];
-  const fontOptions = selected =>
+  const fontOptions = (selected: string) =>
     fonts()
       .map(([f, name]) => `<option value="${E(f)}" ${f === selected ? 'selected' : ''}>${E(name)}</option>`)
       .join('');
@@ -49,9 +49,9 @@ var CreationUI = (function () {
      .join('')}</div>
    <div class="fields2"><div class="field"><label for="number-border">Border (mm)</label><input id="number-border" type="number" min="0" max="3.6" step=".1" value=".6"></div><div class="field"><label for="number-count">For each number</label><select id="number-count"><option value="1">One decal</option><option value="2">Pair · both sides</option></select></div></div></section>
    <section class="number-preview-box"><div id="number-preview" class="creation-preview"></div><p id="number-size" class="hint"></p></section><p id="number-error" class="dialog-error" role="alert"></p><div class="row number-actions"><button id="number-add">Add in free space</button><button class="primary" id="number-place">Place on the sheet</button></div><p class="hint">Place on the sheet: the numbers follow your click. Pairs are two identical, independent decals; Edit group changes one.</p></div>`;
-    let decal,
-      batch = [],
-      lastOptions = null;
+    let decal: SheetItem | SheetItem[] | null,
+      batch: any[] = [],
+      lastOptions: Record<string, any> | null = null;
     function update() {
       try {
         const style = q('#number-style').value;
@@ -84,7 +84,7 @@ var CreationUI = (function () {
         q('#number-add').disabled = q('#number-place').disabled = false;
       } catch (e) {
         decal = null;
-        q('#number-error').textContent = e.message;
+        q('#number-error').textContent = (e as Error).message;
         q('#number-add').disabled = q('#number-place').disabled = true;
       }
     }
@@ -110,7 +110,7 @@ var CreationUI = (function () {
         const m = made();
         if (m) place(...m);
       } catch (e) {
-        q('#number-error').textContent = e.message;
+        q('#number-error').textContent = (e as Error).message;
       }
     };
     for (const el of host.querySelectorAll('.number-layout input,.number-layout select')) el.oninput = update;
@@ -120,14 +120,14 @@ var CreationUI = (function () {
         const m = made();
         if (m) commit(...m);
       } catch (e) {
-        q('#number-error').textContent = e.message;
+        q('#number-error').textContent = (e as Error).message;
       }
     };
     update();
   }
   function groupDialog(source: SheetItem, commit: (group: SheetItem) => void) {
     const session = Creation.session(source);
-    let scope = [],
+    let scope: any[] = [],
       index = 0;
     showDialog(
       'Edit group',
@@ -138,8 +138,8 @@ var CreationUI = (function () {
       '<button data-action="close">Cancel</button><button class="primary" id="group-apply">Apply changes</button>',
       true
     );
-    const error = e => {
-      q('#dialog-error').textContent = e.message;
+    const error = (e: unknown) => {
+      q('#dialog-error').textContent = (e as Error).message;
       q('#group-apply').disabled = true;
     };
     function change(
@@ -164,8 +164,8 @@ var CreationUI = (function () {
         }
       }
       const parent = Creation.at(draft, scope);
-      index = Math.max(0, Math.min(index, parent.children.length - 1));
-      const item = parent.children[index];
+      index = Math.max(0, Math.min(index, parent.children!.length - 1));
+      const item = parent.children![index];
       q('#group-apply').disabled = false;
       q('#dialog-error').textContent = '';
       q('#group-undo').disabled = !session.canUndo;
@@ -184,17 +184,17 @@ var CreationUI = (function () {
         };
       const b = DM.union([
           DM.item('rect', { x: 0, y: 0, w: parent.baseW, h: parent.baseH }),
-          ...parent.children
+          ...parent.children!
         ]),
         pad = Math.max(b.w, b.h) * 0.06;
       const transform = `translate(${item.x + item.w / 2} ${item.y + item.h / 2}) rotate(${item.rotation}) translate(${-item.w / 2} ${-item.h / 2})`;
       q('#group-preview').innerHTML =
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}" role="img" aria-label="Group design preview"><rect x="0" y="0" width="${parent.baseW}" height="${parent.baseH}" fill="none" stroke="#66778b" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>${parent.children.map((c, n) => `<g data-group-item="${n}">${Art.element({ ...c, ink: 'colour' }, 'group-edit-' + n)}<rect transform="translate(${c.x + c.w / 2} ${c.y + c.h / 2}) rotate(${c.rotation}) translate(${-c.w / 2} ${-c.h / 2})" width="${c.w}" height="${c.h}" fill="transparent"/></g>`).join('')}<rect transform="${transform}" width="${item.w}" height="${item.h}" fill="none" stroke="#e5484d" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/></svg>`;
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}" role="img" aria-label="Group design preview"><rect x="0" y="0" width="${parent.baseW}" height="${parent.baseH}" fill="none" stroke="#66778b" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>${parent.children!.map((c, n) => `<g data-group-item="${n}">${Art.element({ ...c, ink: 'colour' }, 'group-edit-' + n)}<rect transform="translate(${c.x + c.w / 2} ${c.y + c.h / 2}) rotate(${c.rotation}) translate(${-c.w / 2} ${-c.h / 2})" width="${c.w}" height="${c.h}" fill="transparent"/></g>`).join('')}<rect transform="${transform}" width="${item.w}" height="${item.h}" fill="none" stroke="#e5484d" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/></svg>`;
       const visible = DM.bounds({ ...draft, x: 0, y: 0, rotation: 0, flipX: false, flipY: false });
       q('#group-size-note').textContent =
         `Upright design: ${parent.baseW.toFixed(1)} × ${parent.baseH.toFixed(1)} mm. Fields use this design’s coordinates. Sheet frame: ${draft.w.toFixed(1)} × ${draft.h.toFixed(1)} mm; artwork bounds: ${visible.w.toFixed(1)} × ${visible.h.toFixed(1)} mm. Print checks and previews include elements beyond the frame; sheet rotation, mirroring and car placement are kept.`;
-      q('#group-elements').innerHTML = parent.children
-        .map(
+      q('#group-elements').innerHTML = parent
+        .children!.map(
           (c, n) =>
             `<button data-group-item="${n}" aria-pressed="${n === index}"><span>${E(c.name)}</span><small>${E(c.kind)}${c.locked ? ' · Locked' : ''}</small></button>`
         )
@@ -206,7 +206,7 @@ var CreationUI = (function () {
         };
       const paint = !['group', 'svg', 'image', 'slice'].includes(item.kind),
         outline = paint && !['line', 'stripe'].includes(item.kind);
-      const field = (label, key, value, min = -10000, max = 10000, step = 0.1) =>
+      const field = (label: string, key: string, value: number, min = -10000, max = 10000, step = 0.1) =>
         `<div class="field"><label for="group-${key}">${label}</label><input id="group-${key}" data-group-prop="${key}" type="number" value="${Number(value.toFixed(3))}" min="${min}" max="${max}" step="${step}"></div>`;
       q('#group-fields').innerHTML =
         `<div class="row group-element-heading"><strong>${E(item.name)}</strong><button id="group-lock">${item.locked ? 'Unlock' : 'Lock'}</button></div><fieldset class="group-edit-fields" ${item.locked ? 'disabled' : ''}>
@@ -215,10 +215,11 @@ var CreationUI = (function () {
    ${item.kind === 'text' ? `<div class="field"><label for="group-text">Text / number</label><input id="group-text" maxlength="500" value="${E(item.text)}"></div><div class="field"><label for="group-font">Typeface</label><select id="group-font">${fontOptions(item.font)}</select></div><div class="row"><label class="check"><input id="group-bold" type="checkbox" ${item.bold ? 'checked' : ''}>Bold</label><label class="check"><input id="group-italic" type="checkbox" ${item.italic ? 'checked' : ''}>Italic</label></div>${field('Letter spacing', 'spacing', item.spacing || 0, -10, 50, 0.5)}${field('Text bend (°)', 'curve', item.curve || 0, -300, 300, 5)}<p class="hint">Positive bends up, negative bends down, 0 is straight. Keeps letter size and centre.</p>` : ''}
    <div class="fields2">${field('Design X (mm)', 'x', item.x)}${field('Design Y (mm)', 'y', item.y)}</div><div class="fields2">${field('Design width (mm)', 'w', item.w, 0.1, 1000)}${field('Design height (mm)', 'h', item.h, 0.1, 1000)}</div><div class="fields2">${field('Rotation (°)', 'rotation', item.rotation, -3600, 3600, 1)}${field('Opacity', 'opacity', item.opacity, 0, 1, 0.05)}</div>
    ${paint ? `<div class="number-colours"><div class="field"><label for="group-fill">Fill</label><input id="group-fill" type="color" value="${item.fill === 'none' ? '#ffffff' : item.fill}"></div>${outline ? `<div class="field"><label for="group-stroke">Outline</label><input id="group-stroke" type="color" value="${item.stroke}"></div>` : ''}${item.kind === 'stripe' ? `<div class="field"><label for="group-fill2">Second stripe</label><input id="group-fill2" type="color" value="${item.fill2 || '#245cc3'}"></div>` : ''}</div><label class="check"><input id="group-no-fill" type="checkbox" ${item.fill === 'none' ? 'checked' : ''}>Transparent fill</label>${outline ? field('Design outline (mm)', 'strokeWidth', item.strokeWidth, 0, 50) : '<p class="hint">Design height sets the line or stripe thickness.</p>'}${item.kind === 'rect' ? field('Corner radius (mm)', 'radius', item.radius || 0, 0, 500) : ''}` : '<p class="hint">Imported artwork keeps its original contents. Position, size and opacity are editable here.</p>'}
-   <div class="row"><button id="group-back">Backward</button><button id="group-forward">Forward</button><button id="group-remove" class="danger" ${parent.children.length === 1 ? 'disabled' : ''}>Remove</button></div></fieldset>`;
+   <div class="row"><button id="group-back">Backward</button><button id="group-forward">Forward</button><button id="group-remove" class="danger" ${parent.children!.length === 1 ? 'disabled' : ''}>Remove</button></div></fieldset>`;
       q('#group-lock').onclick = () => change(i => (i.locked = !i.locked), { unlock: true });
-      q('#group-name').onchange = e => change(i => (i.name = e.target.value.trim() || 'Element'));
-      function measureText(i) {
+      q('#group-name').onchange = e =>
+        change(i => (i.name = (e.target as PageElement).value.trim() || 'Element'));
+      function measureText(i: SheetItem) {
         if (i.kind === 'text') {
           const cx = i.x + i.w / 2;
           i.textBounds = Art.textBox(i);
@@ -234,7 +235,7 @@ var CreationUI = (function () {
               Art.bendText(i, el.value);
               return;
             }
-            i[key] = DM.number(el.value, Number(el.min), Number(el.max), key);
+            i[key!] = DM.number(el.value, Number(el.min), Number(el.max), key);
             if (key === 'spacing') measureText(i);
           });
       for (const key of ['fill', 'stroke', 'fill2', 'text', 'font', 'bold', 'italic']) {
@@ -247,7 +248,8 @@ var CreationUI = (function () {
             });
       }
       if (q('#group-no-fill'))
-        q('#group-no-fill').onchange = e => change(i => (i.fill = e.target.checked ? 'none' : '#ffffff'));
+        q('#group-no-fill').onchange = e =>
+          change(i => (i.fill = (e.target as PageElement).checked ? 'none' : '#ffffff'));
       if (q('#group-enter'))
         q('#group-enter').onclick = () => {
           scope.push(index);
@@ -255,11 +257,11 @@ var CreationUI = (function () {
           render();
         };
       q('#group-back').disabled = item.locked || index === 0;
-      q('#group-forward').disabled = item.locked || index === parent.children.length - 1;
-      const reorder = step => {
+      q('#group-forward').disabled = item.locked || index === parent.children!.length - 1;
+      const reorder = (step: number) => {
         try {
           session.change([...scope, index], (_i, p, n) => {
-            [p.children[n], p.children[n + step]] = [p.children[n + step], p.children[n]];
+            [p.children![n], p.children![n + step]] = [p.children![n + step], p.children![n]];
           });
           index += step;
           render();

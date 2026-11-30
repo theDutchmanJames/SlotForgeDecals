@@ -63,3 +63,9 @@ src/sqlite-store.cjs
 src/sqlite-worker.cjs
 src/white-pdf.cjs
 src/update-check.cjs
+renderer/image-prep-worker.js
+renderer/pixel-worker.js
+renderer/trace-worker.js
+
+# Declarations of the window scripts, written by tsc -p renderer/tsconfig.json
+.types/

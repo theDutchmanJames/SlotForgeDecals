@@ -11,7 +11,7 @@ var PdfReview = ((DM: DMApi) => {
     function visit(item: SheetItem, names: string[], page: number) {
       const path = [...names, item.name || 'Decal'];
       if (item.kind === 'group' || item.kind === 'slice') {
-        for (const child of item.children) visit(child, path, page);
+        for (const child of item.children!) visit(child, path, page);
         return;
       }
       const type = DM.artworkType(item),

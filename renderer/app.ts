@@ -1,9 +1,9 @@
 /* SlotForge Decals — physical dimensions are millimetres throughout. */
 'use strict';
-const $ = (s: string) => document.querySelector(s) as HTMLElement,
-  $$ = (s: string) => [...document.querySelectorAll(s)] as HTMLElement[],
+const $ = (s: string) => document.querySelector(s) as PageElement,
+  $$ = (s: string) => [...document.querySelectorAll(s)] as PageElement[],
   E = DM.esc;
-const icons = {
+const icons: Record<string, string> = {
   sheet: 'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h5',
   library: 'M3 5h7l2 2h9v13H3z M7 11h10 M7 15h6',
   share: 'M12 16V3 M7 8l5-5 5 5 M4 13v8h16v-8',
@@ -33,7 +33,7 @@ function icon(name: string): string {
     return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name] || icons.sheet}"/></svg>`;
 }
-for (const b of $$('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon));
+for (const b of $$('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon!));
 // The editor's state, shared by every window script: the open sheet, the app's preferences, the
 // selected decal ids, the page shown, and the undo and redo steps (whole earlier sheets).
 let project: SheetProject = DM.project(),
@@ -179,11 +179,11 @@ function closeDialog() {
 $('#dialog').addEventListener(
   'close',
   e => {
-    if (e.currentTarget.open) e.stopImmediatePropagation();
+    if ((e.currentTarget as PageElement).open) e.stopImmediatePropagation();
   },
   true
 );
-function nameDialog(title, initial, submit) {
+function nameDialog(title: string, initial: unknown, submit: (name: string) => unknown) {
   showDialog(
     title,
     'Choose a name you will recognise.',
@@ -197,7 +197,7 @@ function nameDialog(title, initial, submit) {
       await submit(n);
       closeDialog();
     } catch (e) {
-      $('#dialog-error').textContent = e.message;
+      $('#dialog-error').textContent = (e as Error).message;
     }
   };
   $('#name-submit').onclick = go;
@@ -227,10 +227,10 @@ function confirmDialog(
     ...extra
   });
 }
-function validateWorkspace(data) {
+function validateWorkspace(data: any) {
   const v = DM.validateWorkspace(data);
   Art.inspectItems(v.project.items);
-  Art.inspectItems(v.library.map(d => d.art));
+  Art.inspectItems(v.library.map((d: { art: any }) => d.art));
   return { p: v.project, entries: v.library, fonts: v.libraryFonts };
 }
 async function start() {
@@ -270,13 +270,13 @@ async function start() {
     // Load the path library once the editor is idle, so the Path Tool opens without a wait.
     requestIdleCallback(() => PathTools.ready().catch(() => {}), { timeout: 4000 });
   } catch (e) {
-    document.body.innerHTML = `<div class="error-state"><h1>Your workspace needs attention</h1><p>${E(e.message)}</p><p>No existing data has been overwritten.</p><button id="open-recovery">Open workspace folder</button><button id="restore-complete-recovery">Restore Complete Backup</button></div>`;
+    document.body.innerHTML = `<div class="error-state"><h1>Your workspace needs attention</h1><p>${E((e as Error).message)}</p><p>No existing data has been overwritten.</p><button id="open-recovery">Open workspace folder</button><button id="restore-complete-recovery">Restore Complete Backup</button></div>`;
     $('#open-recovery').onclick = () => desktop.folder();
     $('#restore-complete-recovery').onclick = async () => {
       try {
         if (await desktop.completeRestore()) desktop.reloadWorkspace();
       } catch (error) {
-        document.querySelector('.error-state p').textContent = error.message;
+        document.querySelector('.error-state p')!.textContent = (error as Error).message;
       }
     };
   } finally {
@@ -286,16 +286,16 @@ async function start() {
 }
 // Car images load on demand per body and are cached; the visible outline (alpha bounds)
 // defines the car's extent in the preview.
-const carLoads = {};
+const carLoads: Record<string, ReturnType<typeof loadCars>> = {};
 const carBody = () => (Object.hasOwn(DM.CAR_BODIES, project.preview.body) ? project.preview.body : 'gt');
-function loadCar(body) {
-  carLoads[body] ??= loadCars(body).catch(e => {
-    delete carLoads[body];
+function loadCar(body: string | undefined) {
+  carLoads[body!] ??= loadCars(body).catch(e => {
+    delete carLoads[body!];
     throw e;
   });
-  return carLoads[body];
+  return carLoads[body!];
 }
-const carImage = (body, view) =>
+const carImage = (body: string, view: string) =>
   new URL(
     body === 'gt' ? '../assets/car-' + view + '.png' : `../assets/cars/${body}-${view}.webp`,
     location.href
@@ -322,8 +322,8 @@ async function loadCars(body = 'gt') {
     c.width = img.naturalWidth;
     c.height = img.naturalHeight;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
-    const rgba = ctx.getImageData(0, 0, c.width, c.height).data;
+    ctx!.drawImage(img, 0, 0);
+    const rgba = ctx!.getImageData(0, 0, c.width, c.height).data;
     let x0 = c.width,
       y0 = c.height,
       x1 = 0,
@@ -357,7 +357,7 @@ function applyTheme() {
   const picker = $('#theme-setting');
   if (picker) picker.value = theme;
 }
-function setTheme(theme) {
+function setTheme(theme: string) {
   settings.theme = theme === 'light' ? 'light' : 'dark';
   applyTheme();
   revision++;
@@ -439,15 +439,15 @@ function renderPages() {
     }).join('');
   for (const b of $$('[data-page],[data-page-card]'))
     b.onclick = () => {
-      page = +(b.dataset.page ?? b.dataset.pageCard);
+      page = +(b.dataset.page ?? b.dataset.pageCard)!;
       selected.clear();
       render();
     };
 }
 // Side panels: Library, Layers and Pages on the left; Decal and Sheet & paper on the right.
 function renderTabs() {
-  const left = ['library', 'layers', 'pages'].includes(settings.leftTab) ? settings.leftTab : 'library',
-    right = ['sheet', 'layout'].includes(settings.rightTab) ? settings.rightTab : 'decal';
+  const left = ['library', 'layers', 'pages'].includes(settings.leftTab!) ? settings.leftTab : 'library',
+    right = ['sheet', 'layout'].includes(settings.rightTab!) ? settings.rightTab : 'decal';
   for (const b of $$('[data-left-tab]')) b.setAttribute('aria-selected', String(b.dataset.leftTab === left));
   for (const p of $$('[data-left-pane]')) p.hidden = p.dataset.leftPane !== left;
   for (const b of $$('[data-right-tab]'))
@@ -457,7 +457,7 @@ function renderTabs() {
   for (const b of $$('[data-action="fitcheck-toggle"]'))
     b.setAttribute('aria-expanded', String(settings.fitCheckOpen !== false));
 }
-function showTab(side, tab, remember = true) {
+function showTab(side: string, tab: string | undefined, remember = true) {
   const key = side === 'left' ? 'leftTab' : 'rightTab';
   if (settings[key] === tab) return;
   settings[key] = tab;
@@ -511,7 +511,7 @@ function selectionStatus() {
     ? `${selected.size} selected · Drag to move together · Shift-click to add or remove · Arrow keys nudge 1 mm`
     : `${project.items.filter(i => i.page === page).length} decals on page ${page + 1} · Drag on empty paper to select several · Ctrl+K finds anything`;
 }
-const fmt = n => String(Number(n.toFixed(1)));
+const fmt = (n: number) => String(Number(n.toFixed(1)));
 // The bar with the selection tools floats just above the selected decals (below them near the top).
 function placeContextBar() {
   const bar = $('#ctx-bar'),
@@ -553,7 +553,7 @@ function revealDecal() {
 }
 // Back / Forward: swap with the nearest decal on the same page (decals on other pages do not
 // overlap it, so swapping with them changed nothing you could see).
-function restack(direction) {
+function restack(direction: number) {
   const i = current();
   if (i?.locked) throw Error('Unlock this decal before editing.');
   if (!i) return;
@@ -565,7 +565,7 @@ function restack(direction) {
     [project.items[j], project.items[n]] = [project.items[n], project.items[j]];
   });
 }
-function commitGesture(before) {
+function commitGesture(before: SheetProject) {
   try {
     project = DM.validateProject(project);
   } catch (e) {
@@ -578,7 +578,7 @@ function commitGesture(before) {
   future = [];
   changed();
 }
-function selectionBox(start, end) {
+function selectionBox(start: { x: number; y: number }, end: DOMPoint) {
   return {
     x: Math.min(start.x, end.x),
     y: Math.min(start.y, end.y),
@@ -632,9 +632,9 @@ $('#sheet-scroll').addEventListener(
   },
   { passive: false }
 );
-const itemTransform = i =>
+const itemTransform = (i: SheetItem) =>
   `translate(${i.x + i.w / 2} ${i.y + i.h / 2}) rotate(${i.rotation}) translate(${-i.w / 2} ${-i.h / 2})`;
-function itemMarkup(i, n) {
+function itemMarkup(i: SheetItem, n: string | number) {
   return `<g class="sheet-item ${i.locked ? 'locked' : ''}" data-id="${E(i.id)}"><g transform="${itemTransform(i)}" opacity="${i.opacity}">${Art.body(i, 'sheet' + n)}<rect class="item-hit" width="${i.w}" height="${i.h}"/>${selected.has(i.id) ? `<rect class="selection" width="${i.w}" height="${i.h}"/>${!i.locked && selected.size === 1 ? `<rect class="handle" data-handle="${E(i.id)}" x="${i.w - 1}" y="${i.h - 1}" width="2" height="2"/>` : ''}` : ''}</g></g>`;
 }
 // While dragging, the screen is updated at most once per frame and only where needed: a move shifts
@@ -665,7 +665,7 @@ function scheduleDragFrame() {
         node = $('#paper').querySelector(`.sheet-item[data-id="${CSS.escape(old.id)}"]`);
       if (n < 0 || !node) return renderPaper();
       if (drag.handle) node.outerHTML = itemMarkup(onPage[n], n);
-      else node.firstElementChild.setAttribute('transform', itemTransform(onPage[n]));
+      else node.firstElementChild!.setAttribute('transform', itemTransform(onPage[n]));
     }
     if (drag.handle) {
       $('#cut-preview-layer')?.remove(); // redrawn for the new size when the drag ends
@@ -731,14 +731,14 @@ async function drawCutPreview() {
     console.warn('Cut line preview failed', e);
   }
 }
-function prop(label, key, value, min = -10000, max = 10000, step = 0.1) {
+function prop(label: string, key: string, value: number, min = -10000, max = 10000, step = 0.1) {
   return `<div class="field"><label for="prop-${key}">${label}</label><input id="prop-${key}" data-prop="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${Number(value.toFixed(2))}"></div>`;
 }
 // Decal tab: one decal's size, colour, print settings and tools; the selection's tools for several.
-const tile = (action, iconName, label, extra = '') =>
+const tile = (action: string, iconName: string, label: string, extra = '') =>
   `<button class="ins-tile" data-action="${action}" ${extra}>${icon(iconName)}<span>${label}</span></button>`;
 // Shortcut tiles for actions that already have a button elsewhere (the tool rail).
-const alias = (action, iconName, label) =>
+const alias = (action: string, iconName: string, label: string) =>
   `<button class="ins-tile" data-alias="${action}">${icon(iconName)}<span>${label}</span></button>`;
 function renderInspector() {
   if (CanvasTools.active) {
@@ -833,8 +833,8 @@ function renderInspector() {
       render();
     }
   };
-  $('#decal-name').onchange = e => change(i => (i.name = e.target.value.trim() || 'Decal'));
-  $('#aspect-lock').onchange = e => (settings.aspectLock = e.target.checked);
+  $('#decal-name').onchange = e => change(i => (i.name = (e.target as PageElement).value.trim() || 'Decal'));
+  $('#aspect-lock').onchange = e => (settings.aspectLock = (e.target as PageElement).checked);
   for (const input of $$('[data-prop]'))
     input.onchange = () => {
       const key = input.dataset.prop,
@@ -854,23 +854,24 @@ function renderInspector() {
           const oldHeight = i.h;
           i.h = value;
           for (const position of Object.values(i.carPositions || {})) position.y += (oldHeight - i.h) / 2;
-        } else i[key] = value;
+        } else i[key!] = value;
         if (i.kind === 'text' && key === 'spacing') remeasureText(i);
       });
     };
   for (const key of ['fill', 'stroke', 'fill2'])
-    if ($('#' + key)) $('#' + key).onchange = e => change(i => (i[key] = e.target.value));
+    if ($('#' + key)) $('#' + key).onchange = e => change(i => (i[key] = (e.target as PageElement).value));
   if ($('#no-fill'))
-    $('#no-fill').onchange = e => change(i => (i.fill = e.target.checked ? 'none' : '#e5484d'));
+    $('#no-fill').onchange = e =>
+      change(i => (i.fill = (e.target as PageElement).checked ? 'none' : '#e5484d'));
   if (i.kind === 'text') {
     $('#text-value').onchange = e =>
       change(i => {
-        i.text = e.target.value;
+        i.text = (e.target as PageElement).value;
         remeasureText(i);
       });
     $('#font-select').onchange = e =>
       change(i => {
-        i.font = e.target.value;
+        i.font = (e.target as PageElement).value;
         retainArtworkFonts(i);
         remeasureText(i);
       });
@@ -878,7 +879,8 @@ function renderInspector() {
   // Opacity is edited in percent; the slider previews on the sheet and commits once on release.
   const opacityRange = $('#opacity-range'),
     opacityNumber = $('#prop-opacity');
-  const setOpacity = percent => change(i => (i.opacity = DM.number(percent, 0, 100, 'Opacity') / 100));
+  const setOpacity = (percent: unknown) =>
+    change(i => (i.opacity = DM.number(percent, 0, 100, 'Opacity') / 100));
   opacityRange.oninput = () => {
     opacityNumber.value = opacityRange.value;
     $(`#paper .sheet-item[data-id="${CSS.escape(i.id)}"] > g`)?.setAttribute(
@@ -893,11 +895,11 @@ function renderInspector() {
     $('#ink').disabled = true;
     $('#ink').title = 'Slices retain the individual ink settings of their original decals.';
   }
-  $('#ink').onchange = e => change(i => (i.ink = e.target.value));
+  $('#ink').onchange = e => change(i => (i.ink = (e.target as PageElement).value));
   $('#cut-override').value = i.cutMode || '';
   $('#cut-override').onchange = e =>
     change(i => {
-      if (e.target.value) i.cutMode = e.target.value;
+      if ((e.target as PageElement).value) i.cutMode = (e.target as PageElement).value;
       else delete i.cutMode;
     });
   if (i.locked) {
@@ -908,13 +910,13 @@ function renderInspector() {
     for (const b of $$('#inspector [data-action]'))
       if (
         ['backward', 'forward', 'bold', 'italic', 'font', 'installed-fonts', 'delete'].includes(
-          b.dataset.action
+          b.dataset.action!
         )
       )
         b.disabled = true;
   }
 }
-function remeasureText(i) {
+function remeasureText(i: SheetItem) {
   const b = Art.textBox(i);
   i.textBounds = b;
   i.w = (i.h * b.w) / b.h;
@@ -936,8 +938,8 @@ function renderLayers() {
   for (const b of $$('#layers [data-layer]'))
     b.onclick = e => {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        selected.has(b.dataset.layer) ? selected.delete(b.dataset.layer) : selected.add(b.dataset.layer);
-      } else selected = new Set([b.dataset.layer]);
+        selected.has(b.dataset.layer!) ? selected.delete(b.dataset.layer!) : selected.add(b.dataset.layer!);
+      } else selected = new Set([b.dataset.layer!]);
       revealDecal();
       render();
     };
@@ -947,8 +949,8 @@ function renderLayers() {
       if (i) mutate(() => (i.locked = !i.locked));
     };
 }
-function carPosition(i, view, list = items()) {
-  if (i.carPositions?.[view]) return i.carPositions[view];
+function carPosition(i: SheetItem, view: string | undefined, list = items()) {
+  if (i.carPositions?.[view!]) return i.carPositions[view!];
   const b = DM.union(list),
     h = view === 'top' ? project.preview.width : project.preview.height;
   return { x: project.preview.length * 0.49 - b.w / 2 + i.x - b.x, y: h * 0.58 - b.h / 2 + i.y - b.y };
@@ -1002,9 +1004,9 @@ function finishCarDrag(cancel = false) {
   if (d.container.hasPointerCapture(d.pointerId)) d.container.releasePointerCapture(d.pointerId);
   render();
 }
-function bindCar(container) {
+function bindCar(container: PageElement) {
   container.onpointerdown = e => {
-    const hit = e.target.closest('[data-car-id]');
+    const hit = (e.target as PageElement).closest('[data-car-id]');
     if (e.button !== 0 || !hit || carDrag) return;
     const i = items().find(i => i.id === hit.dataset.carId);
     if (!i || i.locked) return;
@@ -1015,7 +1017,7 @@ function bindCar(container) {
       pointerId: e.pointerId,
       id: i.id,
       svg,
-      start: svgPoint(e, svg),
+      start: svgPoint(e, svg!),
       view: project.preview.view,
       initial: DM.clone(carPosition(i, project.preview.view)),
       before: DM.clone(project),
@@ -1033,18 +1035,21 @@ function bindCar(container) {
     if (!d.moved && Math.hypot(dx, dy) < 0.25) return;
     d.moved = true;
     const i = project.items.find(i => i.id === d.id);
-    i.carPositions = { ...i.carPositions, [d.view]: { x: d.initial.x + dx, y: d.initial.y + dy } };
+    i!.carPositions = { ...i!.carPositions, [d.view]: { x: d.initial.x + dx, y: d.initial.y + dy } };
     d.hit.setAttribute('transform', `translate(${dx} ${dy})`);
   };
-  container.onpointerup = e => {
+  container.onpointerup = (e: { pointerId: any }) => {
     if (carDrag?.pointerId === e.pointerId) finishCarDrag();
   };
-  container.onpointercancel = container.onlostpointercapture = e => {
+  container.onpointercancel = container.onlostpointercapture = (e: { pointerId: any }) => {
     if (carDrag?.pointerId === e.pointerId) finishCarDrag(true);
   };
 }
-function svgPoint(event, svg = $('#paper')) {
-  return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+function svgPoint(
+  event: PointerEvent | DragEvent,
+  svg: Pick<SVGGraphicsElement, 'getScreenCTM'> = $('#paper')
+) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
 }
 const sheetSurface = $('#sheet-scroll');
 function finishSheetDrag(cancel = false) {
@@ -1065,7 +1070,7 @@ let lastPress: { id?: string; t?: number; x?: number; y?: number } = {};
 sheetSurface.onpointerdown = e => {
   if (e.button !== 0 || drag) return;
   // Leave native scrollbars available.
-  if (e.target === sheetSurface) {
+  if ((e.target as PageElement) === sheetSurface) {
     const r = sheetSurface.getBoundingClientRect();
     if (
       e.clientX >= r.left + sheetSurface.clientLeft + sheetSurface.clientWidth ||
@@ -1075,7 +1080,7 @@ sheetSurface.onpointerdown = e => {
   }
   if (CanvasTools.pointer('down', e)) return;
   e.preventDefault();
-  const hit = e.target.closest('[data-id]'),
+  const hit = (e.target as PageElement).closest('[data-id]'),
     additive = e.shiftKey || e.ctrlKey || e.metaKey,
     beforeSelected = new Set(selected);
   if (hit) {
@@ -1085,23 +1090,23 @@ sheetSurface.onpointerdown = e => {
     // sheet, so the browser's own double-click never arrives.
     const again =
       lastPress.id === id &&
-      e.timeStamp - lastPress.t < 450 &&
-      Math.hypot(e.clientX - lastPress.x, e.clientY - lastPress.y) < 6 &&
-      !e.target.closest('[data-handle]');
+      e.timeStamp - lastPress.t! < 450 &&
+      Math.hypot(e.clientX - lastPress.x!, e.clientY - lastPress.y!) < 6 &&
+      !(e.target as PageElement).closest('[data-handle]');
     lastPress = { id, t: e.timeStamp, x: e.clientX, y: e.clientY };
-    if (again && !additive && i.kind === 'text' && !i.locked) {
+    if (again && !additive && i!.kind === 'text' && !i!.locked) {
       lastPress = {};
-      MakeTools.editText(id);
+      MakeTools.editText(id!);
       return;
     }
     if (additive) {
-      selected.has(id) ? selected.delete(id) : selected.add(id);
+      selected.has(id!) ? selected.delete(id!) : selected.add(id!);
       renderSelection();
       return;
     }
-    if (!selected.has(id)) selected = new Set([id]);
+    if (!selected.has(id!)) selected = new Set([id!]);
     revealDecal();
-    if (i.locked) {
+    if (i!.locked) {
       renderSelection();
       return;
     }
@@ -1112,7 +1117,7 @@ sheetSurface.onpointerdown = e => {
       before: DM.clone(project),
       start: svgPoint(e),
       initial: items().map(DM.clone),
-      handle: !!e.target.closest('[data-handle]'),
+      handle: !!(e.target as PageElement).closest('[data-handle]'),
       moved: false
     };
   } else {
@@ -1146,7 +1151,7 @@ sheetSurface.onpointermove = e => {
     scheduleDragFrame();
     return;
   }
-  const snap = n => ($('#snap').checked && !e.altKey ? Math.round(n) : n);
+  const snap = (n: number) => ($('#snap').checked && !e.altKey ? Math.round(n) : n);
   if (drag.handle) {
     const old = drag.initial[0],
       i = project.items.find(i => i.id === old.id),
@@ -1162,15 +1167,15 @@ sheetSurface.onpointermove = e => {
       x: old.x + old.w / 2 - (old.w / 2) * c + (old.h / 2) * s,
       y: old.y + old.h / 2 - (old.w / 2) * s - (old.h / 2) * c
     };
-    Object.assign(i, DM.resizeDimensions(old, w, h, settings.aspectLock !== false));
-    i.x = anchor.x + (i.w / 2) * c - (i.h / 2) * s - i.w / 2;
-    i.y = anchor.y + (i.w / 2) * s + (i.h / 2) * c - i.h / 2;
+    Object.assign(i!, DM.resizeDimensions(old, w, h, settings.aspectLock !== false));
+    i!.x = anchor.x + (i!.w / 2) * c - (i!.h / 2) * s - i!.w / 2;
+    i!.y = anchor.y + (i!.w / 2) * s + (i!.h / 2) * c - i!.h / 2;
   } else
     for (const old of drag.initial) {
       if (old.locked) continue;
       const i = project.items.find(i => i.id === old.id);
-      i.x = old.x + snap(dx);
-      i.y = old.y + snap(dy);
+      i!.x = old.x + snap(dx);
+      i!.y = old.y + snap(dy);
     }
   scheduleDragFrame();
 };
@@ -1191,11 +1196,11 @@ $('#paper').ondrop = e => {
     fail(err);
     return;
   }
-  const id = e.dataTransfer.getData('application/x-slotforge-decal');
+  const id = e.dataTransfer!.getData('application/x-slotforge-decal');
   if (id) {
     const p = svgPoint(e);
     addFromLibrary(id, p).catch(fail);
-  } else if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]).catch(fail);
+  } else if (e.dataTransfer!.files.length) importFiles([...e.dataTransfer!.files]).catch(fail);
 };
 /** Adds a decal at point (mm on the sheet), or in free space without one. */
 function place(i: SheetItem, point?: { x: number; y: number }) {
@@ -1219,15 +1224,15 @@ function place(i: SheetItem, point?: { x: number; y: number }) {
   selected = new Set([i.id]);
   revealDecal();
 }
-function setSidebarView(view) {
+function setSidebarView(view: string | undefined) {
   settings.sidebarLibraryView = view;
   revision++;
   scheduleSave();
   renderLibrary();
 }
-function addShape(kind) {
+function addShape(kind: string | undefined) {
   mutate(() => {
-    const i = DM.item(kind, {
+    const i = DM.item(kind!, {
       page,
       w: kind === 'line' ? 40 : kind === 'stripe' ? 55 : kind === 'text' ? 12 : 22,
       h: kind === 'line' ? 1 : kind === 'stripe' ? 5 : kind === 'text' ? 10 : 16
@@ -1241,8 +1246,8 @@ function addShape(kind) {
   });
   if (kind === 'text') $('#text-value')?.focus();
 }
-function packDialog(ids = null) {
-  return decalExportDialog(ids);
+function packDialog(ids: string[] | null = null) {
+  return decalExportDialog(ids as string[]);
 }
 async function dataURL(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -1252,7 +1257,7 @@ async function dataURL(file: Blob): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-async function importFiles(files) {
+async function importFiles(files: any[]) {
   for (const file of files) {
     if (file.size > 25 * 1024 * 1024) throw Error('Choose artwork smaller than 25 MB.');
     const ext = file.name.split('.').pop().toLowerCase(),
@@ -1313,7 +1318,14 @@ async function importFiles(files) {
       art.w = widthMm && widthMm <= 1000 ? widthMm : 25;
       art.h = art.w / art.ratio;
     }
-    const result = await ImportBay.importArt({ art, name, sourceW: widthMm, warning, pages, payload });
+    const result = await ImportBay.importArt({
+      art,
+      name,
+      sourceW: widthMm,
+      warning,
+      pages,
+      payload
+    });
     if (!result) continue;
     mutate(() => {
       const k = project.scale / result.referenceScale;
@@ -1335,12 +1347,12 @@ async function importFiles(files) {
     if (result.copies === 4) duplicate(3);
   }
 }
-async function importPackage(file, kind = 'decals') {
+async function importPackage(file: File, kind = 'decals') {
   if (file.size > 160e6) throw Error('Package exceeds 160 MB.');
   const raw = JSON.parse(await file.text());
   if (kind === 'sheets') return sheetImportDialog(raw);
   if (kind === 'backup') {
-    const v = validateWorkspace(raw);
+    validateWorkspace(raw);
     confirmDialog(
       'Restore workspace backup?',
       'This replaces the current sheet and decal library. A complete recovery backup is kept first.',
@@ -1378,10 +1390,10 @@ async function importPackage(file, kind = 'decals') {
   if (raw.format !== 'slotforge-decals')
     throw Error('Choose a .sfdecal file. Sheets and workspace backups have their own import options.');
   const pack = DM.readPack(raw);
-  Art.inspectItems(pack.decals.map(d => d.art));
+  Art.inspectItems(pack.decals.map((d: { art: any }) => d.art));
   decalImportDialog(pack);
 }
-function scaleDialog(value?: number) {
+function scaleDialog(value?: number | null) {
   showDialog(
     'Change model scale',
     'Convert selected decals, or set the scale for future library placements.',
@@ -1412,7 +1424,7 @@ function scaleDialog(value?: number) {
       });
       closeDialog();
     } catch (e) {
-      $('#dialog-error').textContent = e.message;
+      $('#dialog-error').textContent = (e as Error).message;
     }
   };
 }
@@ -1462,7 +1474,7 @@ async function exportPDF(proof = false, confirmed = false) {
 }
 // The update window and Settings → Updates (update-ui.ts, which started out in SlotForge Circuit). Its section is
 // made once and moved into Settings each time Settings opens.
-let updateCard = null;
+let updateCard: Element | null = null;
 function startUpdates() {
   const holder = document.createElement('div');
   UpdateUI.start({
@@ -1538,7 +1550,7 @@ const HELP_TOPICS = [
     '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Alt-drag</dt><dd>Move without snapping</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
   ]
 ];
-function svgAsset(name, content, w, h) {
+function svgAsset(name: string, content: string, w: number, h: number) {
   return DM.item('svg', {
     name,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${content}</svg>`,
@@ -1621,7 +1633,12 @@ async function demo() {
   }
   const existing = await Library.query({ search: 'Starter example', limit: 48 });
   const additions = entries
-    .filter(a => !existing.entries.some(d => d.name === a.name && d.tags === 'Starter example'))
+    .filter(
+      a =>
+        !existing.entries.some(
+          (d: { name: string; tags: string }) => d.name === a.name && d.tags === 'Starter example'
+        )
+    )
     .map(a => ({ id: DM.uid(), name: a.name, tags: 'Starter example', scale: 32, art: DM.clone(a) }));
   if (additions.length) await Library.import(additions, []);
   undoSteps = [];
@@ -1656,8 +1673,15 @@ function duplicate(count = 1) {
 // pasted into another sheet). The system clipboard gets a marker so we can tell whether
 // the user copied something else since; pasted images and SVG code are imported.
 const CLIPBOARD_TYPE = 'application/x-slotforge-decals';
-let clipboard = null;
-function copySelection(e) {
+let clipboard: {
+  token: string;
+  items: SheetItem[];
+  fonts: SheetFont[];
+  project: string;
+  page: number;
+  pastes: number;
+} | null = null;
+function copySelection(e: ClipboardEvent) {
   const list = items();
   if (!list.length) return false;
   const token = DM.uid();
@@ -1669,8 +1693,8 @@ function copySelection(e) {
     page,
     pastes: 0
   };
-  e.clipboardData.setData(CLIPBOARD_TYPE, token);
-  e.clipboardData.setData(
+  e.clipboardData!.setData(CLIPBOARD_TYPE, token);
+  e.clipboardData!.setData(
     'text/plain',
     `SlotForge Decals: ${list.length} ${list.length === 1 ? 'decal' : 'decals'} copied (${token})`
   );
@@ -1680,23 +1704,23 @@ async function pasteDecals() {
   const c = clipboard,
     target = project.id,
     targetPage = page;
-  if (project.items.length + c.items.length > 2000) throw Error('A project supports up to 2,000 decals.');
+  if (project.items.length + c!.items!.length > 2000) throw Error('A project supports up to 2,000 decals.');
   const merged = () => {
-    for (const f of c.fonts) {
+    for (const f of c!.fonts!) {
       const old = project.fonts.find(x => x.family === f.family);
       if (old && old.data !== f.data)
         throw Error('These decals use a different font with the same internal name as a sheet font.');
     }
-    return [...new Map([...project.fonts, ...c.fonts].map(f => [f.family, DM.clone(f)])).values()];
+    return [...new Map([...project.fonts, ...c!.fonts].map(f => [f.family, DM.clone(f)])).values()];
   };
   await Art.loadFonts(merged());
   if (project.id !== target || page !== targetPage) throw Error('The active sheet changed. Paste again.');
   // Repeated pastes on the source page step down-right like Duplicate; elsewhere keep positions.
-  const offset = c.project === project.id && c.page === page ? 4 * ++c.pastes : 0;
+  const offset = c!.project === project.id && c!.page === page ? 4 * ++c!.pastes! : 0;
   mutate(() => {
     project.fonts = merged();
     const ids = [];
-    for (const source of c.items) {
+    for (const source of c!.items!) {
       const i = DM.clone(source);
       i.id = DM.uid();
       i.page = page;
@@ -1709,23 +1733,26 @@ async function pasteDecals() {
     }
     selected = new Set(ids);
   });
-  toast(`Pasted ${c.items.length} ${c.items.length === 1 ? 'decal' : 'decals'}.`);
+  toast(`Pasted ${c!.items!.length} ${c!.items!.length === 1 ? 'decal' : 'decals'}.`);
 }
-function pastedFile(blob, base) {
-  const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }[
-    blob.type
-  ];
+function pastedFile(blob: Blob, base: string) {
+  const ext = (
+    { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' } as Record<
+      string,
+      string
+    >
+  )[blob.type];
   return ext ? new File([blob], `${base}.${ext}`, { type: blob.type }) : null;
 }
-const clipboardBlocked = e =>
+const clipboardBlocked = (e: Event) =>
   !ready ||
   projectTask ||
   CanvasTools.active ||
   drag ||
   carDrag ||
   $('#dialog').open ||
-  e.target.closest?.('input,textarea,select,[contenteditable]');
-for (const type of ['copy', 'cut'])
+  (e.target as PageElement).closest?.('input,textarea,select,[contenteditable]');
+for (const type of ['copy', 'cut'] as const)
   document.addEventListener(type, e => {
     if (clipboardBlocked(e) || !copySelection(e)) return;
     e.preventDefault();
@@ -1739,19 +1766,27 @@ document.addEventListener('paste', e => {
   if (clipboardBlocked(e)) return;
   const data = e.clipboardData;
   e.preventDefault();
-  const text = data.getData('text/plain'),
-    token = data.getData(CLIPBOARD_TYPE) || /\(([0-9a-f-]{36})\)$/.exec(text)?.[1];
-  if (clipboard && token === clipboard.token) return pasteDecals().catch(fail);
-  const files = [...data.files].map(f => pastedFile(f, 'Pasted image')).filter(Boolean);
-  if (files.length) return importFiles(files).catch(fail);
+  const text = data!.getData('text/plain'),
+    token = data!.getData(CLIPBOARD_TYPE) || /\(([0-9a-f-]{36})\)$/.exec(text)?.[1];
+  if (clipboard && token === clipboard.token) {
+    pasteDecals().catch(fail);
+    return;
+  }
+  const files = [...data!.files].map(f => pastedFile(f, 'Pasted image')).filter(Boolean);
+  if (files.length) {
+    importFiles(files).catch(fail);
+    return;
+  }
   const svg = text.trim();
-  if (/^(<\?xml[\s\S]*?)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg))
-    return importFiles([new File([svg], 'Pasted artwork.svg', { type: 'image/svg+xml' })]).catch(fail);
+  if (/^(<\?xml[\s\S]*?)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg)) {
+    importFiles([new File([svg], 'Pasted artwork.svg', { type: 'image/svg+xml' })]).catch(fail);
+    return;
+  }
   toast('The clipboard has no decals, images or SVG artwork to paste.');
 });
 // Installed fonts are embedded into the sheet exactly like an imported font file, so PDFs,
 // shared sheets and other computers render the same letters.
-let installedFontList = null;
+let installedFontList: { family: any; face: any }[] | null = null;
 async function installedFonts() {
   if (!installedFontList) {
     if (typeof queryLocalFonts !== 'function')
@@ -1764,13 +1799,13 @@ async function installedFonts() {
     installedFontList = [...families]
       .map(([family, faces]) => ({
         family,
-        face: faces.find(f => /^(regular|normal|book|roman)$/i.test(f.style)) || faces[0]
+        face: faces.find((f: { style: string }) => /^(regular|normal|book|roman)$/i.test(f.style)) || faces[0]
       }))
       .sort((a, b) => a.family.localeCompare(b.family));
   }
   return installedFontList;
 }
-async function fontFromBlob(blob, name) {
+async function fontFromBlob(blob: Blob, name: string | undefined) {
   if (blob.size > 10e6) throw Error(`${name} is larger than 10 MB and cannot be embedded.`);
   const tag = String.fromCharCode(...new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
   if (tag === 'ttcf')
@@ -1790,7 +1825,7 @@ async function fontFromBlob(blob, name) {
 // Recolour: replace any colour used by the selected decals, e.g. for a team variant.
 // Recolour in the Decal tab (remake option B): click a colour of the selection, then a new one. The
 // sheet changes at once; Ctrl+Z takes it back.
-let recolourFrom = null,
+let recolourFrom: string | null | undefined = null,
   recolourFor = '';
 const RECOLOUR_BASICS = [
   '#d92b2b',
@@ -1802,8 +1837,8 @@ const RECOLOUR_BASICS = [
   '#f5c400',
   '#7a3db8'
 ];
-function recolourSection(list) {
-  const key = list.map(i => i.id).join(',');
+function recolourSection(list: any[]) {
+  const key = list.map((i: { id: any }) => i.id).join(',');
   if (key !== recolourFor) {
     recolourFor = key;
     recolourFrom = null;
@@ -1811,7 +1846,7 @@ function recolourSection(list) {
   const colours = ColourKit.coloursIn(list).slice(0, 24);
   if (!colours.length)
     return `<section class="ins-sec" id="recolour-sec"><h3>Colours</h3><p class="hint">Bitmap images keep their colours. Trace them to vector first to change them.</p></section>`;
-  if (!colours.includes(recolourFrom)) recolourFrom = null;
+  if (!colours.includes(recolourFrom!)) recolourFrom = null;
   const choices = [
     ...new Set([
       ...(settings.recentColours || []),
@@ -1838,9 +1873,9 @@ function recolourSection(list) {
             ''
           )}<label class="rc-other" title="Another colour"><input type="color" id="recolour-other" value="${recolourFrom}" data-colour-kit aria-label="Another colour">Other…</label></div></div>`
       : ''
-  }${list.some(i => DM.rasters(i).length) ? '<p class="hint">Bitmap images inside keep their colours.</p>' : ''}</section>`;
+  }${list.some((i: SheetItem) => DM.rasters(i).length) ? '<p class="hint">Bitmap images inside keep their colours.</p>' : ''}</section>`;
 }
-function recolourTo(to) {
+function recolourTo(to: unknown) {
   const list = items();
   if (!list.length || !recolourFrom) return;
   if (list.some(i => i.locked)) throw Error('Unlock the selected decals before recolouring.');
@@ -1858,8 +1893,8 @@ function recolourTo(to) {
   toast(`Changed ${from} to ${next}.`, false, { undo: true });
 }
 document.addEventListener('click', e => {
-  const from = e.target.closest('[data-recolour-from]'),
-    to = e.target.closest('[data-recolour-to]');
+  const from = (e.target as PageElement).closest('[data-recolour-from]'),
+    to = (e.target as PageElement).closest('[data-recolour-to]');
   if (from) {
     recolourFrom = recolourFrom === from.dataset.recolourFrom ? null : from.dataset.recolourFrom;
     renderInspector();
@@ -1872,9 +1907,9 @@ document.addEventListener('click', e => {
     }
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'recolour-other')
+  if ((e.target as PageElement).id === 'recolour-other')
     try {
-      recolourTo(e.target.value);
+      recolourTo((e.target as PageElement).value);
     } catch (err) {
       fail(err);
     }
@@ -1888,7 +1923,7 @@ function recolourDialog() {
   requestAnimationFrame(() => sec.classList.add('flash'));
 }
 // Clean up or Image or vector on a decal of the sheet: the import bay at that step.
-async function editInBay(step) {
+async function editInBay(step: string) {
   const item = current();
   if (!item) throw Error('Select a decal first.');
   if (step === 'clean' && item.kind !== 'image') throw Error('Select a PNG, JPEG or WebP image.');
@@ -1951,11 +1986,11 @@ function restoreImage() {
   });
   toast('Original image restored at the same printed size.');
 }
-function retainArtworkFonts(art) {
+function retainArtworkFonts(art: SheetItem) {
   const families = new Set();
-  const visit = i => {
+  const visit = (i: SheetItem) => {
     if (i.kind === 'text') families.add(i.font);
-    if (['group', 'slice'].includes(i.kind)) i.children.forEach(visit);
+    if (['group', 'slice'].includes(i.kind)) i.children!.forEach(visit);
   };
   visit(art);
   for (const f of activeFonts())
@@ -1979,8 +2014,8 @@ function editGroup() {
 }
 // Batch of race numbers: every plate (or pair) goes to the first free spot, filling the
 // current page first and adding pages as needed.
-function addNumberBatch(plates, count) {
-  const decals = plates.flatMap(art => Array.from({ length: count }, () => DM.clone(art)));
+function addNumberBatch(plates: any[], count: number) {
+  const decals = plates.flatMap((art: any) => Array.from({ length: count }, () => DM.clone(art)));
   if (project.items.length + decals.length > 2000) throw Error('A project supports up to 2,000 decals.');
   mutate(() => {
     const ids = [];
@@ -2015,7 +2050,7 @@ function addNumberBatch(plates, count) {
   );
 }
 // Racing numbers from the Number flyout, added in free space: one decal, a pair, or a batch.
-function numberCommit(art, count) {
+function numberCommit(art: SheetItem | SheetItem[], count: number) {
   {
     if (Array.isArray(art)) return addNumberBatch(art, count);
     mutate(() => {
@@ -2102,7 +2137,7 @@ const actions = {
   'prepare-image': prepareSelected,
   'restore-prepared': restorePrepared,
   shapes: () => MakeTools.show('shape'),
-  'edit-shape': () => ShapeToolsUI.open(current()),
+  'edit-shape': () => ShapeToolsUI.open(current()!),
   orientation: () =>
     mutate(() => (project.orientation = project.orientation === 'portrait' ? 'landscape' : 'portrait')),
   'sidebar-grid': () => setSidebarView('grid'),
@@ -2139,7 +2174,7 @@ const actions = {
     SettingsPage.hide();
   },
   close: closeDialog,
-  rename: () => nameDialog('Name your sheet', project.name, n => mutate(() => (project.name = n))),
+  rename: () => nameDialog('Name your sheet', project.name, (n: string) => mutate(() => (project.name = n))),
   import: () => $('#art-file').click(),
   'import-pack': () => $('#pack-file').click(),
   'restore-backup': () => $('#backup-file').click(),
@@ -2153,7 +2188,7 @@ const actions = {
       selected = new Set(result.ids);
     });
     // Imported artwork (SVG/bitmap) may contain lettering that cannot be flipped back.
-    const imported = i => ['svg', 'image'].includes(i.kind) || (i.children || []).some(imported);
+    const imported = (i: SheetItem) => ['svg', 'image'].includes(i.kind) || (i.children || []).some(imported);
     const warning = project.items.some(i => selected.has(i.id) && imported(i))
       ? ' Imported logos are mirrored too: check any lettering in them.'
       : ' Editable text stays readable.';
@@ -2186,12 +2221,13 @@ const actions = {
           keep: 'Not now'
         }
       );
+      return undefined;
     } else return open();
   },
   undo: () => {
     if (undoSteps.length) {
       future.push(DM.clone(project));
-      project = undoSteps.pop();
+      project = undoSteps.pop()!;
       selected.clear();
       changed();
       render();
@@ -2200,7 +2236,7 @@ const actions = {
   redo: () => {
     if (future.length) {
       undoSteps.push(DM.clone(project));
-      project = future.pop();
+      project = future.pop()!;
       selected.clear();
       changed();
       render();
@@ -2232,7 +2268,7 @@ const actions = {
     } catch (e) {
       Messages.trouble({
         title: 'The backup could not be made',
-        cause: e.message,
+        cause: (e as Error).message,
         safe: 'Nothing in your workspace changed. Your sheets and library are as they were.',
         todo: [
           'Choose another folder or drive with free space, then try again.',
@@ -2290,7 +2326,7 @@ const actions = {
     } catch (e) {
       Messages.trouble({
         title: 'The backup could not be restored',
-        cause: e.message,
+        cause: (e as Error).message,
         safe: 'Your workspace is as it was before. Nothing was replaced.',
         todo: [
           'Check that the file is a complete backup (.sfdbbackup) and not damaged.',
@@ -2446,7 +2482,7 @@ function closeMenus(except?: Element) {
     }
 }
 document.addEventListener('click', e => {
-  const opener = e.target.closest('[data-menu]');
+  const opener = (e.target as PageElement).closest('[data-menu]');
   if (opener) {
     const menu = $('#' + opener.dataset.menu);
     closeMenus(menu);
@@ -2458,23 +2494,29 @@ document.addEventListener('click', e => {
     }
     return;
   }
-  if (!e.target.closest('.wb-menu') || e.target.closest('.wb-menu [data-action]')) closeMenus();
+  if (
+    !(e.target as PageElement).closest('.wb-menu') ||
+    (e.target as PageElement).closest('.wb-menu [data-action]')
+  )
+    closeMenus();
   if (projectTask) return;
-  const b = e.target.closest('[data-action]');
+  const b = (e.target as PageElement).closest('[data-action]');
   if (b && !b.disabled) {
     e.preventDefault();
     Promise.resolve()
-      .then(() => actions[b.dataset.action]?.())
+      .then(() => actions[b.dataset.action! as keyof typeof actions]?.())
       .catch(fail);
   }
-  const shortcut = e.target.closest('[data-alias]');
+  const shortcut = (e.target as PageElement).closest('[data-alias]');
   if (shortcut)
     Promise.resolve()
       .then(() =>
-        shortcut.dataset.alias === 'text' ? MakeTools.show('text') : actions[shortcut.dataset.alias]?.()
+        shortcut.dataset.alias === 'text'
+          ? MakeTools.show('text')
+          : actions[shortcut.dataset.alias! as keyof typeof actions]?.()
       )
       .catch(fail);
-  const create = e.target.closest('[data-create]');
+  const create = (e.target as PageElement).closest('[data-create]');
   if (create)
     try {
       addShape(create.dataset.create);
@@ -2531,7 +2573,7 @@ const Finder = (() => {
     ['import-pack', 'Import decals', 'Library', 'sfdecal'],
     ['export-pack', 'Export decals', 'Library', 'sfdecal']
   ];
-  function run(hit) {
+  function run(hit: { id?: string; action?: string; label: string; note: string }) {
     close();
     if (hit.id) {
       page = project.items.find(i => i.id === hit.id)?.page ?? page;
@@ -2542,13 +2584,13 @@ const Finder = (() => {
     if (hit.action === 'text') return MakeTools.show('text');
     if (hit.action === 'sheet-tab') return showTab('right', 'sheet');
     Promise.resolve()
-      .then(() => actions[hit.action]())
+      .then(() => actions[hit.action as keyof typeof actions]())
       .catch(fail);
   }
   function list() {
     const q = input.value.trim().toLowerCase(),
       words = q.split(/\s+/).filter(Boolean),
-      match = text => words.every(w => text.toLowerCase().includes(w));
+      match = (text: string) => words.every((w: any) => text.toLowerCase().includes(w));
     const decals = project.items
       .filter(i => words.length && match(i.name + ' ' + i.kind))
       .slice(0, 6)
@@ -2565,7 +2607,7 @@ const Finder = (() => {
             `<button role="option" data-hit="${n}" aria-selected="${n === active}">${icon(h.id ? 'layers' : h.note.startsWith('Tool') ? 'pointer' : h.note.startsWith('Print') ? 'pdf' : h.note.startsWith('Sheet') ? 'page' : h.note.startsWith('Window') ? 'expand' : 'star')}<span>${E(h.label)}</span><small>${E(h.note)}</small></button>`
         )
         .join('') || '<p class="hint">Nothing found. Try another word.</p>';
-    for (const b of out.querySelectorAll('[data-hit]')) b.onclick = () => run(hits[+b.dataset.hit]);
+    for (const b of out.querySelectorAll('[data-hit]')) b.onclick = () => run(hits[+b.dataset.hit!]);
   }
   function open() {
     try {
@@ -2602,27 +2644,27 @@ const Finder = (() => {
     }
   };
   box.onpointerdown = e => {
-    if (e.target === box) close();
+    if ((e.target as PageElement) === box) close();
   };
   return { open, close };
 })();
 for (const b of $$('[data-filter]'))
   b.onclick = () => {
-    filter = b.dataset.filter;
+    filter = b.dataset.filter!;
     $$('[data-filter]').forEach(x => x.classList.toggle('active', x === b));
     renderLibrary();
   };
 // Choosing a body sizes the model from the real car's length at the sheet's scale; width and
 // height follow that car's picture, so it is never stretched. One undoable change.
-$('#car-body').onchange = e => chooseCarBody(e.target.value);
+$('#car-body').onchange = e => chooseCarBody((e.target as PageElement).value);
 // Choosing a body (fit check or the Car page) sizes the model from the real car.
-async function chooseCarBody(body) {
+async function chooseCarBody(body: string | undefined) {
   try {
     await loadCar(body);
-    const side = carData[body].side.bounds,
-      top = carData[body].top.bounds,
-      length = DM.CAR_BODIES[body].length / project.scale,
-      clamp = v => Math.min(1000, Math.max(5, Math.round(v * 10) / 10));
+    const side = carData[body!].side.bounds,
+      top = carData[body!].top.bounds,
+      length = DM.CAR_BODIES[body!].length / project.scale,
+      clamp = (v: number) => Math.min(1000, Math.max(5, Math.round(v * 10) / 10));
     mutate(() =>
       Object.assign(project.preview, {
         body,
@@ -2640,7 +2682,8 @@ async function chooseCarBody(body) {
     render();
   }
 }
-$('#car-scale').onchange = e => scaleDialog(e.target.value === 'custom' ? null : Number(e.target.value));
+$('#car-scale').onchange = e =>
+  scaleDialog((e.target as PageElement).value === 'custom' ? null : Number((e.target as PageElement).value));
 // Custom paper asks for its size first; cancelling leaves the sheet unchanged.
 function customPaperDialog() {
   const current = project.customPage || { w: 210, h: 297 };
@@ -2664,15 +2707,16 @@ function customPaperDialog() {
         DM.pageFormat(project).label + ' selected. Decal dimensions stay unchanged; review print checks.'
       );
     } catch (err) {
-      $('#dialog-error').textContent = err.message;
+      $('#dialog-error').textContent = (err as Error).message;
     }
   };
   $('#dialog').addEventListener('close', () => render(), { once: true });
 }
 $('#sheet-size-select').onchange = e => {
-  if (e.target.value === 'custom' || e.target.value === 'custom-edit') return customPaperDialog();
+  if ((e.target as PageElement).value === 'custom' || (e.target as PageElement).value === 'custom-edit')
+    return customPaperDialog();
   try {
-    mutate(() => (project.pageSize = e.target.value));
+    mutate(() => (project.pageSize = (e.target as PageElement).value));
     zoom = 0;
     render();
     toast(DM.pageFormat(project).label + ' selected. Decal dimensions stay unchanged; review print checks.');
@@ -2694,11 +2738,11 @@ for (const [id, key] of [
       mutate(
         () =>
           (project[key] =
-            e.target.type === 'checkbox'
-              ? e.target.checked
-              : e.target.type === 'number'
-                ? Number(e.target.value)
-                : e.target.value)
+            (e.target as PageElement).type === 'checkbox'
+              ? (e.target as PageElement).checked
+              : (e.target as PageElement).type === 'number'
+                ? Number((e.target as PageElement).value)
+                : (e.target as PageElement).value)
       );
     } catch (err) {
       fail(err);
@@ -2715,11 +2759,11 @@ for (const [id, key] of [
   $('#' + id).onchange = e => {
     try {
       const value =
-        e.target.type === 'checkbox'
-          ? e.target.checked
-          : e.target.type === 'number'
-            ? DM.number(e.target.value, 0, 5, 'Cut offset')
-            : e.target.value;
+        (e.target as PageElement).type === 'checkbox'
+          ? (e.target as PageElement).checked
+          : (e.target as PageElement).type === 'number'
+            ? DM.number((e.target as PageElement).value, 0, 5, 'Cut offset')
+            : (e.target as PageElement).value;
       mutate(() => (project.cut = { ...DM.cutSettings(project.cut), [key]: value }));
     } catch (err) {
       fail(err);
@@ -2727,23 +2771,23 @@ for (const [id, key] of [
     }
   };
 $('#art-file').onchange = e => {
-  const files = [...e.target.files];
-  e.target.value = '';
+  const files = [...(e.target as PageElement).files!];
+  (e.target as PageElement).value = '';
   importFiles(files).catch(fail);
 };
 $('#pack-file').onchange = e => {
-  const file = e.target.files[0];
-  e.target.value = '';
+  const file = (e.target as PageElement).files![0];
+  (e.target as PageElement).value = '';
   if (file) importPackage(file, 'decals').catch(fail);
 };
 $('#project-file').onchange = e => {
-  const file = e.target.files[0];
-  e.target.value = '';
+  const file = (e.target as PageElement).files![0];
+  (e.target as PageElement).value = '';
   if (file) importPackage(file, 'sheets').catch(fail);
 };
 $('#backup-file').onchange = e => {
-  const file = e.target.files[0];
-  e.target.value = '';
+  const file = (e.target as PageElement).files![0];
+  (e.target as PageElement).value = '';
   if (file) importPackage(file, 'backup').catch(fail);
 };
 $('#dialog').addEventListener('cancel', e => {
@@ -2751,11 +2795,11 @@ $('#dialog').addEventListener('cancel', e => {
 });
 $('#font-file').onchange = async e => {
   try {
-    const file = e.target.files[0];
-    e.target.value = '';
+    const file = (e.target as PageElement).files![0];
+    (e.target as PageElement).value = '';
     if (!file) return;
     if (file.size > 10e6) throw Error('Fonts must be smaller than 10 MB.');
-    const ext = file.name.split('.').pop().toLowerCase();
+    const ext = file.name.split('.').pop()!.toLowerCase();
     if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) throw Error('Choose a TTF, OTF, WOFF or WOFF2 font.');
     const data = (await dataURL(file)).replace(/^data:[^;]*;/, `data:font/${ext};`),
       font = { family: 'sf-font-' + DM.uid(), name: file.name, data };
@@ -2775,8 +2819,8 @@ $('#font-file').onchange = async e => {
 };
 $('#car-file').onchange = async e => {
   try {
-    const file = e.target.files[0];
-    e.target.value = '';
+    const file = (e.target as PageElement).files![0];
+    (e.target as PageElement).value = '';
     if (!file) return;
     if (file.size > 15e6) throw Error('Use a reference image smaller than 15 MB.');
     const src = await dataURL(file),
@@ -2832,14 +2876,15 @@ document.addEventListener('keydown', e => {
     SettingsPage.isOpen()
   )
     return;
-  if (e.target.matches('input,textarea,select') || document.querySelector('dialog[open]')) return; // also the update window
+  if ((e.target as PageElement).matches('input,textarea,select') || document.querySelector('dialog[open]'))
+    return; // also the update window
   const ctrl = e.ctrlKey || e.metaKey;
-  let action;
+  let action: string | undefined;
   if (ctrl && e.key.toLowerCase() === 'k') action = 'finder';
   if (ctrl && e.key.toLowerCase() === 'p') action = 'pdf';
   const tool =
     !ctrl && !e.altKey && !e.shiftKey && !CanvasTools.active && e.key.length === 1 ? e.key.toLowerCase() : '';
-  const TOOL_KEYS = {
+  const TOOL_KEYS: Record<string, string> = {
     v: 'select',
     i: 'import',
     n: 'number-template',
@@ -2861,7 +2906,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Delete') action = 'delete';
   if (action) {
     e.preventDefault();
-    Promise.resolve().then(actions[action]).catch(fail);
+    Promise.resolve()
+      .then(actions[action as keyof typeof actions] as () => unknown)
+      .catch(fail);
   }
   if (e.key === 'Escape') {
     selected.clear();
@@ -2899,7 +2946,7 @@ desktop.onClose(async () => {
   } catch (e) {
     Messages.trouble({
       title: 'Your latest changes could not be saved',
-      cause: e.message,
+      cause: (e as Error).message,
       safe: 'Decals is still open with every change on screen. Nothing has been closed.',
       todo: [
         'Export the unsaved sheet as a file, so the changes are kept.',
@@ -2921,7 +2968,7 @@ var Studio = {
   get ready() {
     return ready;
   },
-  select(ids) {
+  select(ids: Iterable<string> | null | undefined) {
     selected = new Set(ids);
     render();
   },

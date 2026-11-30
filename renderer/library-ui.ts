@@ -6,16 +6,23 @@ const Library = (() => {
     sidebarOffset = 0,
     sidebarKey = '',
     sidebarRequest = 0,
-    observer = null,
+    observer: IntersectionObserver | null = null,
     queue = Promise.resolve(),
     cacheBytes = 0;
   const cache = new Map(),
     pending = new Map();
-  const metadata = e => ({
+  const metadata = (e: { artworkType: any; scale: any; w: number; h: number }) => ({
     ...e,
     meta: `${e.artworkType} · 1:${e.scale} · ${e.w.toFixed(1)} × ${e.h.toFixed(1)} mm`
   });
-  async function query(args) {
+  async function query(args: {
+    search?: string;
+    filter?: string;
+    offset?: number;
+    limit?: number;
+    sort?: string;
+    id?: string;
+  }) {
     const result = await desktop.queryLibrary({ ...args, scope: 'decals' });
     count = result.libraryCount;
     return { ...result, entries: result.entries.map(metadata) };
@@ -27,7 +34,7 @@ const Library = (() => {
     cacheBytes = 0;
     renderSidebar();
   }
-  async function thumbnail(key, build, valid = () => true) {
+  async function thumbnail(key: string, build: { (): Promise<any>; (): any }, valid = () => true) {
     if (cache.has(key)) {
       const value = cache.get(key);
       cache.delete(key);
@@ -79,13 +86,13 @@ const Library = (() => {
     invalidate();
     return result;
   }
-  async function importEntries(decals, fonts) {
+  async function importEntries(decals: any, fonts: any) {
     const result = await desktop.importDecals({ decals, fonts });
     count += result.length;
     invalidate();
     return result;
   }
-  async function remove(entry) {
+  async function remove(entry: any) {
     await desktop.deleteDecal(entry);
     count = Math.max(0, count - 1);
     invalidate();
@@ -132,7 +139,7 @@ const Library = (() => {
         container.innerHTML =
           result.entries
             .map(
-              d =>
+              (d: { name: unknown; id: unknown; artworkType: unknown; scale: any }) =>
                 `<article class="library-card"><div class="library-thumb" tabindex="0" role="button" aria-label="Add ${E(d.name)} to sheet" draggable="true" data-lib="${E(d.id)}"><img data-decal-thumb="${E(d.id)}" alt="${E(d.name)}"></div><span class="lib-name">${E(d.name)}</span><small class="lib-type">${E(d.artworkType)} · 1:${d.scale}</small><button class="lib-menu" data-lib-menu="${E(d.id)}" aria-label="Manage ${E(d.name)}">⋯</button></article>`
             )
             .join('') ||
@@ -154,14 +161,15 @@ const Library = (() => {
           changes => {
             for (const hit of changes) {
               if (!hit.isIntersecting) continue;
-              observer.unobserve(hit.target);
-              const e = result.entries.find(d => d.id === hit.target.dataset.decalThumb);
-              preview(e, () => request === sidebarRequest && hit.target.isConnected && !panel.hidden)
+              observer!.unobserve(hit.target);
+              const target = hit.target as PageElement;
+              const e = result.entries.find((d: { id: string }) => d.id === target.dataset.decalThumb);
+              preview(e, () => request === sidebarRequest && target.isConnected && !panel.hidden)
                 .then(src => {
-                  if (src && request === sidebarRequest && hit.target.isConnected) hit.target.src = src;
+                  if (src && request === sidebarRequest && target.isConnected) target.src = src;
                 })
                 .catch(error => {
-                  if (hit.target.isConnected) hit.target.title = error.message;
+                  if (target.isConnected) target.title = error.message;
                 });
             }
           },
@@ -169,11 +177,11 @@ const Library = (() => {
         );
         for (const img of container.querySelectorAll('[data-decal-thumb]')) observer.observe(img);
         for (const el of container.querySelectorAll('[data-lib]')) {
-          el.onclick = () => addFromLibrary(el.dataset.lib).catch(fail);
+          el.onclick = () => addFromLibrary(el.dataset.lib!).catch(fail);
           el.onkeydown = e => {
-            if (e.key === 'Enter') addFromLibrary(el.dataset.lib).catch(fail);
+            if (e.key === 'Enter') addFromLibrary(el.dataset.lib!).catch(fail);
           };
-          el.ondragstart = e => e.dataTransfer.setData('application/x-slotforge-decal', el.dataset.lib);
+          el.ondragstart = e => e.dataTransfer!.setData('application/x-slotforge-decal', el.dataset.lib!);
         }
         for (const el of container.querySelectorAll('[data-lib-menu]'))
           el.onclick = () => Shelf.show({ focus: el.dataset.libMenu });
@@ -195,7 +203,7 @@ const Library = (() => {
     remove,
     invalidate,
     renderSidebar,
-    setCount(n) {
+    setCount(n: number) {
       count = n || 0;
       epoch++;
       sidebarKey = '';
@@ -268,7 +276,7 @@ async function saveDecal() {
     `<button data-action="close">Cancel</button>${list.length === 1 && list[0].libraryId ? '<button id="update-master" disabled>Update saved decal</button>' : ''}<button class="primary" id="save-decal-confirm">Save as new decal</button>`
   );
   const host = $('#save-decal-name');
-  let master = null;
+  let master: { tags: string; id: any; stamp: string | undefined } | null = null;
   if ($('#update-master'))
     desktop
       .queryLibrary({ scope: 'decals', id: list[0].libraryId, limit: 1 })
@@ -282,14 +290,14 @@ async function saveDecal() {
         }
       })
       .catch(fail);
-  const commit = async update => {
+  const commit = async (update: boolean) => {
     const content = $('#dialog-content');
     content.inert = true;
     try {
       const name = $('#save-decal-name').value.trim();
       if (!name) throw Error('Enter a name.');
       const entry = {
-        id: update ? master.id : DM.uid(),
+        id: update ? master!.id : DM.uid(),
         name,
         added: new Date().toISOString(),
         tags: $('#save-decal-tags').value,
@@ -297,7 +305,7 @@ async function saveDecal() {
         art: { ...art, name },
         updated: new Date().toISOString()
       };
-      await Library.save(entry, fonts, update ? master.stamp : undefined);
+      await Library.save(entry, fonts, update ? master!.stamp : undefined);
       closeDialog();
       toast(
         update
@@ -305,7 +313,7 @@ async function saveDecal() {
           : 'Decal saved to your library.'
       );
     } catch (e) {
-      $('#dialog-error').textContent = e.message;
+      $('#dialog-error').textContent = (e as Error).message;
     } finally {
       content.inert = false;
     }
@@ -313,7 +321,7 @@ async function saveDecal() {
   $('#save-decal-confirm').onclick = () => commit(false);
   if ($('#update-master')) $('#update-master').onclick = () => commit(true);
 }
-async function exportDecals(entries) {
+async function exportDecals(entries: string | any[]) {
   const file = await desktop.exportLibrary({
     kind: 'decals',
     entries,

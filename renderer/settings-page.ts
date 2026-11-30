@@ -6,22 +6,23 @@ const SettingsPage = (() => {
   const TABS = ['settings', 'help', 'fonts'];
   let tab = 'settings',
     topic = 0,
-    reading = null, // index of the help topic shown in full
+    reading: number | null = null, // index of the help topic shown in full
     query = '',
     sample = '',
     fontFilter = 'all',
     fontQuery = '',
-    computerFonts = null,
+    computerFonts: any[] | null = null,
     fontError = '';
-  const root = () => document.getElementById('settings-page');
+  const root = () => document.getElementById('settings-page') as PageElement;
   const isOpen = () => !!root() && !root().hidden;
-  const ago = iso => {
-    const t = Date.parse(iso);
+  const ago = (iso: string | undefined) => {
+    const t = Date.parse(iso!);
     if (!Number.isFinite(t)) return null;
     const d = Math.floor((Date.now() - t) / 864e5);
     return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago';
   };
-  const days = iso => (Number.isFinite(Date.parse(iso)) ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity);
+  const days = (iso: string | undefined) =>
+    Number.isFinite(Date.parse(iso!)) ? (Date.now() - Date.parse(iso!)) / 864e5 : Infinity;
 
   // Short how-tos: three steps each and a "Show me" that goes to the place it describes.
   /** [order, title, time, steps, Show me] for each how-to. */
@@ -182,7 +183,7 @@ const SettingsPage = (() => {
     closeDialog();
     tab = TABS.includes(to) ? to : 'settings';
     if (tab === 'fonts' && !sample)
-      sample = current()?.kind === 'text' ? current().text.trim().slice(0, 24) : '';
+      sample = current()?.kind === 'text' ? current()!.text.trim().slice(0, 24) : '';
     root().hidden = false;
     document.body.classList.add('settingspage-mode');
     for (const b of $$('.wb-nav .nav')) b.classList.remove('active');
@@ -204,7 +205,7 @@ const SettingsPage = (() => {
   function settingsTab() {
     const last = ago(settings.lastBackup),
       stale = days(settings.lastBackup) > 14;
-    const theme = (k, label, bg, a, b) =>
+    const theme = (k: string | undefined, label: string, bg: string, a: string, b: string) =>
       `<button class="sp-theme" data-sp-theme="${k}" aria-pressed="${settings.theme === k}"><span class="scr" style="background:${bg}"><i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${a}"></i></span><b>${label}</b></button>`;
     const start = settings.startOnWorkshop !== false;
     return `<div class="sp-grid">
@@ -238,14 +239,16 @@ const SettingsPage = (() => {
 
   function helpTab() {
     const q = query.trim().toLowerCase();
-    const text = n => (HELP_TOPICS[n][0] + ' ' + HELP_TOPICS[n][1].replace(/<[^>]+>/g, ' ')).toLowerCase();
-    const recipeText = r => (r[1] + ' ' + r[3].join(' ').replace(/<[^>]+>/g, ' ')).toLowerCase();
+    const text = (n: number) =>
+      (HELP_TOPICS[n][0] + ' ' + HELP_TOPICS[n][1].replace(/<[^>]+>/g, ' ')).toLowerCase();
+    const recipeText = (r: [number, string, string, string[], () => void] | any[][]) =>
+      (r[1] + ' ' + r[3].join(' ').replace(/<[^>]+>/g, ' ')).toLowerCase();
     const recipes = HOW.map((r, n) => ({ r, n })).filter(({ r }) =>
       q ? recipeText(r).includes(q) : r[0] === topic
     );
     const answers = q ? HELP_TOPICS.map((_, n) => n).filter(n => text(n).includes(q)) : [];
-    const card = ({ r, n }) =>
-      `<article class="sp-how"><header><h3>${r[1]}</h3><span class="spacer"></span><span class="sp-chip">${r[2]}</span></header><ol>${r[3].map(s => `<li>${s}</li>`).join('')}</ol><div class="sp-line"><button data-sp-show="${n}">${icon('search')}Show me</button><button class="ghost" data-sp-read="${r[0]}">Read more</button></div></article>`;
+    const card = ({ r, n }: { r: (typeof HOW)[number]; n: number }) =>
+      `<article class="sp-how"><header><h3>${r[1]}</h3><span class="spacer"></span><span class="sp-chip">${r[2]}</span></header><ol>${r[3].map((s: any) => `<li>${s}</li>`).join('')}</ol><div class="sp-line"><button data-sp-show="${n}">${icon('search')}Show me</button><button class="ghost" data-sp-read="${r[0]}">Read more</button></div></article>`;
     const reader =
       reading !== null
         ? `<section class="sp-reader" id="sp-reader"><header><h2>${E(HELP_TOPICS[reading][0])}</h2><span class="spacer"></span><button class="ghost" data-sp-close-read>${icon('x')}Close</button></header><div class="help-topic">${HELP_TOPICS[reading][1]}</div></section>`
@@ -264,12 +267,12 @@ const SettingsPage = (() => {
 
   // Fonts: what this sheet embeds (and which ones nothing uses any more), and the computer's fonts.
   function fontsTab() {
-    const text = current()?.kind === 'text' && !current().locked ? current() : null,
+    const text = current()?.kind === 'text' && !current()!.locked ? current() : null,
       words = E(sample || text?.text.trim().slice(0, 24) || 'Race 27'),
       used = new Set(DM.fontsFor(project.items, project.fonts).map(f => f.family));
-    const uses = family => {
+    const uses = (family: string) => {
       let n = 0;
-      const walk = list => {
+      const walk = (list: SheetItem[]) => {
         for (const i of list) {
           if (i.kind === 'text' && i.font === family) n++;
           if (i.children) walk(i.children);
@@ -278,7 +281,7 @@ const SettingsPage = (() => {
       walk(project.items);
       return n;
     };
-    const css = f => `font-family:&quot;${E(String(f).replace(/["\\]/g, ''))}&quot;, sans-serif`;
+    const css = (f: string) => `font-family:&quot;${E(String(f).replace(/["\\]/g, ''))}&quot;, sans-serif`;
     const sheet = project.fonts
       .map(f => {
         const n = uses(f.family),
@@ -294,12 +297,14 @@ const SettingsPage = (() => {
       .join('');
     const filters = {
       all: () => true,
-      bold: f => /bold|black|heavy|impact/i.test(f),
-      condensed: f => /condensed|narrow|compressed/i.test(f),
-      script: f => /script|hand|brush|signature/i.test(f)
+      bold: (f: string) => /bold|black|heavy|impact/i.test(f),
+      condensed: (f: string) => /condensed|narrow|compressed/i.test(f),
+      script: (f: string) => /script|hand|brush|signature/i.test(f)
     };
     const matches = (computerFonts || []).filter(
-      f => filters[fontFilter](f.family) && f.family.toLowerCase().includes(fontQuery.toLowerCase())
+      (f: { family: string }) =>
+        filters[fontFilter as keyof typeof filters](f.family) &&
+        f.family.toLowerCase().includes(fontQuery.toLowerCase())
     );
     const computer = fontError
       ? `<p class="sp-note warn">${E(fontError)}</p>`
@@ -309,7 +314,7 @@ const SettingsPage = (() => {
             matches
               .slice(0, 120)
               .map(
-                f =>
+                (f: { family: string }) =>
                   `<button class="sp-font font-option" data-font-family="${E(f.family)}" ${text ? '' : 'disabled'}><span class="sp-sample" style="${css(f.family)}">${words}</span><small>${E(f.family)}</small></button>`
               )
               .join('') || '<p class="sp-note">No fonts on this computer match.</p>'
@@ -344,10 +349,13 @@ const SettingsPage = (() => {
     if (!isOpen()) return;
     // Keep a field being typed in: the lists below it refresh, the field stays.
     const active = document.activeElement,
-      typing = root().contains(active) && active.matches('input[type=search], #sp-sample') ? active.id : null,
-      caret = typing ? active.selectionStart : 0;
+      typing =
+        root().contains(active) && active!.matches('input[type=search], #sp-sample') ? active!.id : null,
+      caret = typing ? (active as PageElement).selectionStart : 0;
     if (updateCard?.isConnected) updateCard.remove();
-    const body = { settings: settingsTab, help: helpTab, fonts: fontsTab }[tab]();
+    const body = ({ settings: settingsTab, help: helpTab, fonts: fontsTab } as Record<string, () => string>)[
+      tab
+    ]();
     root().innerHTML = `<header class="sp-tabs" role="tablist">${[
       ['settings', 'Settings'],
       ['help', 'Help'],
@@ -369,11 +377,11 @@ const SettingsPage = (() => {
     }
   }
 
-  async function useFont(family) {
+  async function useFont(family: string | undefined) {
     const text = current();
     if (text?.kind !== 'text' || text.locked)
       throw Error('Select an unlocked text decal in the Editor first.');
-    const entry = computerFonts.find(f => f.family === family);
+    const entry = computerFonts!.find((f: { family: any }) => f.family === family);
     const font = await fontFromBlob(await entry.face.blob(), entry.face.fullName || entry.family);
     await Art.loadFonts([...activeFonts(), font]);
     mutate(() => {
@@ -386,10 +394,10 @@ const SettingsPage = (() => {
     toast(`${entry.family} embedded in this sheet.`);
   }
   document.addEventListener('click', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    const b = e.target.closest('button');
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    const b = (e.target as PageElement).closest('button');
     if (!b || b.disabled) return;
-    const run = fn =>
+    const run = (fn: ((value: void) => void | PromiseLike<void>) | null | undefined) =>
       Promise.resolve()
         .then(fn)
         .catch(err => {
@@ -456,26 +464,26 @@ const SettingsPage = (() => {
     }
   });
   document.addEventListener('input', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    if (e.target.id === 'help-search') query = e.target.value;
-    else if (e.target.id === 'sp-sample') sample = e.target.value;
-    else if (e.target.id === 'font-search') fontQuery = e.target.value;
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    if ((e.target as PageElement).id === 'help-search') query = (e.target as PageElement).value;
+    else if ((e.target as PageElement).id === 'sp-sample') sample = (e.target as PageElement).value;
+    else if ((e.target as PageElement).id === 'font-search') fontQuery = (e.target as PageElement).value;
     else return;
     clearTimeout(typingTimer);
-    if (e.target.id === 'help-search') return render();
+    if ((e.target as PageElement).id === 'help-search') return render();
     // The font fields redraw once typing pauses: the fonts tab draws up to 120 samples each time.
     typingTimer = setTimeout(() => isOpen() && render(), 150);
   });
   let typingTimer = 0;
   document.addEventListener('change', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    if (e.target.id === 'sp-remind') {
-      settings.backupReminder = e.target.checked;
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    if ((e.target as PageElement).id === 'sp-remind') {
+      settings.backupReminder = (e.target as PageElement).checked;
       revision++;
       scheduleSave();
     }
-    if (e.target.id === 'start-workshop') {
-      settings.startOnWorkshop = e.target.checked;
+    if ((e.target as PageElement).id === 'start-workshop') {
+      settings.startOnWorkshop = (e.target as PageElement).checked;
       revision++;
       scheduleSave();
     }
@@ -485,7 +493,7 @@ const SettingsPage = (() => {
     if (
       isOpen() &&
       (e.ctrlKey || e.metaKey) &&
-      !e.target.matches('input,textarea,select') &&
+      !(e.target as PageElement).matches('input,textarea,select') &&
       !document.querySelector('dialog[open]')
     ) {
       const key = e.key.toLowerCase();

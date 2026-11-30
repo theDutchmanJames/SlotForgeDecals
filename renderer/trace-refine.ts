@@ -37,7 +37,7 @@ var TraceRefine = {
       throw Error('Re-trace this artwork to edit its colours and shapes.');
     let nodes = [...root.querySelectorAll('path')];
     if (!nodes.length || nodes.length > 18000) throw Error('The trace needs between 1 and 18,000 shapes.');
-    const hidden = (p: Element) =>
+    const hidden = (p: SVGPathElement) =>
       p.style.length === 1 &&
       p.style.display === 'none' &&
       p.style.getPropertyPriority('display') === 'important';
@@ -64,7 +64,7 @@ var TraceRefine = {
         nodes.forEach((p, n) => {
           const color = TraceRefine.color(p.getAttribute('fill'));
           if (!colors.has(color)) colors.set(color, []);
-          colors.get(color).push(n);
+          colors.get(color)!.push(n);
         });
         return [...colors].map(([color, shapes]) => ({ color, shapes }));
       },

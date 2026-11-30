@@ -1,11 +1,23 @@
 'use strict';
+/** A tool that owns the canvas for a while: the Path Tool, Merge & Cut, vector editing, placing. */
+type CanvasTool = {
+  kind: string;
+  /** The Path Tool: the path it edits, or null for a new one. */
+  sourceId?: string | null;
+  mount(): void;
+  draw(): void;
+  cancel(keep?: boolean): void;
+  finish?(allowEmpty?: boolean): void;
+  pointer?(type: string, e: PointerEvent): void;
+  key?(e: KeyboardEvent): boolean;
+};
 // Canvas tools own a temporary preview. Only Finish / Apply writes to the sheet.
 const CanvasTools = {
-  active: null,
+  active: null as CanvasTool | null,
   resolve() {
     const tool = this.active;
     if (!tool) return;
-    if (tool.kind === 'path') tool.finish(true);
+    if (tool.kind === 'path') tool.finish!(true);
     else tool.cancel();
   },
   cancel() {
@@ -31,13 +43,13 @@ const CanvasTools = {
     document.querySelector('#paper')?.classList.toggle('path-tool-active', this.active?.kind === 'path');
     document.querySelector('#paper')?.classList.toggle('placing', this.active?.kind === 'place');
   },
-  pointer(type, e) {
+  pointer(type: string, e: PointerEvent) {
     const tool = this.active;
     if (!tool?.pointer) return false;
     tool.pointer(type, e);
     return true;
   },
-  key(e) {
+  key(e: KeyboardEvent) {
     return this.active?.key?.(e) || false;
   }
 };
@@ -54,21 +66,32 @@ function resetCanvasTool() {
   CanvasTools.active = null;
   render();
 }
-function startPathTool(source = null) {
+function startPathTool(source: SheetItem | null = null) {
   if (CanvasTools.active?.kind === 'path' && CanvasTools.active.sourceId === (source?.id || null)) return;
   CanvasTools.resolve();
   if (source && source.kind !== 'path') throw Error('Select an editable path.');
   if (source?.locked) throw Error('Unlock this path before editing.');
   if ($('#dialog').open) closeDialog();
+  type PathNode = { p: number[]; i: number[]; o: number[] };
+  type Contour = { closed: boolean; nodes: PathNode[] };
+  /** A drag in progress; kind is pan, point, freehand, new or the handle ('i' / 'o'). */
+  type Gesture = {
+    id: number;
+    kind?: string;
+    client?: number[];
+    scroll?: number[];
+    before?: Contour[];
+    samples?: number[][];
+  };
   const original = source ? DM.clone(source) : null,
     toolPage = page;
-  let contours = source ? PathTools.contours(source) : [],
+  let contours: Contour[] = source ? PathTools.contours(source) : [],
     ci = 0,
     ni = -1,
     mode = source ? 'edit' : 'pen',
-    gesture = null,
-    undo = [],
-    redo = [];
+    gesture: Gesture | null = null,
+    undo: Contour[][] = [],
+    redo: Contour[][] = [];
   const style = {
     name: source?.name || 'Drawn path',
     fill: source?.fill || '#e5484d',
@@ -81,12 +104,12 @@ function startPathTool(source = null) {
   const initialContours = JSON.stringify(contours);
   const state = () => DM.clone(contours),
     point = () => contours[ci]?.nodes[ni],
-    remember = before => {
+    remember = (before: Contour[]) => {
       undo.push(before);
       if (undo.length > 40) undo.shift();
       redo = [];
     };
-  function change(fn) {
+  function change(fn: () => unknown) {
     const before = state(),
       selection = [ci, ni];
     try {
@@ -100,10 +123,10 @@ function startPathTool(source = null) {
       message(e);
     }
   }
-  const message = e => {
-    if ($('#path-error')) $('#path-error').textContent = e.message || e;
+  const message = (e: unknown) => {
+    if ($('#path-error')) $('#path-error').textContent = ((e as Error).message || e) as string;
   };
-  const coords = e => {
+  const coords = (e: PointerEvent | DragEvent) => {
     const p = svgPoint(e);
     return [Math.max(-1000, Math.min(2000, p.x)), Math.max(-1000, Math.min(2000, p.y))];
   };
@@ -134,7 +157,7 @@ function startPathTool(source = null) {
         )}</div><div class="row"><button id="path-fit">Fit Sheet</button><button id="path-fit-art">Fit Path</button></div><div class="row"><button id="path-undo">Undo drawing</button><button id="path-redo">Redo</button></div><label class="check"><input id="path-closed" type="checkbox">Closed shape</label><div class="field"><label for="path-width">Line width (mm)</label><input id="path-width" type="number" min="0" max="50" step=".1" value="${style.strokeWidth}"></div><div class="fields2"><div class="field"><label for="path-stroke">Line colour</label><input id="path-stroke" type="color" value="${style.stroke}"></div><div class="field"><label for="path-fill">Fill colour</label><input id="path-fill" type="color" value="${style.fill === 'none' ? '#e5484d' : style.fill}"></div></div><label class="check"><input id="path-no-fill" type="checkbox" ${style.fill === 'none' ? 'checked' : ''}>No fill</label><details open><summary>Selected point</summary><div class="fields2"><div class="field"><label for="path-x">X (mm)</label><input id="path-x" type="number" step=".1"></div><div class="field"><label for="path-y">Y (mm)</label><input id="path-y" type="number" step=".1"></div></div><div class="path-point-actions"><button id="path-smooth">Smooth point</button><button id="path-corner">Corner point</button><button id="path-insert">Insert point after</button><button id="path-delete">Delete point</button></div></details><p id="path-info" class="hint" role="status"></p><p id="path-error" class="dialog-error" role="alert"></p><p class="hint">Click to place points; drag while placing to curve them. Click the first point to close. Drag handles to bend; Shift mirrors the opposite handle. Ctrl + wheel zooms. Enter finishes, Escape cancels.</p></section>`;
     for (const b of $$('[data-path-mode]'))
       b.onclick = () => {
-        mode = b.dataset.pathMode;
+        mode = b.dataset.pathMode!;
         draw();
       };
     $('#path-fit').onclick = () => {
@@ -159,7 +182,7 @@ function startPathTool(source = null) {
       }
     };
     $('#path-closed').onchange = e => {
-      const checked = e.target.checked;
+      const checked = (e.target as PageElement).checked;
       change(() => {
         for (const c of contours) c.closed = checked;
       });
@@ -168,25 +191,25 @@ function startPathTool(source = null) {
     $('#path-undo').onclick = () => {
       if (!undo.length) return;
       redo.push(state());
-      contours = undo.pop();
+      contours = undo.pop()!;
       ni = -1;
       draw();
     };
     $('#path-redo').onclick = () => {
       if (!redo.length) return;
       undo.push(state());
-      contours = redo.pop();
+      contours = redo.pop()!;
       ni = -1;
       draw();
     };
     for (const [id, k] of [
       ['path-x', 0],
       ['path-y', 1]
-    ])
+    ] as [string, number][])
       $('#' + id).onchange = e =>
         change(() => {
           const p = [...point().p];
-          p[k] = DM.number(e.target.value, -1000, 2000, 'Point position');
+          p[k] = DM.number((e.target as PageElement).value, -1000, 2000, 'Point position');
           moveNode(point(), p);
         });
     $('#path-corner').onclick = () =>
@@ -253,7 +276,7 @@ function startPathTool(source = null) {
           const active = cindex === ci && index === ni;
           return (
             (active
-              ? ['i', 'o']
+              ? (['i', 'o'] as const)
                   .map(
                     k =>
                       `<line x1="${n.p[0]}" y1="${n.p[1]}" x2="${n[k][0]}" y2="${n[k][1]}" stroke="#2463b8" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/><circle data-path-handle="${k}" cx="${n[k][0]}" cy="${n[k][1]}" r="${radius * 0.7}" fill="#fff" stroke="#2463b8" stroke-width="1" vector-effect="non-scaling-stroke"/>`
@@ -291,18 +314,18 @@ function startPathTool(source = null) {
     } catch (e) {
       $('#path-apply').disabled = true;
       $('#path-info').textContent = contours.length
-        ? e.message
+        ? (e as Error).message
         : 'Choose Pen or Freehand, then draw on the canvas.';
     }
   }
-  function moveNode(n, to) {
+  function moveNode(n: PathNode, to: number[]) {
     const dx = to[0] - n.p[0],
       dy = to[1] - n.p[1];
-    for (const k of ['p', 'i', 'o']) n[k] = [n[k][0] + dx, n[k][1] + dy];
+    for (const k of ['p', 'i', 'o'] as const) n[k] = [n[k][0] + dx, n[k][1] + dy];
   }
-  function pointer(type, e) {
+  function pointer(type: string, e: PointerEvent) {
     if (type === 'down') {
-      if (e.button !== 0 || gesture || !e.target.closest('#paper')) return;
+      if (e.button !== 0 || gesture || !(e.target as PageElement).closest('#paper')) return;
       e.preventDefault();
       const start = coords(e),
         before = state();
@@ -315,8 +338,8 @@ function startPathTool(source = null) {
           before
         };
       } else {
-        const hit = e.target.closest('[data-path-ni]'),
-          handle = e.target.closest('[data-path-handle]');
+        const hit = (e.target as PageElement).closest('[data-path-ni]'),
+          handle = (e.target as PageElement).closest('[data-path-handle]');
         if (
           mode === 'pen' &&
           hit &&
@@ -371,52 +394,52 @@ function startPathTool(source = null) {
       g = gesture,
       n = point();
     if (g.kind === 'pan') {
-      $('#sheet-scroll').scrollLeft = g.scroll[0] + g.client[0] - e.clientX;
-      $('#sheet-scroll').scrollTop = g.scroll[1] + g.client[1] - e.clientY;
+      $('#sheet-scroll').scrollLeft = g.scroll![0] + g.client![0] - e.clientX;
+      $('#sheet-scroll').scrollTop = g.scroll![1] + g.client![1] - e.clientY;
       return;
     }
     if (g.kind === 'freehand') {
-      const last = g.samples.at(-1);
+      const last = g.samples!.at(-1);
       if (
-        g.samples.length < 1500 &&
-        Math.hypot(pos[0] - last[0], pos[1] - last[1]) >= 0.5 / (zoom || fitScale())
+        g.samples!.length < 1500 &&
+        Math.hypot(pos[0] - last![0], pos[1] - last![1]) >= 0.5 / (zoom || fitScale())
       ) {
-        g.samples.push(pos);
+        g.samples!.push(pos);
         contours[ci].nodes.push({ p: pos, i: [...pos], o: [...pos] });
         ni = contours[ci].nodes.length - 1;
       }
     } else if (g.kind === 'point') moveNode(n, pos);
     else {
-      const key = g.kind === 'new' ? 'o' : g.kind;
+      const key = (g.kind === 'new' ? 'o' : g.kind) as 'i' | 'o';
       n[key] = pos;
       if (g.kind === 'new' || e.shiftKey)
         n[key === 'o' ? 'i' : 'o'] = [2 * n.p[0] - pos[0], 2 * n.p[1] - pos[1]];
     }
     draw();
   }
-  function endGesture(revert) {
+  function endGesture(revert: boolean) {
     const g = gesture;
     if (!g) return;
     gesture = null;
     if (revert) {
-      contours = g.before;
+      contours = g.before!;
       if (g.kind === 'pan') {
-        $('#sheet-scroll').scrollLeft = g.scroll[0];
-        $('#sheet-scroll').scrollTop = g.scroll[1];
+        $('#sheet-scroll').scrollLeft = g.scroll![0];
+        $('#sheet-scroll').scrollTop = g.scroll![1];
       }
     } else if (g.kind !== 'pan') {
       if (g.kind === 'freehand') {
-        if (g.samples.length < 2) contours = g.before;
+        if (g.samples!.length < 2) contours = g.before!;
         else {
           try {
-            contours[ci] = PathTools.smooth(g.samples, 1 / (zoom || fitScale()));
+            contours[ci] = PathTools.smooth(g.samples!, 1 / (zoom || fitScale()));
             ni = contours[ci].nodes.length - 1;
           } catch {
-            contours = g.before;
+            contours = g.before!;
           }
         }
       }
-      remember(g.before);
+      remember(g.before!);
     }
     if ($('#sheet-scroll').hasPointerCapture(g.id)) $('#sheet-scroll').releasePointerCapture(g.id);
     draw();
@@ -440,7 +463,7 @@ function startPathTool(source = null) {
       out = result();
     } catch (e) {
       message(e);
-      throw Error('Finish or cancel the Path Tool first. ' + e.message);
+      throw Error('Finish or cancel the Path Tool first. ' + (e as Error).message);
     }
     CanvasTools.active = null;
     try {
@@ -466,7 +489,7 @@ function startPathTool(source = null) {
     endGesture(true);
     resetCanvasTool();
   }
-  const controller = {
+  const controller: CanvasTool = {
     kind: 'path',
     sourceId: source?.id || null,
     mount,
@@ -474,7 +497,7 @@ function startPathTool(source = null) {
     pointer,
     finish,
     cancel,
-    key(e) {
+    key(e: KeyboardEvent) {
       if ($('#dialog').open) return false;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -485,7 +508,7 @@ function startPathTool(source = null) {
       if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault();
         try {
-          e.target.blur?.();
+          (e.target as PageElement).blur?.();
           finish(true);
           saveEditableProject().catch(fail);
         } catch (err) {
@@ -493,7 +516,7 @@ function startPathTool(source = null) {
         }
         return true;
       }
-      if (e.target.matches('input,textarea,select')) return true;
+      if ((e.target as PageElement).matches('input,textarea,select')) return true;
       if (gesture && ctrl && ['z', 'y'].includes(e.key.toLowerCase())) {
         e.preventDefault();
         endGesture(true);
@@ -528,10 +551,10 @@ function startPathTool(source = null) {
 function startCombineTool() {
   CanvasTools.resolve();
   if ($('#dialog').open) closeDialog();
-  let result = null,
-    chosen = [],
+  let result: SheetItem | null = null,
+    chosen: SheetItem[] = [],
     operation: PathOperation = 'unite',
-    baseId = null,
+    baseId: string | null | undefined = null,
     keep = false;
   function mount() {
     if ($('#combine-controls')) return;
@@ -540,15 +563,15 @@ function startCombineTool() {
     $('#combine-operation').value = operation;
     $('#combine-keep').checked = keep;
     $('#combine-operation').onchange = e => {
-      operation = e.target.value as PathOperation;
+      operation = (e.target as PageElement).value as PathOperation;
       renderPaper();
     };
     $('#combine-base').onchange = e => {
-      baseId = e.target.value;
+      baseId = (e.target as PageElement).value;
       renderPaper();
     };
     $('#combine-keep').onchange = e => {
-      keep = e.target.checked;
+      keep = (e.target as PageElement).checked;
       renderPaper();
     };
     $('#combine-cancel').onclick = () => resetCanvasTool();
@@ -569,7 +592,7 @@ function startCombineTool() {
       } catch (e) {
         CanvasTools.active = controller;
         render();
-        $('#combine-error').textContent = e.message;
+        $('#combine-error').textContent = (e as Error).message;
       }
     };
   }
@@ -586,23 +609,23 @@ function startCombineTool() {
     overlay.setAttribute('pointer-events', 'none');
     overlay.innerHTML = '';
     try {
-      result = PathTools.combine(chosen, operation, baseId);
+      result = PathTools.combine(chosen, operation, baseId!);
       const ids = new Set(chosen.map(i => i.id));
       for (const el of $$('#paper .sheet-item'))
-        if (ids.has(el.dataset.id)) {
+        if (ids.has(el.dataset.id!)) {
           // Keep hit areas and selection borders available while previewing the replacement.
           const inner = el.firstElementChild;
-          for (const child of [...inner.children])
+          for (const child of [...inner!.children])
             if (
               !child.classList.contains('item-hit') &&
               !child.classList.contains('selection') &&
               !child.classList.contains('handle')
             )
-              child.style.opacity = keep ? '1' : '0';
+              (child as SVGElement).style.opacity = keep ? '1' : '0';
         }
       overlay.innerHTML = Art.element(result, 'combine-preview', 'all');
       const topLayer = $$('#paper .sheet-item')
-        .filter(el => ids.has(el.dataset.id))
+        .filter(el => ids.has(el.dataset.id!))
         .at(-1);
       topLayer?.after(overlay);
       $('#combine-info').textContent =
@@ -613,16 +636,16 @@ function startCombineTool() {
       result = null;
       $('#combine-info').textContent = `${chosen.length} shapes selected`;
       $('#combine-error').textContent =
-        chosen.length < 2 ? 'Select at least two shapes on the canvas.' : e.message;
+        chosen.length < 2 ? 'Select at least two shapes on the canvas.' : (e as Error).message;
       $('#combine-apply').disabled = true;
     }
   }
-  const controller = {
+  const controller: CanvasTool = {
     kind: 'combine',
     mount,
     draw,
     cancel: resetCanvasTool,
-    key(e) {
+    key(e: KeyboardEvent) {
       if (e.key === 'Escape' && !$('#dialog').open) {
         e.preventDefault();
         resetCanvasTool();
@@ -641,12 +664,12 @@ document.addEventListener(
   e => {
     if (
       !CanvasTools.active ||
-      e.target.closest(
+      (e.target as PageElement).closest(
         '#inspector,#sheet-scroll,#dialog,#theme-toggle,[data-menu],.wb-tabs,[data-path-mode],#make-flyout,#text-bar,#text-inline,#vector-lens'
       )
     )
       return;
-    const action = e.target.closest('[data-action]')?.dataset.action;
+    const action = (e.target as PageElement).closest('[data-action]')?.dataset.action;
     if (action === 'draw-path' && CanvasTools.active.kind === 'path' && CanvasTools.active.sourceId === null)
       return;
     if (
@@ -660,12 +683,12 @@ document.addEventListener(
         'theme-dark',
         'sidebar-grid',
         'sidebar-list'
-      ].includes(action) ||
-      e.target.closest('summary') ||
-      e.target.closest('#snap')
+      ].includes(action!) ||
+      (e.target as PageElement).closest('summary') ||
+      (e.target as PageElement).closest('#snap')
     )
       return;
-    if (CanvasTools.active.kind === 'path' && ['undo', 'redo'].includes(action)) {
+    if (CanvasTools.active.kind === 'path' && ['undo', 'redo'].includes(action!)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       $('#path-' + action)?.click();

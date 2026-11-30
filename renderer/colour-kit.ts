@@ -109,7 +109,7 @@ const ColourKit = (() => {
     if (item.kind === 'svg') {
       let svg = String(item.svg);
       const defaultBlack = swap('#000000') && usesDefaultBlack(svg);
-      svg = svg.replace(SVG_COLOUR, m => swap(toHex(m)) || m);
+      svg = svg.replace(SVG_COLOUR, m => swap(toHex(m)!) || m);
       svg = svg.replace(NAMED_COLOUR, (m, lead, name) =>
         swap(NAMED[name.toLowerCase()]) ? lead + swap(NAMED[name.toLowerCase()]) : m
       );
@@ -124,8 +124,11 @@ const ColourKit = (() => {
     return item;
   }
   function palette(): string[] {
-    const recent = provider.recent().map(normal).filter(Boolean);
-    return [...new Set([...recent, ...provider.sheet().map(normal).filter(Boolean)])].slice(0, MAX_SWATCHES);
+    const recent = provider.recent().map(normal).filter(Boolean) as string[];
+    return [...new Set([...recent, ...(provider.sheet().map(normal).filter(Boolean) as string[])])].slice(
+      0,
+      MAX_SWATCHES
+    );
   }
   function apply(input: HTMLInputElement, colour: string) {
     if (input.disabled) return;
@@ -149,7 +152,7 @@ const ColourKit = (() => {
         )
         .join('');
     box.onclick = async e => {
-      const button = e.target.closest('button');
+      const button = (e.target as PageElement).closest('button');
       if (!button || input.disabled) return;
       if (button.dataset.colour) return apply(input, button.dataset.colour);
       try {
@@ -179,7 +182,8 @@ const ColourKit = (() => {
     document.addEventListener(
       'change',
       e => {
-        if (e.target.matches?.('input[type="color"]')) provider.remember(normal(e.target.value));
+        if ((e.target as PageElement).matches?.('input[type="color"]'))
+          provider.remember(normal((e.target as PageElement).value)!);
       },
       true
     );

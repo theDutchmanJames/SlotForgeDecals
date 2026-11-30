@@ -12,7 +12,8 @@ const MakeTools = (() => {
     ['stripe', 'Double stripe']
   ];
   // Text styles: what each one sets on a new text decal.
-  const TEXT = {
+  type TextStyle = Partial<SheetItem> & { text: string; curve?: number };
+  const TEXT: Record<string, [string, TextStyle]> = {
     plain: ['Plain', { text: 'Text', font: 'Arial', bold: false, italic: false, fill: '#111827' }],
     bold: ['Bold', { text: 'TEXT', font: 'Arial', bold: true, italic: false, fill: '#111827' }],
     sponsor: ['Sponsor', { text: 'SPONSOR', font: 'Arial', bold: true, italic: true, fill: '#d92b2b' }],
@@ -34,10 +35,16 @@ const MakeTools = (() => {
     ],
     number: ['Number', { text: '27', font: 'Arial', bold: true, italic: false, fill: '#111827' }]
   };
-  let open = null, // which flyout is showing
+  // The canvas tool that waits for the sheet (CanvasTools.active while placing).
+  type PlaceTool = CanvasTool & {
+    name: string;
+    pointer(type: string, e: PointerEvent): void;
+    key(e: KeyboardEvent): boolean;
+  };
+  let open: string | null = null, // which flyout is showing
     textStyle = 'plain';
   const box = () => $('#make-flyout');
-  const thumb = art => `<img src="${E(Art.url(Art.standalone(art, activeFonts())))}" alt="">`;
+  const thumb = (art: SheetItem) => `<img src="${E(Art.url(Art.standalone(art, activeFonts())))}" alt="">`;
 
   function basicItem(kind: string, w?: number, h?: number): SheetItem {
     const sizes = { line: [40, 1], stripe: [55, 5], ellipse: [22, 22] }[kind] || [22, 16];
@@ -48,14 +55,14 @@ const MakeTools = (() => {
     if (kind === 'ellipse' && w == null) i.h = i.w;
     return i;
   }
-  function shapeItem(type, w, h) {
+  function shapeItem(type: string, w: number | undefined, h: number | undefined) {
     if (BASIC.some(b => b[0] === type)) return basicItem(type, w, h);
     const defaults = ShapeTools.create(type).shapeOptions;
     if (type === 'checkerboard') return ShapeTools.create(type, defaults);
     if (type === 'stripes') return ShapeTools.create(type, { ...defaults, w: w ?? defaults.w });
     return ShapeTools.create(type, { ...defaults, w: w ?? defaults.w, h: h ?? defaults.h });
   }
-  function textItem(style, size = 6) {
+  function textItem(style: string, size = 6) {
     const [, s] = TEXT[style] || TEXT.plain,
       i = DM.item('text', { h: size, spacing: 0, strokeWidth: 0, stroke: '#111111', ...s });
     delete i.curve;
@@ -82,9 +89,13 @@ const MakeTools = (() => {
       body = $('.wb-body').getBoundingClientRect();
     el.style.top = Math.max(8, Math.min((a?.top ?? 120) - body.top - 8, body.height - 560)) + 'px';
     if (kind === 'shape') {
-      const tiles = [
-        ...BASIC.map(([k, name]) => [k, name, basicItem(k)]),
-        ...Object.entries(ShapeTools.presets).map(([k, name]) => [k, name, ShapeTools.create(k)])
+      const tiles: [string, string, SheetItem][] = [
+        ...BASIC.map(([k, name]): [string, string, SheetItem] => [k, name, basicItem(k)]),
+        ...Object.entries(ShapeTools.presets).map(([k, name]): [string, string, SheetItem] => [
+          k,
+          name,
+          ShapeTools.create(k)
+        ])
       ];
       el.innerHTML = `<header>${icon('shape')}<h3>Shapes &amp; stripes</h3><span class="spacer"></span><button class="ghost icon-only" data-fly-close aria-label="Close">${icon('x')}</button></header><div class="fly-grid">${tiles
         .map(
@@ -98,7 +109,7 @@ const MakeTools = (() => {
         b.onclick = () => {
           for (const x of el.querySelectorAll('[data-place]'))
             x.setAttribute('aria-pressed', String(x === b));
-          placeShape(b.dataset.place, b.querySelector('span').textContent);
+          placeShape(b.dataset.place, b.querySelector('span')!.textContent);
         };
     }
     if (kind === 'text') {
@@ -114,7 +125,7 @@ const MakeTools = (() => {
         )}</div><footer><span class="hint">Click on the sheet where the text goes, then type. Enter adds it in free space.</span></footer>`;
       for (const b of el.querySelectorAll('[data-text-style]'))
         b.onclick = () => {
-          textStyle = b.dataset.textStyle;
+          textStyle = b.dataset.textStyle!;
           for (const x of el.querySelectorAll('[data-text-style]'))
             x.setAttribute('aria-pressed', String(x === b));
           placeText();
@@ -132,7 +143,7 @@ const MakeTools = (() => {
         (art, count) => placeNumbers(Array.isArray(art) ? art : [art], count)
       );
     }
-    el.querySelector('[data-fly-close]').onclick = () => close();
+    el.querySelector('[data-fly-close]')!.onclick = () => close();
     railState();
   }
   function close() {
@@ -161,9 +172,9 @@ const MakeTools = (() => {
     after?: (item: SheetItem) => void;
   }) {
     CanvasTools.active?.kind === 'place' && CanvasTools.active.cancel(true);
-    let start = null,
-      end = null,
-      pointerId = null;
+    let start: DOMPoint | null = null,
+      end: DOMPoint | null = null,
+      pointerId: number | null = null;
     const ghost = () => {
       const overlay = canvasToolOverlay(),
         label = $('#place-dims');
@@ -185,8 +196,8 @@ const MakeTools = (() => {
     };
     let shift = false;
     const rect = () => {
-      let w = Math.abs(end.x - start.x),
-        h = Math.abs(end.y - start.y);
+      let w = Math.abs(end!.x - start!.x),
+        h = Math.abs(end!.y - start!.y);
       if (shift) {
         const d = make(),
           ratio = d.w / d.h;
@@ -194,8 +205,8 @@ const MakeTools = (() => {
         else w = h * ratio;
       }
       return {
-        x: end.x < start.x ? start.x - w : start.x,
-        y: end.y < start.y ? start.y - h : start.y,
+        x: end!.x < start!.x ? start!.x - w : start!.x,
+        y: end!.y < start!.y ? start!.y - h : start!.y,
         w,
         h
       };
@@ -222,7 +233,7 @@ const MakeTools = (() => {
         render();
       }
     }
-    const tool = {
+    const tool: PlaceTool = {
       kind: 'place',
       name,
       mount() {
@@ -232,7 +243,7 @@ const MakeTools = (() => {
         $('#place-cancel').onclick = () => close();
       },
       draw: ghost,
-      pointer(type, e) {
+      pointer(type: string, e: PointerEvent) {
         if (type === 'down') {
           if (e.button !== 0) return;
           e.preventDefault();
@@ -259,8 +270,8 @@ const MakeTools = (() => {
           ghost();
         }
       },
-      key(e) {
-        if (e.target.matches?.('input,textarea,select')) return false;
+      key(e: KeyboardEvent) {
+        if ((e.target as PageElement).matches?.('input,textarea,select')) return false;
         if (e.key === 'Escape') {
           e.preventDefault();
           close();
@@ -288,12 +299,12 @@ const MakeTools = (() => {
     showTab('right', 'decal', false);
     render();
   }
-  function placeShape(type, name) {
+  function placeShape(type: string | undefined, name: string) {
     waitForSheet({
       name: 'Draw: ' + name,
       hint: 'Drag on the sheet to draw it at the size you want, or click to drop it at its usual size. Shift keeps its proportions. Esc stops.',
       draw: true,
-      make: (w, h) => shapeItem(type, w, h)
+      make: (w, h) => shapeItem(type!, w, h)
     });
   }
   function placeText() {
@@ -304,7 +315,7 @@ const MakeTools = (() => {
       after: i => requestAnimationFrame(() => editText(i.id, true))
     });
   }
-  function placeNumbers(plates, count) {
+  function placeNumbers(plates: SheetItem[], count: number) {
     let first = true;
     waitForSheet({
       name: 'Racing numbers',
@@ -313,9 +324,9 @@ const MakeTools = (() => {
       after: () => {}
     });
     // Numbers are many decals: replace the single drop with a row layout from the clicked point.
-    const tool = CanvasTools.active,
-      pointer = tool.pointer;
-    tool.pointer = (type, e) => {
+    const tool = CanvasTools.active as PlaceTool | null,
+      pointer = tool!.pointer;
+    tool!.pointer = (type, e) => {
       if (type !== 'up' || !first) return pointer(type, e);
       first = false;
       const p = svgPoint(e);
@@ -337,8 +348,8 @@ const MakeTools = (() => {
       close();
       numberCommit(plates.length === 1 ? plates[0] : plates, count);
     };
-    tool.key = e => {
-      if (e.key === 'Enter' && !e.target.matches?.('input,textarea,select')) {
+    tool!.key = e => {
+      if (e.key === 'Enter' && !(e.target as PageElement).matches?.('input,textarea,select')) {
         e.preventDefault();
         free();
         return true;
@@ -350,7 +361,7 @@ const MakeTools = (() => {
       }
       return false;
     };
-    tool.mount = () => {
+    tool!.mount = () => {
       $('#inspector').innerHTML =
         `<section id="place-controls" class="canvas-tool-panel"><h2 class="inspector-title">Racing numbers</h2><p class="hint">Click on the sheet where the first one goes. The rest follow in rows.</p><div class="canvas-tool-commit"><button id="place-free" class="primary">Add in free space</button><button id="place-cancel">Cancel</button></div></section>`;
       $('#place-free').onclick = free;
@@ -359,7 +370,7 @@ const MakeTools = (() => {
     render();
   }
   // Numbers in rows from a point; what does not fit there goes into free space, as Add does.
-  function numberRows(plates, count, p) {
+  function numberRows(plates: SheetItem[], count: number, p: DOMPoint) {
     const s = DM.size(project),
       gap = project.gap,
       right = s.w - project.margin,
@@ -369,9 +380,9 @@ const MakeTools = (() => {
     let x = Math.max(project.margin, p.x - decals[0].w / 2),
       y = Math.max(project.margin, p.y - decals[0].h / 2);
     const left = x,
-      rest = [];
+      rest: SheetItem[] = [];
     let rowH = 0;
-    const ids = [];
+    const ids: string[] = [];
     mutate(() => {
       for (const art of plates) retainArtworkFonts(art);
       for (const i of decals) {
@@ -400,8 +411,8 @@ const MakeTools = (() => {
   }
 
   // ---- typing on the sheet
-  let editing = null;
-  function editText(id, fresh = false) {
+  let editing: { last: string | null; input: HTMLInputElement; id: string; fresh: boolean } | null = null;
+  function editText(id: string, fresh = false) {
     finishText();
     const i = project.items.find(x => x.id === id);
     if (!i || i.kind !== 'text' || i.locked) return;
@@ -419,16 +430,16 @@ const MakeTools = (() => {
     bar.hidden = false;
     // kind: 'type' or 'bend' joins the previous change of the same kind into one undo step;
     // anything else (bold, font, colour…) is a step of its own and ends the run.
-    const change = (fn, kind = null) => {
+    const change = (fn: (t: SheetItem) => void, kind: string | null = null) => {
       const live = project.items.find(x => x.id === id);
       if (!live) return finishText();
       try {
-        mutate(() => fn(project.items.find(x => x.id === id)), !!kind && editing.last === kind);
-        editing.last = kind;
+        mutate(() => fn(project.items.find(x => x.id === id)!), !!kind && editing!.last === kind);
+        editing!.last = kind;
       } catch (e) {
         // Shown, and the box goes back to the text on the sheet (e.g. text grown past 1000 mm).
         if (kind === 'type') input.value = project.items.find(x => x.id === id)?.text ?? input.value;
-        editing.last = null;
+        editing!.last = null;
         fail(e);
       }
       position();
@@ -468,17 +479,18 @@ const MakeTools = (() => {
       });
     $('#text-bar-font').onchange = e =>
       change(t => {
-        t.font = e.target.value;
+        t.font = (e.target as PageElement).value;
         retainArtworkFonts(t);
         remeasureText(t);
       });
-    $('#text-bar-bend').oninput = e => change(t => Art.bendText(t, Number(e.target.value)), 'bend');
+    $('#text-bar-bend').oninput = e =>
+      change(t => Art.bendText(t, Number((e.target as PageElement).value)), 'bend');
     $('#text-bar-spacing').onchange = e =>
       change(t => {
-        t.spacing = DM.number(e.target.value, -10, 50, 'Letter spacing');
+        t.spacing = DM.number((e.target as PageElement).value, -10, 50, 'Letter spacing');
         remeasureText(t);
       });
-    $('#text-bar-fill').onchange = e => change(t => (t.fill = e.target.value));
+    $('#text-bar-fill').onchange = e => change(t => (t.fill = (e.target as PageElement).value));
     $('#text-bar-done').onclick = () => finishText();
     position();
     input.focus();
@@ -489,7 +501,7 @@ const MakeTools = (() => {
   function position() {
     if (!editing) return;
     const node = $(`#paper .sheet-item[data-id="${CSS.escape(editing.id)}"]`),
-      i = project.items.find(x => x.id === editing.id);
+      i = project.items.find(x => x.id === editing!.id);
     if (!node || !i) return;
     const r = node.getBoundingClientRect(),
       panel = $('.editor-panel').getBoundingClientRect(),

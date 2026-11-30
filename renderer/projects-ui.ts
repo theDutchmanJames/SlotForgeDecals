@@ -1,6 +1,6 @@
 'use strict';
 let projectTask = false;
-const projectDate = value => {
+const projectDate = (value: string | number | Date) => {
   const date = new Date(typeof value === 'string' ? value : NaN);
   return Number.isNaN(date.getTime())
     ? 'Unknown date'
@@ -16,12 +16,12 @@ async function projectThumbnail(p: SheetProject) {
   c.width = Math.round((300 * s.w) / Math.max(s.w, s.h));
   c.height = Math.round((300 * s.h) / Math.max(s.w, s.h));
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(img, 0, 0, c.width, c.height);
+  ctx!.fillStyle = '#fff';
+  ctx!.fillRect(0, 0, c.width, c.height);
+  ctx!.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/png');
 }
-async function projectRun(fn) {
+async function projectRun<T>(fn: () => Promise<T>) {
   CanvasTools.resolve();
   if (projectTask) return;
   projectTask = true;
@@ -112,7 +112,7 @@ async function switchProject(
         : 'Opened ' + next.name + '.'
   );
 }
-async function openProjectEntry(entry) {
+async function openProjectEntry(entry: any) {
   await projectRun(async () => {
     const data = await desktop.readProject(entry, true);
     await switchProject(data.project);
@@ -156,26 +156,26 @@ async function sheetEntries(
     offset: Math.max(0, offset - (includeCurrent ? 1 : 0)),
     limit: limit - (includeCurrent && offset === 0 ? 1 : 0)
   });
-  const entries = result.entries.map(e => sheetRow(e, e));
+  const entries = result.entries.map((e: SheetProject & Record<string, any>) => sheetRow(e, e));
   if (includeCurrent && offset === 0)
     entries.unshift(sheetRow({ ...project, count: project.items.length }, { current: true }));
   return { ...result, total: result.total + (includeCurrent ? 1 : 0), entries };
 }
 // Saved sheets carry the thumbnail made when they were saved. Only the current sheet, imported
 // sheets without one and unsaved rows are rendered here.
-async function sheetThumbnail(e) {
+async function sheetThumbnail(e: Record<string, any>) {
   if (!e.current && !e.project && e.file) {
     const stored = await desktop.projectThumbnail(e).catch(() => null);
     if (stored) return stored;
   }
   return projectThumbnail(await loadSheetRow(e));
 }
-function sheetPreview(e) {
+function sheetPreview(e: Record<string, any>) {
   return Library.thumbnail('sheet:' + (e.stamp || project.id + ':' + project.updated), () =>
     sheetThumbnail(e)
   );
 }
-async function loadSheetRow(e) {
+async function loadSheetRow(e: Record<string, any>) {
   const p = e.current
     ? DM.validateProject(project)
     : e.project
@@ -184,7 +184,18 @@ async function loadSheetRow(e) {
   Art.inspectItems(p.items);
   return p;
 }
-async function sheetPreviews(session, entries) {
+async function sheetPreviews(
+  session: {
+    selected?: () => any[];
+    pageChoices?: Map<any, any>;
+    render?: () => void;
+    refresh?: () => Promise<void>;
+    alive?: () => any;
+    watchPreviews: any;
+    thumbnail?: (e: { thumbnail: unknown }) => void;
+  },
+  _entries: { id: string; name: string; pages: number; added: string; updated: any; meta: string }[]
+) {
   session.watchPreviews(sheetThumbnail);
 }
 
@@ -203,12 +214,12 @@ async function sheetExportDialog(
     selectionLimit: 100,
     commitLabel: 'Export',
     note: 'Maximum 100 sheets and 160 MB per file. All pages are included unless you choose specific pages.',
-    commit: async (entries, pageChoices) => {
-      if (entries.some(e => e.current)) await saveCurrentProject(true);
+    commit: async (entries: any[], pageChoices: { get: (arg0: any) => any }) => {
+      if (entries.some((e: { current: any }) => e.current)) await saveCurrentProject(true);
       const file = await desktop.exportLibrary({
         kind: 'sheets',
-        entries: entries.map(e => ({ ...e, pagesSelected: pageChoices.get(e.id) })),
-        current: entries.some(e => e.current) ? DM.clone(project) : undefined,
+        entries: entries.map((e: { id: any }) => ({ ...e, pagesSelected: pageChoices.get(e.id) })),
+        current: entries.some((e: { current: any }) => e.current) ? DM.clone(project) : undefined,
         name: entries.length === 1 ? entries[0].name : 'My sheet collection'
       });
       toast(file ? 'Editable sheet exported.' : 'Sheet export cancelled. Your saved sheets are kept.');
@@ -216,7 +227,7 @@ async function sheetExportDialog(
     }
   });
 }
-async function sheetImportDialog(raw) {
+async function sheetImportDialog(raw: any) {
   const sheets = SheetFiles.read(raw);
   for (const p of sheets) Art.inspectItems(p.items);
   // Incoming IDs are not selection keys: a collection may contain independent copies.
@@ -232,8 +243,8 @@ async function sheetImportDialog(raw) {
     max: 100,
     commitLabel: 'Import',
     note: 'Imported sheets become independent copies. All pages are included unless you choose specific pages.',
-    commit: async (chosen, pageChoices) => {
-      const incoming = chosen.map(e =>
+    commit: async (chosen: any[], pageChoices: { get: (arg0: any) => any }) => {
+      const incoming = chosen.map((e: { project: unknown; id: any; pages: any }) =>
         SheetFiles.pages(e.project, pageChoices.get(e.id) || Array.from({ length: e.pages }, (_, n) => n))
       );
 
@@ -245,7 +256,7 @@ async function sheetImportDialog(raw) {
   });
   sheetPreviews(session, entries).catch(fail);
 }
-async function recoveryPreview(entry) {
+async function recoveryPreview(entry: any) {
   await projectRun(async () => {
     const data = await desktop.readProject(entry),
       p = DM.validateProject(data.project);

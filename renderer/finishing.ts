@@ -37,7 +37,7 @@ var Finishing = ((DM: DMApi) => {
       if (!['svg', 'image'].includes(item.kind)) throw Error('Select imported artwork or an outlined decal.');
       return DM.clone(item);
     }
-    const child = DM.clone(item.children[1]),
+    const child = DM.clone(item.children![1]),
       kx = item.w / item.baseW,
       ky = item.h / item.baseH,
       w = child.w * kx,

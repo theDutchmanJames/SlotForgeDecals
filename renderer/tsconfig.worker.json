@@ -1,0 +1,23 @@
+// The background workers: renderer/*-worker.ts, checked with the worker's own globals (self.postMessage
+// takes a transfer list). The window scripts they load are seen through the declarations that
+// renderer/tsconfig.json writes to .types/renderer, so run that first.
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "moduleSuffixes": [".types", ""],
+    "moduleResolution": "bundler"
+  },
+  "include": [
+    "*-worker.ts",
+    "../.types/renderer/model.d.ts",
+    "../.types/renderer/cutlines.d.ts",
+    "../.types/renderer/image-prep-core.d.ts",
+    "../.types/renderer/trace-core.d.ts",
+    "../types/sheet.d.ts",
+    "../types/model.d.ts",
+    "../types/worker/*.d.ts"
+  ]
+}

@@ -3,7 +3,7 @@
    and sibling order stay intact. */
 const VectorEdit = (() => {
   const drawable = 'path,rect,circle,ellipse,polygon,polyline,line,text,image,use';
-  function load(source) {
+  function load(source: string) {
     const clean = Art.sanitize(source),
       doc = new DOMParser().parseFromString(clean.svg, 'image/svg+xml'),
       root = doc.documentElement;
@@ -15,7 +15,7 @@ const VectorEdit = (() => {
       root,
       nodes,
       svg: () => new XMLSerializer().serializeToString(root),
-      remove(index) {
+      remove(index: number) {
         const n = nodes[index];
         if (!n) throw Error('Select a shape first.');
         const references = new Set(
@@ -24,7 +24,7 @@ const VectorEdit = (() => {
           )
         );
         let linked = false;
-        for (let p = n; p && p !== root; p = p.parentElement)
+        for (let p: Element | null = n; p && p !== root; p = p.parentElement)
           if (p.id && references.has('#' + p.id)) linked = true;
         if (linked)
           throw Error(
@@ -41,10 +41,12 @@ const VectorEdit = (() => {
     const original = item.vectorSource?.svg || item.svg,
       initial = Art.sanitize(item.svg).svg;
     Art.sanitize(original);
+    /** An undo step: the edited SVG and whether it started from the original. */
+    type Snapshot = { svg: string; restored: boolean };
     let editor = load(initial),
       selected = -1,
-      undo = [],
-      redo = [],
+      undo: Snapshot[] = [],
+      redo: Snapshot[] = [],
       restored = false;
     CanvasTools.resolve();
     const lens = document.createElement('div');
@@ -63,33 +65,33 @@ const VectorEdit = (() => {
       view = $('#vector-view'),
       surface = $('#vector-surface'),
       box = $('#vector-selection');
-    let previewNodes = [],
+    let previewNodes: PageElement[] = [],
       alive = true;
     const snapshot = () => ({ svg: editor.svg(), restored });
-    const remember = (stack, value) => {
+    const remember = (stack: Snapshot[], value: Snapshot) => {
       stack.push(value);
       let bytes = stack.reduce((n, s) => n + s.svg.length, 0);
-      while (stack.length > 1 && (stack.length > 30 || bytes > 24e6)) bytes -= stack.shift().svg.length;
+      while (stack.length > 1 && (stack.length > 30 || bytes > 24e6)) bytes -= stack.shift()!.svg.length;
     };
-    function visible(n) {
+    function visible(n: Element) {
       if (['hidden', 'collapse'].includes(getComputedStyle(n).visibility)) return false;
-      for (let p = n; p && p !== shadow; p = p.parentNode) {
+      for (let p: Node | null = n; p && p !== shadow; p = p.parentNode) {
         if (p.nodeType === 1) {
-          const css = getComputedStyle(p);
+          const css = getComputedStyle(p as Element);
           if (css.display === 'none' || Number(css.opacity) === 0) return false;
         }
       }
       return true;
     }
     function available() {
-      return previewNodes.map((n, i) => (visible(n) ? i : -1)).filter(i => i >= 0);
+      return previewNodes.map((n, i) => (visible(n!) ? i : -1)).filter(i => i >= 0);
     }
     function highlight() {
       if (!alive) return;
       const n = previewNodes[selected];
       box.hidden = !n || !visible(n);
       if (box.hidden) return;
-      const b = n.getBoundingClientRect(),
+      const b = n!.getBoundingClientRect(),
         s = surface.getBoundingClientRect();
       Object.assign(box.style, {
         left: b.x - s.x + 'px',
@@ -119,8 +121,8 @@ const VectorEdit = (() => {
         shown
           .map(n => {
             const node = previewNodes[n],
-              fill = getComputedStyle(node).fill;
-            return `<div class="vs-row ${n === selected ? 'active' : ''}"><button class="vs-main" data-vector-node="${n}"><span class="vs-swatch" style="background:${E(fill === 'none' ? 'transparent' : fill)}"></span><span>${E(node.id || node.localName)}<small>${E(node.localName)}${fill && fill !== 'none' ? ' · ' + E(fill) : ''}</small></span></button><button class="ghost icon-only" data-vector-drop="${n}" title="Remove this shape" aria-label="Remove shape ${n + 1}">${icon('trash')}</button></div>`;
+              fill = getComputedStyle(node!).fill;
+            return `<div class="vs-row ${n === selected ? 'active' : ''}"><button class="vs-main" data-vector-node="${n}"><span class="vs-swatch" style="background:${E(fill === 'none' ? 'transparent' : fill)}"></span><span>${E(node!.id || node!.localName)}<small>${E(node!.localName)}${fill && fill !== 'none' ? ' · ' + E(fill) : ''}</small></span></button><button class="ghost icon-only" data-vector-drop="${n}" title="Remove this shape" aria-label="Remove shape ${n + 1}">${icon('trash')}</button></div>`;
           })
           .join('') || '<p class="hint">No visible shapes.</p>';
       $('#vector-count').textContent = String(shown.length);
@@ -137,19 +139,20 @@ const VectorEdit = (() => {
     }
     function render() {
       shadow.replaceChildren(document.importNode(editor.root, true));
-      const svg = shadow.firstElementChild;
-      svg.setAttribute('data-vector-root', '');
-      for (const style of svg.querySelectorAll('style'))
+      const svg = shadow.firstElementChild as SVGElement | null;
+      svg!.setAttribute('data-vector-root', '');
+      for (const style of svg!.querySelectorAll('style'))
         style.textContent = style.textContent.replace(/:root\b/g, '[data-vector-root]');
-      svg.style.setProperty('width', '100%', 'important');
-      svg.style.setProperty('height', '100%', 'important');
-      if (getComputedStyle(svg).display === 'inline') svg.style.setProperty('display', 'block', 'important');
-      previewNodes = [...svg.querySelectorAll(drawable)].filter(
+      svg!.style.setProperty('width', '100%', 'important');
+      svg!.style.setProperty('height', '100%', 'important');
+      if (getComputedStyle(svg!).display === 'inline')
+        svg!.style.setProperty('display', 'block', 'important');
+      previewNodes = [...svg!.querySelectorAll(drawable)].filter(
         n => !n.closest('defs,clipPath,mask,symbol,pattern,linearGradient,radialGradient')
       );
       controls();
     }
-    function change(fn) {
+    function change(fn: () => unknown) {
       const before = snapshot(),
         previousSelection = selected;
       try {
@@ -168,7 +171,7 @@ const VectorEdit = (() => {
         restored = before.restored;
         selected = previousSelection;
         render();
-        error(e.message);
+        error((e as Error).message);
       }
     }
     function remove() {
@@ -179,9 +182,9 @@ const VectorEdit = (() => {
       }
       change(() => editor.remove(selected));
     }
-    function move(direction, white = false) {
+    function move(direction: number, white = false) {
       const list = available().filter(
-        i => !white || /^rgba?\(255,\s*255,\s*255(?:,\s*1)?\)$/.test(getComputedStyle(previewNodes[i]).fill)
+        i => !white || /^rgba?\(255,\s*255,\s*255(?:,\s*1)?\)$/.test(getComputedStyle(previewNodes[i]!).fill)
       );
       if (!list.length) {
         error(
@@ -194,23 +197,23 @@ const VectorEdit = (() => {
       selected =
         direction > 0
           ? (list.find(i => i > selected) ?? list[0])
-          : ([...list].reverse().find(i => i < selected) ?? list.at(-1));
+          : ([...list].reverse().find(i => i < selected) ?? list.at(-1)!);
       error();
       controls();
     }
     shadow.addEventListener('click', e => {
-      const target = e.composedPath().find(n => previewNodes.includes(n));
-      selected = previewNodes.indexOf(target);
+      const target = e.composedPath().find(n => previewNodes.includes(n as PageElement));
+      selected = previewNodes.indexOf(target as PageElement);
       controls();
     });
     $('#vector-prev').onclick = () => move(-1);
     $('#vector-next').onclick = () => move(1);
     $('#vector-white').onclick = () => move(1, true);
     $('#vector-remove').onclick = remove;
-    const travel = (from, to) => {
+    const travel = (from: Snapshot[], to: Snapshot[]) => {
       if (!from.length) return;
       remember(to, snapshot());
-      const value = from.pop();
+      const value = from.pop()!;
       editor = load(value.svg);
       restored = value.restored;
       selected = -1;
@@ -246,12 +249,12 @@ const VectorEdit = (() => {
         close();
         onApply(next);
       } catch (e) {
-        error(e.message);
+        error((e as Error).message);
       }
     };
     $('#vector-cancel').onclick = () => close();
-    const keys = e => {
-      if (e.target.matches('input,select,textarea')) return false;
+    const keys = (e: KeyboardEvent) => {
+      if ((e.target as PageElement).matches('input,select,textarea')) return false;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && ['z', 'y'].includes(e.key.toLowerCase())) {
         e.preventDefault();
@@ -288,7 +291,7 @@ const VectorEdit = (() => {
       if (CanvasTools.active === controller) CanvasTools.active = null;
       globalThis.render();
     }
-    const controller = {
+    const controller: CanvasTool = {
       kind: 'vector',
       mount() {
         $('#inspector').innerHTML =

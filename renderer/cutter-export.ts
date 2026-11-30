@@ -206,11 +206,11 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     canvas.height = hPx;
     const ctx = canvas.getContext('2d');
     if (background) {
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, wPx, hPx);
+      ctx!.fillStyle = background;
+      ctx!.fillRect(0, 0, wPx, hPx);
     }
-    ctx.drawImage(img, 0, 0, wPx, hPx);
-    const blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve, 'image/png'));
+    ctx!.drawImage(img, 0, 0, wPx, hPx);
+    const blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve as BlobCallback, 'image/png'));
     canvas.width = canvas.height = 1;
     return withDPI(new Uint8Array(await blob.arrayBuffer()));
   }
@@ -231,7 +231,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     for (const i of p.items) {
       if (DM.cutMode(i, p) === 'none') continue;
       const key = JSON.stringify({ ...i, id: '', x: 0, y: 0, page: 0, carPositions: null, locked: false });
-      if (groups.has(key)) groups.get(key).count++;
+      if (groups.has(key)) groups.get(key)!.count++;
       else groups.set(key, { item: i, count: 1 });
     }
     if (groups.size > 300) throw Error('Export at most 300 different decals at once.');
@@ -239,7 +239,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     let n = 0;
     for (const { item, count } of groups.values()) {
       progress?.(`Preparing decal ${++n} of ${groups.size}…`);
-      const polygons = await Cutlines.forItem(item, p, { pxPerMm: 20 }),
+      const polygons = await Cutlines!.forItem(item, p, { pxPerMm: 20 }),
         b = DM.bounds(item);
       let x0 = b.x,
         y0 = b.y,
@@ -255,7 +255,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
         h = y1 - y0,
         wPx = Math.max(1, Math.round(w * PX_PER_MM)),
         hPx = Math.max(1, Math.round(h * PX_PER_MM));
-      const border = polygons.length ? `<path d="${Cutlines.pathData(polygons)}" fill="#ffffff"/>` : '';
+      const border = polygons.length ? `<path d="${Cutlines!.pathData(polygons)}" fill="#ffffff"/>` : '';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${wPx}" height="${hPx}" viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="none"><style>${fontsCSS(p, [item])}</style>${border}${Art.element(item, 'export' + n, 'colour')}</svg>`;
       const name = `${String(n).padStart(2, '0')} ${safe(item.name)}${count > 1 ? ' x' + count : ''} - ${mm(w)} x ${mm(h)} mm.png`;
       files.push({ path: 'Decals/' + name, data: await png(svg, wPx, hPx) });
@@ -270,7 +270,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
     for (let page = 0; page < p.pages; page++) {
       if (!p.items.some(i => i.page === page)) continue;
       progress?.(`Preparing sheet page ${page + 1}…`);
-      const polygons = (await Cutlines.forPage(p, page, { pxPerMm: 20 })).flatMap(x => x.polygons);
+      const polygons = (await Cutlines!.forPage(p, page, { pxPerMm: 20 })).flatMap(x => x.polygons);
       const print = await png(Art.sheet(p, page), wPx, hPx, '#ffffff'),
         label = `Sheet page ${page + 1}`;
       if (machine === 'silhouette') {

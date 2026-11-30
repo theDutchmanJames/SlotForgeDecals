@@ -1,3 +1,5 @@
+/** A text decal's measured outline, in the units of a 100-unit font; `advance` is the bent line's length. */
+type TextBounds = { x: number; y: number; w: number; h: number; advance?: number };
 var Art = (function () {
   'use strict';
   const E = DM.esc,
@@ -12,7 +14,7 @@ var Art = (function () {
       ' '
     )
   );
-  function sanitize(source) {
+  function sanitize(source: string | any[]) {
     if (typeof source !== 'string' || source.length > 12e6)
       throw Error('SVG exceeds the 12 MB artwork limit.');
     if (/<!DOCTYPE|<!ENTITY/i.test(source))
@@ -62,7 +64,7 @@ var Art = (function () {
         ' '
       )
     );
-    const checkStyle = style => {
+    const checkStyle = (style: CSSStyleDeclaration) => {
       for (const property of style)
         if (!drawingCSS.has(property))
           throw Error(
@@ -75,14 +77,14 @@ var Art = (function () {
         const sheet = new CSSStyleSheet();
         sheet.replaceSync(el.textContent);
         for (const rule of sheet.cssRules) {
-          if (!rule.style) throw Error('Unsupported SVG CSS rule.');
-          checkStyle(rule.style);
+          if (!(rule as CSSStyleRule).style) throw Error('Unsupported SVG CSS rule.');
+          checkStyle((rule as CSSStyleRule).style);
         }
       }
     }
     const ids = new Map([...svg.querySelectorAll('[id]')].map(e => [e.id, e]));
     let referenceWork = 0;
-    function check(el, trail = [], depth = 0) {
+    function check(el: Element, trail: string[] = [], depth = 0) {
       if (++referenceWork > 50000)
         throw Error('SVG expands to too many symbol references. Expand or simplify its symbols.');
       if (depth > 30) throw Error('SVG references are too deeply nested. Expand its symbols first.');
@@ -100,15 +102,15 @@ var Art = (function () {
     check(svg);
     let vb = (svg.getAttribute('viewBox') || '').trim().split(/[ ,]+/).map(Number);
     if (vb.length !== 4 || vb.some(v => !Number.isFinite(v)) || vb[2] <= 0 || vb[3] <= 0) {
-      const w = parseFloat(svg.getAttribute('width')),
-        h = parseFloat(svg.getAttribute('height'));
+      const w = parseFloat(svg.getAttribute('width')!),
+        h = parseFloat(svg.getAttribute('height')!);
       if (!w || !h) throw Error('SVG needs a valid viewBox or width and height.');
       vb = [0, 0, w, h];
       svg.setAttribute('viewBox', vb.join(' '));
     }
-    const physical = v => {
+    const physical = (v: string | null) => {
       const m = String(v || '').match(/^([\d.]+)\s*(mm|cm|in|pt)$/);
-      return m ? Number(m[1]) * { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72 }[m[2]] : null;
+      return m ? Number(m[1]) * { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72 }[m[2]]! : null;
     };
     const widthMm = physical(svg.getAttribute('width')),
       heightMm = physical(svg.getAttribute('height'));
@@ -129,7 +131,7 @@ var Art = (function () {
   let svgCacheSize = 0;
   const SVG_CACHE_SOURCES = 300,
     SVG_CACHE_CHARS = 50e6;
-  function svgBody(source, prefix) {
+  function svgBody(source: any, prefix: string) {
     const forSource = svgCache.get(source);
     if (forSource?.has(prefix)) {
       svgCache.delete(source);
@@ -151,7 +153,7 @@ var Art = (function () {
     }
     return value;
   }
-  function prepareSvg(source, prefix) {
+  function prepareSvg(source: string, prefix: string) {
     const doc = new DOMParser().parseFromString(source, 'image/svg+xml'),
       svg = doc.documentElement;
     const ids = new Map([...svg.querySelectorAll('[id]')].map((n, j) => [n.id, prefix + '-' + j]));
@@ -159,7 +161,7 @@ var Art = (function () {
       if (n.id) n.id = ids.get(n.id) || prefix;
       for (const a of [...n.attributes]) {
         let val = a.value;
-        val = val.replace(/url\(\s*['"]?#([\w:.-]+)['"]?\s*\)/g, (m, id) => `url(#${ids.get(id) || id})`);
+        val = val.replace(/url\(\s*['"]?#([\w:.-]+)['"]?\s*\)/g, (_m, id) => `url(#${ids.get(id) || id})`);
         if (a.localName === 'href' && val.startsWith('#'))
           val = '#' + (ids.get(val.slice(1)) || val.slice(1));
         n.setAttributeNS(a.namespaceURI, a.name, val);
@@ -172,11 +174,12 @@ var Art = (function () {
       const css = new CSSStyleSheet();
       css.replaceSync(style.textContent);
       style.textContent = [...css.cssRules]
-        .map(rule => {
+        .map(r => {
+          const rule = r as CSSStyleRule;
           if (!rule.selectorText) return '';
           const selector = rule.selectorText
             .split(',')
-            .map(s =>
+            .map((s: string) =>
               s.trim() === ':root' || s.trim() === 'svg'
                 ? '#' + prefix + '-root'
                 : '#' + prefix + '-root ' + s.trim()
@@ -194,7 +197,7 @@ var Art = (function () {
     return new XMLSerializer().serializeToString(svg);
   }
   let measureId = 0;
-  function textBox(i) {
+  function textBox(i: SheetItem): TextBounds {
     const svg = document.createElementNS(NS, 'svg'),
       t = document.createElementNS(NS, 'text');
     svg.style.cssText = 'position:absolute;left:-9999px;visibility:hidden';
@@ -218,7 +221,7 @@ var Art = (function () {
           defs = document.createElementNS(NS, 'defs'),
           tp = document.createElementNS(NS, 'textPath');
         path.id = id;
-        path.setAttribute('d', Finishing.arc(advance, i.curve));
+        path.setAttribute('d', Finishing.arc(advance, i.curve)!);
         defs.append(path);
         svg.prepend(defs);
         tp.setAttribute('href', '#' + id);
@@ -241,16 +244,16 @@ var Art = (function () {
   }
   // Text without stored bounds (older sheets, imports) is measured once per look, not per redraw.
   // Fonts changing (loadFonts) clears it, since metrics depend on the loaded font.
-  const textCache = new Map();
-  function measuredText(i) {
+  const textCache = new Map<string, TextBounds>();
+  function measuredText(i: SheetItem): TextBounds {
     const key = JSON.stringify([i.font, !!i.bold, !!i.italic, i.spacing || 0, i.text, i.curve || 0]);
     if (!textCache.has(key)) {
-      if (textCache.size > 500) textCache.delete(textCache.keys().next().value);
+      if (textCache.size > 500) textCache.delete(textCache.keys().next().value!);
       textCache.set(key, textBox(i));
     }
-    return textCache.get(key);
+    return textCache.get(key)!;
   }
-  function bendText(i, value) {
+  function bendText(i: SheetItem, value: unknown) {
     const old = i.textBounds || textBox(i),
       w = i.w,
       h = i.h,
@@ -268,13 +271,13 @@ var Art = (function () {
     }
   }
 
-  function body(i, prefix = 'a', mode = 'all') {
+  function body(i: SheetItem, prefix = 'a', mode = 'all'): string {
     const content = rawBody(i, prefix, mode);
     return i.flipX || i.flipY
       ? `<g data-mirror="true" transform="translate(${i.flipX ? i.w : 0} ${i.flipY ? i.h : 0}) scale(${i.flipX ? -1 : 1} ${i.flipY ? -1 : 1})">${content}</g>`
       : content;
   }
-  function rawBody(i, prefix = 'a', mode = 'all') {
+  function rawBody(i: SheetItem, prefix = 'a', mode = 'all'): string {
     const sw = i.strokeWidth || 0,
       fill = E(i.fill || '#111827'),
       stroke = E(i.stroke || '#111827'),
@@ -291,14 +294,14 @@ var Art = (function () {
       case 'path':
         return [true, false]
           .map(closed => {
-            const contours = i.pathContours.filter(c => c.closed === closed);
+            const contours = i.pathContours!.filter(c => c.closed === closed);
             return contours.length
               ? `<path d="${PathTools.data(contours, p => [x + p[0] * Math.max(0.001, i.w - sw), y + p[1] * Math.max(0.001, i.h - sw)])}" fill="${closed ? fill : 'none'}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`
               : '';
           })
           .join('');
       case 'polygon':
-        return `<polygon points="${i.points.map(([a, b]) => [x + a * (i.w - 2 * x), y + b * (i.h - 2 * y)].join(',')).join(' ')}" ${common} stroke-linejoin="round"/>`;
+        return `<polygon points="${i.points!.map(([a, b]) => [x + a * (i.w - 2 * x), y + b * (i.h - 2 * y)].join(',')).join(' ')}" ${common} stroke-linejoin="round"/>`;
       case 'triangle':
         return `<path d="M ${i.w / 2} ${y} L ${i.w - x} ${i.h - y} L ${x} ${i.h - y} Z" ${common} stroke-linejoin="round"/>`;
       case 'line':
@@ -320,14 +323,16 @@ var Art = (function () {
       case 'image':
         return `<image href="${E(i.src)}" width="${i.w}" height="${i.h}" preserveAspectRatio="none"/>`;
       case 'slice':
-        return `<defs><clipPath id="${prefix}-slice"><rect width="${i.w}" height="${i.h}"/></clipPath></defs><g clip-path="url(#${prefix}-slice)"><g transform="scale(${i.w / i.baseW} ${i.h / i.baseH})">${i.children
-          .filter(c => mode !== 'white' || DM.hasWhite(c))
-          .map((c, j) => element(c, prefix + 's' + j, mode))
+        return `<defs><clipPath id="${prefix}-slice"><rect width="${i.w}" height="${i.h}"/></clipPath></defs><g clip-path="url(#${prefix}-slice)"><g transform="scale(${i.w / i.baseW} ${i.h / i.baseH})">${i
+          .children!.filter((c: SheetItem) => mode !== 'white' || DM.hasWhite(c))
+          .map((c: SheetItem, j: number) => element(c, prefix + 's' + j, mode))
           .join('')}</g></g>`;
       case 'group':
-        return `<g transform="scale(${i.w / i.baseW} ${i.h / i.baseH})">${i.children
-          .filter(c => mode !== 'white' || i.ink !== 'colour' || DM.hasWhite(c))
-          .map((c, j) => element(c, prefix + 'c' + j, mode === 'white' && i.ink !== 'colour' ? 'all' : mode))
+        return `<g transform="scale(${i.w / i.baseW} ${i.h / i.baseH})">${i
+          .children!.filter((c: SheetItem) => mode !== 'white' || i.ink !== 'colour' || DM.hasWhite(c))
+          .map((c: SheetItem, j: number) =>
+            element(c, prefix + 'c' + j, mode === 'white' && i.ink !== 'colour' ? 'all' : mode)
+          )
           .join('')}</g>`;
       default:
         return '';
@@ -339,7 +344,7 @@ var Art = (function () {
   let solid = false,
     proofing = false,
     proofWhite = false;
-  function drawing(flags, fn) {
+  function drawing(flags: { solid: any; proof?: any }, fn: { (): string; (): string; (): any }) {
     const was = [solid, proofing];
     solid = !!flags.solid;
     proofing = !!flags.proof;
@@ -349,7 +354,7 @@ var Art = (function () {
       [solid, proofing] = was;
     }
   }
-  function element(i, prefix = 'a', mode = 'colour') {
+  function element(i: SheetItem, prefix = 'a', mode = 'colour'): string {
     if (mode === 'colour' && i.ink === 'white-only') return '';
     // Inside a white-only group every part is white-only (grouping moves the ink to the group).
     const white = proofing && (i.ink === 'white-only' || proofWhite);
@@ -362,14 +367,18 @@ var Art = (function () {
       proofWhite = was;
     }
   }
-  const solidElement = (i, prefix, mode) => drawing({ solid: true }, () => element(i, prefix, mode));
-  const fontsCSS = fonts =>
-    fonts.map(f => `@font-face{font-family:'${f.family}';src:url('${f.data}');}`).join('');
-  function standalone(i, fonts = []) {
+  const solidElement = (i: any, prefix: string | undefined, mode: string | undefined) =>
+    drawing({ solid: true }, () => element(i, prefix, mode));
+  const fontsCSS = (fonts: any[]) =>
+    fonts
+      .map((f: { family: any; data: any }) => `@font-face{font-family:'${f.family}';src:url('${f.data}');}`)
+      .join('');
+  function standalone(i: SheetItem, fonts: SheetFont[] = []) {
     const b = DM.bounds({ ...i, x: 0, y: 0 });
     return `<svg xmlns="${NS}" width="${b.w}mm" height="${b.h}mm" viewBox="${b.x} ${b.y} ${b.w} ${b.h}"><style>${fontsCSS(fonts)}</style>${element({ ...i, x: 0, y: 0 }, 'preview', 'all')}</svg>`;
   }
-  const url = svg => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+  const url = (svg: string | number | boolean) =>
+    'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
   // fonts: false leaves the font CSS out (the print document has it once in its head).
   function sheet(
     p: SheetProject,
@@ -423,17 +432,17 @@ var Art = (function () {
       c.width = width;
       c.height = height;
       const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx!.drawImage(img, 0, 0, width, height);
       // Packed into 1-bit rows in the pixel worker when there is one (about 0.4 s per A4 page).
       let packed =
         typeof PixelWork === 'undefined'
           ? null
           : await (() => {
-              const rgba = ctx.getImageData(0, 0, width, height).data;
+              const rgba = ctx!.getImageData(0, 0, width, height).data;
               return PixelWork.run({ job: 'white', rgba: rgba.buffer, width, height }, [rgba.buffer]);
             })().catch(() => null);
       if (!packed) {
-        const rgba = ctx.getImageData(0, 0, width, height).data,
+        const rgba = ctx!.getImageData(0, 0, width, height).data,
           stride = Math.ceil(width / 8),
           bits = new Uint8Array(stride * height);
         bits.fill(255);
@@ -472,11 +481,11 @@ var Art = (function () {
       bytes -= f.data.length;
     }
   }
-  function pinFonts(fonts) {
-    pinnedFonts = new Set(fonts.map(f => f.family));
+  function pinFonts(fonts: any[]) {
+    pinnedFonts = new Set(fonts.map((f: { family: any }) => f.family));
     trimFonts();
   }
-  async function loadFonts(fonts) {
+  async function loadFonts(fonts: any[]) {
     // New fonts are decoded in parallel, then registered in list order (the last one per family wins).
     const fresh = new Map();
     for (const f of fonts) {
@@ -505,9 +514,9 @@ var Art = (function () {
       loadedFonts.set(f.family, { face: faces[n], data: f.data });
     });
     if (fresh.size) textCache.clear();
-    trimFonts(new Set(fonts.map(f => f.family)));
+    trimFonts(new Set(fonts.map((f: { family: any }) => f.family)));
   }
-  function inspectItems(items) {
+  function inspectItems(items: any) {
     for (const i of items) {
       if (i.kind === 'svg') {
         i.svg = sanitize(i.svg).svg;

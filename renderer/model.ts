@@ -73,7 +73,7 @@ var DM = (() => {
   };
   // Built-in car preview bodies. Length is the real car's length in mm; the model's width and
   // height follow the image proportions, so switching body never distorts the picture.
-  const CAR_BODIES = Object.freeze({
+  const CAR_BODIES: Readonly<Record<string, Readonly<{ label: string; length: number }>>> = Object.freeze({
     gt: Object.freeze({ label: 'Modern GT', length: 4480 }),
     'classic-gt': Object.freeze({ label: 'Classic endurance GT', length: 4180 }),
     touring: Object.freeze({ label: 'Touring saloon', length: 4800 }),

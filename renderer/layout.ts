@@ -115,7 +115,8 @@ var Layout = ((DM: DMApi) => {
     const first = boxes[0],
       last = boxes.at(-1),
       gap =
-        (last[axis] + last[size] - first[axis] - boxes.reduce((s, b) => s + b[size], 0)) / (list.length - 1);
+        (last![axis] + last![size] - first[axis] - boxes.reduce((s, b) => s + b[size], 0)) /
+        (list.length - 1);
     if (gap < -0.00001)
       throw Error('Not enough space for equal gaps. Move the two outer decals farther apart first.');
     let position = first[axis] + first[size] + Math.max(0, gap);
@@ -232,7 +233,7 @@ var Layout = ((DM: DMApi) => {
     const areas = new Map(movable.map(i => [i, DM.bounds(i).w * DM.bounds(i).h])),
       index = new Map(out.items.map((i, n) => [i, n]));
     if (order === 'largest')
-      movable.sort((a, b) => areas.get(b) - areas.get(a) || index.get(a) - index.get(b));
+      movable.sort((a, b) => areas.get(b)! - areas.get(a)! || index.get(a)! - index.get(b)!);
     if (order === 'name')
       movable.sort((a, b) =>
         String(a.name || '').localeCompare(String(b.name || ''), undefined, {
@@ -268,7 +269,7 @@ var Layout = ((DM: DMApi) => {
     };
     const sheet = (n: number) => {
       if (!sheets.has(n)) sheets.set(n, { obstacles: [], xs: [m], ys: [m] });
-      return sheets.get(n);
+      return sheets.get(n)!;
     };
     const add = (n: number, o: Box) => {
       const at = sheet(n);
@@ -291,14 +292,16 @@ var Layout = ((DM: DMApi) => {
           if (y + b.h > bottom) break;
           if (y === last) continue;
           last = y;
-          const row = obstacles.filter(o => y < o.y + o.h + g - 0.00001 && y + b.h + g > o.y + 0.00001);
+          const row = obstacles.filter(
+            (o: { y: number; h: any }) => y < o.y + o.h + g - 0.00001 && y + b.h + g > o.y + 0.00001
+          );
           let lastX = NaN;
           for (const x of xs) {
             if (x + b.w > right) break;
             if (x === lastX) continue;
             lastX = x;
             const c = { x, y, w: b.w, h: b.h };
-            if (row.some(o => DM.overlaps(c, o, g))) continue;
+            if (row.some((o: Box) => DM.overlaps(c, o, g))) continue;
             i.x += x - b.x;
             i.y += y - b.y;
             i.page = page;
@@ -402,7 +405,7 @@ var Layout = ((DM: DMApi) => {
       bottom = Math.max(...boxes.map(b => b.y + b.h));
     const readable = (i: SheetItem) => {
       if (i.kind === 'text') i.flipX = !i.flipX;
-      if (i.kind === 'group' || i.kind === 'slice') i.children.forEach(readable);
+      if (i.kind === 'group' || i.kind === 'slice') i.children!.forEach(readable);
     };
     const copies = list.map(source => {
       const c = DM.clone(source);
@@ -414,7 +417,7 @@ var Layout = ((DM: DMApi) => {
       if (c.kind !== 'text') {
         c.flipX = !c.flipX;
         c.rotation = -(c.rotation || 0);
-        if (c.kind === 'group' || c.kind === 'slice') c.children.forEach(readable);
+        if (c.kind === 'group' || c.kind === 'slice') c.children!.forEach(readable);
       } else c.rotation = -(c.rotation || 0);
       return c;
     });

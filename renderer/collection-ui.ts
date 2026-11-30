@@ -1,5 +1,5 @@
 'use strict';
-let collectionTask = null;
+let collectionTask: Promise<any> | null = null;
 // One browser is used for both libraries and every sharing selection window.
 function collectionBrowser(options: Record<string, any>) {
   let entries = options.entries || [];
@@ -7,12 +7,14 @@ function collectionBrowser(options: Record<string, any>) {
     kind = options.kind || 'sheets',
     prefs = settings.collections?.[kind] || {};
   let view = prefs.view === 'list' ? 'list' : 'grid',
-    sort = ['name', 'name-desc', 'added', 'updated'].includes(prefs.sort) ? prefs.sort : 'added',
-    anchor = null,
+    sort = ['name', 'name-desc', 'added', 'updated'].includes(prefs.sort!) ? prefs.sort : 'added',
+    anchor: string | null = null,
     working = false;
   const initial = options.selected || [],
     chosen = new Map<string, any>(
-      initial.map(e => (typeof e === 'string' ? [e, entries.find(x => x.id === e)] : [e.id, e]))
+      initial.map((e: { id: any }) =>
+        typeof e === 'string' ? [e, entries.find((x: { id: string }) => x.id === e)] : [e.id, e]
+      )
     ),
     expanded = new Set(),
     pageChoices = new Map();
@@ -42,27 +44,27 @@ function collectionBrowser(options: Record<string, any>) {
     if (remote) return entries;
     const q = $('#project-search').value.trim().toLowerCase();
     return entries
-      .filter(e => `${e.name} ${e.search || ''}`.toLowerCase().includes(q))
-      .sort((a, b) => {
+      .filter((e: { name: any; search: any }) => `${e.name} ${e.search || ''}`.toLowerCase().includes(q))
+      .sort((a: { [x: string]: string; name: string }, b: { [x: string]: string; name: any }) => {
         if (sort === 'name' || sort === 'name-desc')
           return (
             (sort === 'name-desc' ? -1 : 1) *
             a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
           );
-        return (Date.parse(b[sort]) || 0) - (Date.parse(a[sort]) || 0) || a.name.localeCompare(b.name);
+        return (Date.parse(b[sort!]) || 0) - (Date.parse(a[sort!]) || 0) || a.name.localeCompare(b.name);
       });
   };
   const update = () => {
     if (!alive()) return;
     for (const id of pageChoices.keys()) if (!chosen.has(id)) pageChoices.delete(id);
     const visible = shown(),
-      hidden = selectedEntries().filter(e => !visible.some(v => v.id === e.id)).length;
+      hidden = selectedEntries().filter(e => !visible.some((v: { id: any }) => v.id === e.id)).length;
     $('#collection-count').textContent =
       `${chosen.size} selected${hidden ? ` · ${hidden} on other pages or hidden by search` : ''}`;
     for (const card of container.querySelectorAll('[data-entry]')) {
       const active = chosen.has(entries[Number(card.dataset.entry)].id);
       card.classList.toggle('is-selected', active);
-      card.querySelector('[data-select]').checked = active;
+      card.querySelector('[data-select]')!.checked = active;
     }
     $('#collection-clear').disabled = !chosen.size;
     $('#collection-all').disabled = loading || !visible.length;
@@ -85,11 +87,21 @@ function collectionBrowser(options: Record<string, any>) {
       `${remote ? total : list.length} ${kind}${options.unreadable ? ` · ${options.unreadable} unreadable file(s) kept in the workspace folder` : ''}`;
     container.innerHTML =
       list
-        .map(e => {
-          const n = entries.indexOf(e),
-            date = Date.parse(e.updated) ? projectDate(e.updated) : 'Unknown date';
-          return `<article class="collection-item ${kind === 'sheets' ? 'project-card' : 'decal-card'}" data-entry="${n}"><label class="collection-check"><input type="checkbox" data-select="${n}" aria-label="Select ${E(e.name)}"></label><button class="collection-preview" data-select-card="${n}" aria-label="Select ${E(e.name)}">${e.thumbnail ? `<img src="${E(e.thumbnail)}" alt="">` : '<span>Preview</span>'}</button><div class="collection-info"><button class="collection-name" data-select-card="${n}" title="${E(e.name)}"><h3>${E(e.name)}</h3></button><p class="micro">${E(e.meta || '')}${e.current ? ' · Current sheet' : ''}</p><p class="micro">Updated: ${E(date)}</p><div class="collection-actions">${options.actions ? options.actions(e, n) : ''}${options.pages && e.pages > 1 ? `<button data-pages="${n}" aria-expanded="${expanded.has(e.id)}">Choose pages… <span>${pageChoices.get(e.id)?.length || e.pages}/${e.pages}</span></button>` : ''}</div></div>${expanded.has(e.id) ? `<div class="collection-pages" data-page-area="${n}"></div>` : ''}</article>`;
-        })
+        .map(
+          (e: {
+            updated: string;
+            name: unknown;
+            thumbnail: unknown;
+            meta: any;
+            current: any;
+            pages: number;
+            id: unknown;
+          }) => {
+            const n = entries.indexOf(e),
+              date = Date.parse(e.updated) ? projectDate(e.updated) : 'Unknown date';
+            return `<article class="collection-item ${kind === 'sheets' ? 'project-card' : 'decal-card'}" data-entry="${n}"><label class="collection-check"><input type="checkbox" data-select="${n}" aria-label="Select ${E(e.name)}"></label><button class="collection-preview" data-select-card="${n}" aria-label="Select ${E(e.name)}">${e.thumbnail ? `<img src="${E(e.thumbnail)}" alt="">` : '<span>Preview</span>'}</button><div class="collection-info"><button class="collection-name" data-select-card="${n}" title="${E(e.name)}"><h3>${E(e.name)}</h3></button><p class="micro">${E(e.meta || '')}${e.current ? ' · Current sheet' : ''}</p><p class="micro">Updated: ${E(date)}</p><div class="collection-actions">${options.actions ? options.actions(e, n) : ''}${options.pages && e.pages > 1 ? `<button data-pages="${n}" aria-expanded="${expanded.has(e.id)}">Choose pages… <span>${pageChoices.get(e.id)?.length || e.pages}/${e.pages}</span></button>` : ''}</div></div>${expanded.has(e.id) ? `<div class="collection-pages" data-page-area="${n}"></div>` : ''}</article>`;
+          }
+        )
         .join('') ||
       `<p class="no-selection">${entries.length ? 'No items match your search.' : options.empty || 'Your library is empty.'}</p>`;
     if (remote) {
@@ -142,11 +154,11 @@ function collectionBrowser(options: Record<string, any>) {
       }
     }
   };
-  const error = e => {
-    if (alive()) $('#dialog-error').textContent = e.message;
+  const error = (e: unknown) => {
+    if (alive()) $('#dialog-error').textContent = (e as Error).message;
     else fail(e);
   };
-  const renderPages = async e => {
+  const renderPages = async (e: { id: any; pages: any }) => {
     const n = entries.indexOf(e),
       area = container.querySelector(`[data-page-area="${n}"]`);
     if (!area) return;
@@ -157,16 +169,16 @@ function collectionBrowser(options: Record<string, any>) {
         `<label class="collection-page"><span><input type="checkbox" data-page-index="${i}" data-page-entry="${n}" ${selectedPages.includes(i) ? 'checked' : ''}>Page ${i + 1}</span></label>`
     ).join('');
   };
-  const choose = e => {
+  const choose = (e: { id: string }) => {
     if (chosen.size >= (options.selectionLimit || 500) && !chosen.has(e.id)) {
       error(Error('Select up to ' + (options.selectionLimit || 500) + ' items at a time.'));
       return;
     }
     chosen.set(e.id, { ...e, thumbnail: undefined });
   };
-  const toggle = (e, event, checkbox = false) => {
+  const toggle = (e: { id: string }, event: PointerEvent, checkbox = false) => {
     const list = shown(),
-      start = list.findIndex(x => x.id === anchor),
+      start = list.findIndex((x: { id: any }) => x.id === anchor),
       end = list.indexOf(e);
     if (event.shiftKey && start >= 0) {
       if (!event.ctrlKey && !event.metaKey && !checkbox) chosen.clear();
@@ -183,11 +195,11 @@ function collectionBrowser(options: Record<string, any>) {
   };
   container.addEventListener('click', event => {
     if (working || loading) return;
-    const target = event.target;
+    const target = event.target as PageElement;
     const cb = target.closest('[data-select]'),
       card = target.closest('[data-select-card]');
     if (cb || card) {
-      toggle(entries[Number((cb || card).dataset[cb ? 'select' : 'selectCard'])], event, !!cb);
+      toggle(entries[Number((cb || card)!.dataset[cb ? 'select' : 'selectCard'])], event, !!cb);
       return;
     }
     const pagesButton = target.closest('[data-pages]');
@@ -208,11 +220,11 @@ function collectionBrowser(options: Record<string, any>) {
         .catch(error);
   });
   container.addEventListener('change', event => {
-    const input = event.target.closest('[data-page-index]');
+    const input = (event.target as PageElement).closest('[data-page-index]');
     if (!input) return;
     const e = entries[Number(input.dataset.pageEntry)],
       area = input.closest('.collection-pages');
-    const indices = [...area.querySelectorAll('[data-page-index]:checked')].map(el =>
+    const indices = [...area!.querySelectorAll('[data-page-index]:checked')].map(el =>
       Number(el.dataset.pageIndex)
     );
     if (!indices.length) {
@@ -233,13 +245,13 @@ function collectionBrowser(options: Record<string, any>) {
   });
   $('#project-sort').value = sort;
   $('#project-sort').onchange = e => {
-    sort = e.target.value;
+    sort = (e.target as PageElement).value;
     offset = 0;
     anchor = null;
     savePrefs();
     refresh();
   };
-  let searchTimer;
+  let searchTimer: number | undefined;
   $('#project-search').oninput = () => {
     anchor = null;
     offset = 0;
@@ -251,7 +263,7 @@ function collectionBrowser(options: Record<string, any>) {
   };
   for (const b of host.querySelectorAll('[data-view]'))
     b.onclick = () => {
-      view = b.dataset.view;
+      view = b.dataset.view!;
       savePrefs();
       render();
     };
@@ -275,15 +287,15 @@ function collectionBrowser(options: Record<string, any>) {
       refresh();
     };
   }
-  let previewObserver = null,
-    previewMutations = null;
+  let previewObserver: IntersectionObserver | null = null,
+    previewMutations: MutationObserver | null = null;
   const session = {
     selected: selectedEntries,
     pageChoices,
     render,
     refresh,
     alive,
-    watchPreviews: loader => {
+    watchPreviews: (loader: (arg0: any) => any) => {
       previewObserver?.disconnect();
       previewMutations?.disconnect();
       const pending = new Set();
@@ -292,10 +304,10 @@ function collectionBrowser(options: Record<string, any>) {
         changes => {
           for (const hit of changes) {
             if (!hit.isIntersecting || !alive()) continue;
-            const e = entries[Number(hit.target.dataset.entry)];
+            const e = entries[Number((hit.target as PageElement).dataset.entry)];
             if (!e || e.thumbnail || pending.has(e)) continue;
             pending.add(e);
-            previewObserver.unobserve(hit.target);
+            previewObserver!.unobserve(hit.target);
             chain = chain.then(async () => {
               if (!alive() || !entries.includes(e)) return;
               try {
@@ -311,7 +323,7 @@ function collectionBrowser(options: Record<string, any>) {
         { root: container, rootMargin: '80px' }
       );
       const observe = () => {
-        for (const card of container.querySelectorAll('[data-entry]')) previewObserver.observe(card);
+        for (const card of container.querySelectorAll('[data-entry]')) previewObserver!.observe(card);
       };
       previewMutations = new MutationObserver(observe);
       previewMutations.observe(container, { childList: true });
@@ -325,7 +337,7 @@ function collectionBrowser(options: Record<string, any>) {
         { once: true }
       );
     },
-    thumbnail: e => {
+    thumbnail: (e: { thumbnail: unknown }) => {
       if (!alive() || !e.thumbnail) return;
       const preview = container.querySelector(`[data-select-card="${entries.indexOf(e)}"]`);
       if (preview) preview.innerHTML = `<img src="${E(e.thumbnail)}" alt="">`;
@@ -337,7 +349,7 @@ function collectionBrowser(options: Record<string, any>) {
       working = true;
       const content = $('#dialog-content'),
         dialog = $('#dialog'),
-        prevent = e => e.preventDefault();
+        prevent = (e: { preventDefault: () => any }) => e.preventDefault();
       content.inert = true;
       dialog.addEventListener('cancel', prevent);
       $('#dialog-error').textContent = '';
@@ -359,12 +371,13 @@ function collectionBrowser(options: Record<string, any>) {
   render();
   if (remote) refresh();
   if (options.preview) session.watchPreviews(options.preview);
-  else if (entries.some(e => e.preview)) session.watchPreviews(e => e.preview());
+  else if (entries.some((e: { preview: any }) => e.preview))
+    session.watchPreviews((e: { preview: () => any }) => e.preview());
   return session;
 }
 
 const decalThumbnailCache = new WeakMap();
-async function decalThumbnail(art, fonts) {
+async function decalThumbnail(art: SheetItem, fonts: SheetFont[] | undefined) {
   if (decalThumbnailCache.has(art)) return decalThumbnailCache.get(art);
   const task = (async () => {
     const img = new Image();
@@ -375,7 +388,7 @@ async function decalThumbnail(art, fonts) {
       canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/png');
   })();
   decalThumbnailCache.set(art, task);
@@ -386,7 +399,7 @@ async function decalThumbnail(art, fonts) {
     throw e;
   }
 }
-function decalRows(decals = [], fonts = activeFonts()) {
+function decalRows(decals: any[] = [], fonts = activeFonts()) {
   return decals.map(d => ({
     id: d.id,
     name: d.name,
@@ -398,21 +411,21 @@ function decalRows(decals = [], fonts = activeFonts()) {
     preview: () => decalThumbnail(d.art, fonts)
   }));
 }
-function decalExportDialog(selected = []) {
+function decalExportDialog(selected: any[] = []) {
   return collectionBrowser({
     title: 'Export Decals',
     subtitle: 'Choose saved decals. Selection stays checked when you change pages.',
     kind: 'decals',
-    query: args => Library.query(args),
-    preview: e => Library.preview(e),
+    query: (args: any) => Library.query(args),
+    preview: (e: any) => Library.preview(e),
     selected: selected || [],
     max: 500,
     commitLabel: 'Export',
     note: 'Maximum 500 decals and 160 MB per file. Use a complete backup for the whole library.',
-    commit: chosen => exportDecals(chosen)
+    commit: (chosen: any) => exportDecals(chosen)
   });
 }
-function decalImportDialog(pack) {
+function decalImportDialog(pack: { fonts: any; decals: any }) {
   const entries = decalRows(pack.decals, pack.fonts);
   return collectionBrowser({
     title: 'Import Decals',
@@ -422,9 +435,9 @@ function decalImportDialog(pack) {
     selected: entries.map(e => e.id),
     max: DM.LIMITS.pack,
     commitLabel: 'Import',
-    commit: async selected => {
+    commit: async (selected: any[]) => {
       await Library.import(
-        selected.map(e => e.source),
+        selected.map((e: { source: any }) => e.source),
         pack.fonts
       );
       toast(`Imported ${selected.length} decal(s).`);

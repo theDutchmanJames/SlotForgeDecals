@@ -12,19 +12,19 @@ const Workshop = (() => {
   ];
   let welcome = false,
     paper = 'a4',
-    sort = null,
+    sort: string | null | undefined = null,
     chip = 'all',
     limit = 48,
-    entries = [],
+    entries: any[] = [],
     total = 0,
     picked = new Set(),
-    side = null, // { kind: 'sheet', id } or { kind: 'recover' }
+    side: { kind: any; id?: any } | null = null, // { kind: 'sheet', id } or { kind: 'recover' }
     generation = 0,
-    observer = null;
+    observer: IntersectionObserver | null = null;
   const root = () => $('#workshop');
   const isOpen = () => !!root() && !root().hidden;
   const pinned = () => new Set(settings.pinnedSheets || []);
-  const ago = value => {
+  const ago = (value: string | number | Date) => {
     const t = new Date(value).getTime();
     if (!Number.isFinite(t)) return 'a while ago';
     const m = Math.round((Date.now() - t) / 60000);
@@ -37,8 +37,8 @@ const Workshop = (() => {
     if (d < 7) return d + ' days ago';
     return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   };
-  const paperName = e => DM.pageFormat(e).label.split(' · ')[0];
-  const qt = (attrs, iconName, title, sub, main = false) =>
+  const paperName = (e: SheetProject) => DM.pageFormat(e).label.split(' · ')[0];
+  const qt = (attrs: string, iconName: string, title: string, sub: string, main = false) =>
     `<button class="ws-qt ${main ? 'main' : ''}" ${attrs}><span class="ws-ic">${icon(iconName)}</span><span><b>${title}</b><small>${sub}</small></span></button>`;
 
   function show(options: { welcome?: boolean; recover?: boolean } = {}) {
@@ -94,17 +94,17 @@ const Workshop = (() => {
 <div class="ws-grid" id="ws-grid" data-loading="true"></div>
 <div class="ws-foot"><span id="ws-picked" class="hint">Shift- or Ctrl-click sheets to share several as one file.</span><button id="ws-share-picked" hidden>${icon('share')}Share selected…</button><span class="spacer"></span><button id="ws-more" hidden>Show more</button><button class="ghost" data-ws="recover">${icon('history')}Recover a sheet…</button></div>
 </div></div><aside class="ws-side" id="ws-side" hidden></aside>`;
-    sort ??= ['recent', 'name', 'name-desc', 'added'].includes(settings.workshopSort)
+    sort ??= ['recent', 'name', 'name-desc', 'added'].includes(settings.workshopSort!)
       ? settings.workshopSort
       : 'recent';
     $('#ws-sort').value = sort;
     $('#ws-sort').onchange = e => {
-      sort = settings.workshopSort = e.target.value;
+      sort = settings.workshopSort = (e.target as PageElement).value;
       revision++;
       scheduleSave();
       load();
     };
-    let typing;
+    let typing: number | undefined;
     $('#ws-search').oninput = () => {
       clearTimeout(typing);
       typing = setTimeout(load, 150);
@@ -150,7 +150,7 @@ const Workshop = (() => {
     else if (chip !== 'all') list = list.filter(e => String(e.scale ?? scaleOf(e)) === chip);
     return list;
   }
-  const scaleOf = e => (/1:(\d+)/.exec(e.meta || '') || [])[1];
+  const scaleOf = (e: { meta: any }) => (/1:(\d+)/.exec(e.meta || '') || [])[1];
   function drawGrid() {
     const pins = pinned(),
       list = shown();
@@ -171,9 +171,9 @@ const Workshop = (() => {
       seen => {
         for (const hit of seen) {
           if (!hit.isIntersecting) continue;
-          observer.unobserve(hit.target);
-          const img = hit.target,
-            e = entries[+img.dataset.wsThumb];
+          observer!.unobserve(hit.target);
+          const img = hit.target as PageElement,
+            e = entries[+img.dataset.wsThumb!];
           if (e)
             sheetPreview(e)
               .then(src => {
@@ -193,7 +193,7 @@ const Workshop = (() => {
       : 'Shift- or Ctrl-click sheets to share several as one file.';
     $('#ws-share-picked').hidden = !n;
   }
-  const entryOf = id => entries.find(e => e.id === id);
+  const entryOf = (id: any) => entries.find(e => e.id === id);
   async function renderSide() {
     const box = $('#ws-side');
     if (!box) return;
@@ -201,27 +201,30 @@ const Workshop = (() => {
     if (!side) return;
     if (side.kind === 'recover') {
       box.innerHTML = `<header><h3>Recover a sheet</h3><span class="spacer"></span><button class="ghost icon-only" data-ws="close-side" aria-label="Close">${icon('x')}</button></header><div class="ws-tl"><p class="hint">Recovering opens a separate copy. Your other sheets and the decal library stay as they are.</p><h4>Deleted sheets</h4><div id="ws-deleted" class="ws-list"><p class="hint">Loading…</p></div><h4>Automatic snapshots</h4><p class="hint">Up to three earlier states of whichever sheet was open, taken at least ten minutes apart.</p><div id="ws-snapshots" class="ws-list"><p class="hint">Loading…</p></div></div>`;
-      const fill = async (id, scope) => {
+      const fill = async (id: string, scope: string) => {
         const result = await desktop.queryLibrary({ scope, sort: 'updated', limit: 30 });
         const el = $('#' + id);
         if (!el) return;
-        const rows = result.entries.map(e => ({ ...sheetRow(e, e), id: e.scope + ':' + e.file }));
+        const rows = result.entries.map((e: SheetProject & Record<string, any>) => ({
+          ...sheetRow(e, e),
+          id: e.scope + ':' + e.file
+        }));
         el.innerHTML =
           rows
             .map(
-              (e, n) =>
+              (e: { name: unknown; updated: any; meta: unknown }, n: string | number) =>
                 `<div class="ws-ver"><img data-ws-rthumb="${scope}-${n}" alt=""><div class="grow"><b>${E(e.name)}</b><small>${E(scope === 'deleted' ? 'Deleted ' + ago(result.entries[n].deleted) : ago(e.updated))} · ${E(e.meta)}</small></div><button data-recover-preview="${scope}-${n}">Preview &amp; recover</button></div>`
             )
             .join('') ||
           `<p class="hint">${scope === 'deleted' ? 'No deleted sheets.' : 'No snapshots yet.'}</p>`;
-        rows.forEach((e, n) => {
+        rows.forEach((e: { stamp: any }, n: any) => {
           sheetPreview(e)
             .then(src => {
               const img = el.querySelector(`[data-ws-rthumb="${scope}-${n}"]`);
               if (img && src) img.src = src;
             })
             .catch(() => {});
-          el.querySelector(`[data-recover-preview="${scope}-${n}"]`).onclick = () =>
+          el.querySelector(`[data-recover-preview="${scope}-${n}"]`)!.onclick = () =>
             recoveryPreview(e).catch(fail);
         });
       };
@@ -248,17 +251,20 @@ const Workshop = (() => {
       limit: 40
     });
     if (!$('#ws-history') || side?.id !== e.id) return;
-    const rows = result.entries.map(h => ({ ...sheetRow(h, h), id: h.scope + ':' + h.file }));
+    const rows = result.entries.map((h: SheetProject & Record<string, any>) => ({
+      ...sheetRow(h, h),
+      id: h.scope + ':' + h.file
+    }));
     $('#ws-history').innerHTML =
       `<div class="ws-ver now"><i></i><div class="grow"><b>Now</b><small>${E(e.current ? 'Open in the editor' : 'Last saved ' + ago(e.updated))} · ${E(e.meta)}</small></div></div>` +
       rows
         .map(
-          (h, n) =>
+          (h: { updated: any; meta: unknown }, n: any) =>
             `<div class="ws-ver"><i></i><img data-ws-hthumb="${n}" alt=""><div class="grow"><b>Saved</b><small>${E(ago(h.updated))} · ${E(h.meta)}</small></div><button data-recover-preview="${n}">Open a copy</button></div>`
         )
         .join('') +
       (rows.length ? '' : '<p class="hint">No earlier versions yet. Each save keeps the one before.</p>');
-    rows.forEach((h, n) => {
+    rows.forEach((h: { stamp: any }, n: any) => {
       sheetPreview(h)
         .then(src => {
           const img = $(`[data-ws-hthumb="${n}"]`);
@@ -268,9 +274,9 @@ const Workshop = (() => {
       $(`#ws-history [data-recover-preview="${n}"]`).onclick = () => recoveryPreview(h).catch(fail);
     });
   }
-  function select(id) {
+  function select(id: any) {
     side = { kind: 'sheet', id };
-    for (const c of $$('.ws-card')) c.classList.toggle('on', entries[+c.dataset.wsSheet]?.id === id);
+    for (const c of $$('.ws-card')) c.classList.toggle('on', entries[+c.dataset.wsSheet!]?.id === id);
     renderSide().catch(fail);
   }
   // A blank sheet on the chosen paper. On the very first start the empty sheet is already open.
@@ -293,10 +299,10 @@ const Workshop = (() => {
     hide();
     $('#art-file').click();
   }
-  async function readEntry(e) {
+  async function readEntry(e: { current: any }) {
     return e.current ? DM.clone(project) : DM.validateProject((await desktop.readProject(e)).project);
   }
-  async function rename(e) {
+  async function rename(e: { name: unknown; current: any }) {
     nameDialog('Rename sheet', e.name, async name => {
       if (e.current) mutate(() => (project.name = name));
       else {
@@ -310,7 +316,7 @@ const Workshop = (() => {
       render();
     });
   }
-  async function duplicate(e) {
+  async function duplicate(e: any) {
     const p = await readEntry(e),
       now = new Date().toISOString();
     Object.assign(p, { id: DM.uid(), name: (p.name + ' copy').slice(0, 160), added: now, updated: now });
@@ -319,7 +325,7 @@ const Workshop = (() => {
     side = { kind: 'sheet', id: p.id };
     render();
   }
-  function remove(e) {
+  function remove(e: { name: string; id: string; count: any; pages: any }) {
     confirmDialog(
       'Delete “' + e.name + '”?',
       'It disappears from your sheets. Recover a sheet… in the Workshop can open it again, with its history.',
@@ -328,7 +334,7 @@ const Workshop = (() => {
         if (side?.id === e.id) side = null;
         picked.delete(e.id);
         if ((settings.pinnedSheets || []).includes(e.id)) {
-          settings.pinnedSheets = settings.pinnedSheets.filter(id => id !== e.id);
+          settings.pinnedSheets = settings.pinnedSheets!.filter(id => id !== e.id);
           revision++; // saved, so the pin does not come back after a restart
           scheduleSave();
         }
@@ -351,7 +357,7 @@ const Workshop = (() => {
       }
     );
   }
-  function pin(e) {
+  function pin(e: { id: string }) {
     const pins = pinned();
     pins.has(e.id) ? pins.delete(e.id) : pins.add(e.id);
     settings.pinnedSheets = [...pins];
@@ -360,7 +366,7 @@ const Workshop = (() => {
     drawGrid();
     renderSide().catch(fail);
   }
-  async function act(name, el) {
+  async function act(name: string | undefined, _el: PageElement) {
     const e = side?.kind === 'sheet' ? entryOf(side.id) : null;
     switch (name) {
       case 'continue':
@@ -400,23 +406,23 @@ const Workshop = (() => {
     }
   }
   document.addEventListener('click', ev => {
-    if (!isOpen() || !ev.target.closest('#workshop')) return;
-    const paperButton = ev.target.closest('[data-ws-paper]');
+    if (!isOpen() || !(ev.target as PageElement).closest('#workshop')) return;
+    const paperButton = (ev.target as PageElement).closest('[data-ws-paper]');
     if (paperButton) {
-      paper = paperButton.dataset.wsPaper;
+      paper = paperButton.dataset.wsPaper!;
       for (const b of $$('[data-ws-paper]')) b.setAttribute('aria-pressed', String(b === paperButton));
       return;
     }
-    const chipButton = ev.target.closest('[data-ws-chip]');
+    const chipButton = (ev.target as PageElement).closest('[data-ws-chip]');
     if (chipButton) {
-      chip = chipButton.dataset.wsChip;
+      chip = chipButton.dataset.wsChip!;
       for (const b of $$('[data-ws-chip]')) b.setAttribute('aria-pressed', String(b === chipButton));
       drawGrid();
       return;
     }
-    const card = ev.target.closest('[data-ws-sheet]');
+    const card = (ev.target as PageElement).closest('[data-ws-sheet]');
     if (card) {
-      const e = entries[+card.dataset.wsSheet];
+      const e = entries[+card.dataset.wsSheet!];
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
         picked.has(e.id) ? picked.delete(e.id) : picked.add(e.id);
         card.classList.toggle('picked', picked.has(e.id));
@@ -424,25 +430,25 @@ const Workshop = (() => {
       } else select(e.id);
       return;
     }
-    if (ev.target.closest('#ws-more')) {
+    if ((ev.target as PageElement).closest('#ws-more')) {
       limit += 48;
       load();
       return;
     }
-    if (ev.target.closest('#ws-share-picked')) {
+    if ((ev.target as PageElement).closest('#ws-share-picked')) {
       sheetExportDialog(entries.filter(e => picked.has(e.id))).catch(fail);
       return;
     }
-    const b = ev.target.closest('[data-ws]');
+    const b = (ev.target as PageElement).closest('[data-ws]');
     if (b && !b.disabled)
       Promise.resolve()
         .then(() => act(b.dataset.ws, b))
         .catch(fail);
   });
   document.addEventListener('dblclick', ev => {
-    const card = isOpen() && ev.target.closest('[data-ws-sheet]');
+    const card = isOpen() && (ev.target as PageElement).closest('[data-ws-sheet]');
     if (!card) return;
-    const e = entries[+card.dataset.wsSheet];
+    const e = entries[+card.dataset.wsSheet!];
     (e.current ? Promise.resolve(hide()) : openProjectEntry(e)).catch(fail);
   });
   return { show, hide, render, isOpen };

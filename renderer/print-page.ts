@@ -6,14 +6,14 @@ const PrintPage = (() => {
   const STEPS = ['check', 'proof', 'print', 'cut', 'share'];
   let step = 'check',
     pg = 0,
-    overlay = null, // 'issues' | 'cut' | 'white'
+    overlay: string | null = null, // 'issues' | 'cut' | 'white'
     machine: CutMachine = 'hand',
     proofHelp = false,
-    flash = null,
+    flash: number | null = null,
     drawRun = 0;
-  const root = () => document.getElementById('print-page');
+  const root = () => document.getElementById('print-page') as PageElement;
   const isOpen = () => !!root() && !root().hidden;
-  const item = id => project.items.find(i => i.id === id);
+  const item = (id: string) => project.items.find(i => i.id === id);
   const defaults = { check: 'issues', proof: 'issues', print: 'white', cut: 'cut' };
 
   function show(to = 'check') {
@@ -29,7 +29,7 @@ const PrintPage = (() => {
     SettingsPage.hide();
     closeDialog();
     step = STEPS.includes(to) ? to : 'check';
-    overlay = defaults[step] || null;
+    overlay = defaults[step as keyof typeof defaults] || null;
     pg = Math.min(page, project.pages - 1);
     root().hidden = false;
     document.body.classList.add('printpage-mode');
@@ -55,24 +55,24 @@ const PrintPage = (() => {
         w.type === 'margin'
           ? ['margin', 'Move inside the margin']
           : w.type === 'spacing'
-            ? ['spacing', `Move ${other?.name || 'it'} to free space`]
+            ? ['spacing', `Move ${(other as SheetItem | undefined)?.name || 'it'} to free space`]
             : w.type === 'white'
               ? ['white', 'Turn on white ink']
               : ['trace', 'Trace to vector…'];
       return { ...w, n: n + 1, item: i, other, fix, page: i?.page ?? 0 };
     });
   }
-  const severity = w => (w.type === 'margin' || w.type === 'white' ? 'red' : '');
+  const severity = (w: { type: string }) => (w.type === 'margin' || w.type === 'white' ? 'red' : '');
 
-  function sheet(list) {
+  function sheet(list: any[]) {
     const s = DM.size(project),
       m = project.margin,
       onPage = project.items.filter(i => i.page === pg);
     const marks =
       overlay === 'issues'
         ? list
-            .filter(w => w.item && w.page === pg)
-            .map(w => {
+            .filter((w: { item: any; page: number }) => w.item && w.page === pg)
+            .map((w: { other: SheetItem; type: string; item: SheetItem; n: any }) => {
               const b = DM.bounds(w.other && w.type === 'spacing' ? w.other : w.item);
               return `<g class="pp-mark ${severity(w)} ${flash === w.n ? 'flash' : ''}" data-pp-mark="${w.n}"><rect x="${b.x - 1.2}" y="${b.y - 1.2}" width="${b.w + 2.4}" height="${b.h + 2.4}" rx="1.2"/><circle cx="${b.x - 1.2}" cy="${b.y - 1.2}" r="3.4"/><text x="${b.x - 1.2}" y="${b.y - 1.2 + 1.3}" text-anchor="middle">${w.n}</text></g>`;
             })
@@ -115,13 +115,13 @@ const PrintPage = (() => {
     }
   }
 
-  function stepsNav(list) {
+  function stepsNav(list: string | any[]) {
     const proofOk = settings.proofOk === true;
-    const row = (key, n, title, sub, state) =>
+    const row = (key: string, n: string | number, title: string, sub: string, state: string) =>
       `<button class="pp-step ${step === key ? 'on' : state}" data-pp-step="${key}"><span class="n">${state === 'warn' && step !== key ? '!' : state === 'done' && step !== key ? '✓' : n}</span><span><b>${title}</b><small>${sub}</small></span></button>`;
     return `<nav class="pp-steps" aria-label="Steps">${row('check', 1, 'Check the sheet', list.length ? `${list.length} ${list.length === 1 ? 'thing' : 'things'} to look at` : 'Ready to print', list.length ? 'warn' : 'done')}${row('proof', 2, 'Test print', proofOk ? 'Sizes measured right' : 'Plain paper, check sizes', proofOk ? 'done' : '')}${row('print', 3, 'Print on decal paper', 'The PDF for your printer', '')}${row('cut', 4, 'Cut out', 'By hand or with a machine', '')}<hr>${row('share', icon('share'), 'Share &amp; back up', 'Sheets, decals, everything', '')}<span class="spacer"></span><p class="pp-facts">${E(DM.pageFormat(project).label.split(' · ')[0])} · ${project.orientation} · 1:${project.scale} · ${project.pages} ${project.pages === 1 ? 'page' : 'pages'}<br>Gap ${fmt(project.gap)} mm · margin ${fmt(project.margin)} mm</p></nav>`;
   }
-  function bar(title) {
+  function bar(title: any) {
     const pages =
       project.pages > 1
         ? `<div class="seg" role="group" aria-label="Page">${Array.from({ length: project.pages }, (_, n) => `<button data-pp-page="${n}" aria-pressed="${n === pg}">Page ${n + 1}</button>`).join('')}</div>`
@@ -138,7 +138,7 @@ const PrintPage = (() => {
             .join('')}</div>`;
     return `<header class="pp-bar"><h2>${title}</h2><span class="spacer"></span>${pages}${layers}</header>`;
   }
-  function checkSide(list) {
+  function checkSide(list: any[]) {
     const ok = project.items.length;
     if (!ok)
       return `<aside class="pp-side"><section><div class="pp-ok"><b>Nothing to print yet</b><p>Add artwork to the sheet in the Editor first.</p></div></section></aside>`;
@@ -159,7 +159,7 @@ const PrintPage = (() => {
           : '<p class="pp-note">Once your printer prints at the right size you only need this again after changing printers.</p>'
       }</section><section><div class="pp-line end"><button data-pp-step="print">Next: decal paper ${icon('chev')}</button></div></section></aside>`;
   }
-  function printSide(list) {
+  function printSide(list: string | any[]) {
     const cut = DM.cutSettings(project.cut),
       rows = PdfReview.artwork(project.items),
       raster = rows.filter(r => r.raster).length;
@@ -185,7 +185,7 @@ const PrintPage = (() => {
       'scanncut'
     ]
       .map(k => {
-        const m = CutterExport.MACHINES[k];
+        const m = CutterExport.MACHINES[k as CutMachine];
         return `<label class="pp-machine"><input type="radio" name="cutter" value="${k}" ${machine === k ? 'checked' : ''}><span class="pic">${icon('cut')}</span><b>${E(m.label)}</b><small>${E(m.description)}</small></label>`;
       })
       .join('')}</div></section>
@@ -207,7 +207,7 @@ const PrintPage = (() => {
       } Each machine package comes with INSTRUCTIONS.txt.</p><p class="pp-error" id="pp-cut-error" role="alert"></p></section></aside>`;
   }
   function share() {
-    const card = (iconName, title, ext, text, buttons) =>
+    const card = (iconName: string, title: string, ext: string, text: string, buttons: string) =>
       `<article class="pp-card"><header>${icon(iconName)}<h3>${title}</h3><span class="spacer"></span><span class="pp-ext">${ext}</span></header><p>${text}</p><div class="pp-line">${buttons}</div></article>`;
     return `<div class="pp-cards"><h4 class="pp-group">Send to another builder</h4>${card('sheet', 'This sheet', '.sfsheet', 'Editable, with its fonts and artwork. Choose pages if you only want some.', '<button class="primary" data-alias="export-sheet">Share sheets…</button>')}${card('library', 'Decals', '.sfdecal', 'Choose decals from your library. They arrive as editable copies.', '<button data-alias="export-pack">Choose decals…</button>')}${card('pdf', 'A printable PDF', '.pdf', 'For someone who only wants to print. It cannot be edited.', '<button data-pp-step="print">Make the PDF</button>')}
       <h4 class="pp-group">Bring in</h4>${card('down', 'A shared sheet', '.sfsheet', 'Opens as a new sheet; your work stays as it is.', '<button data-alias="open-sheet-file">Open a sheet…</button>')}${card('down', 'Shared decals', '.sfdecal', 'Goes into your Decal Library.', '<button data-alias="import-pack">Import decals…</button>')}${card('down', 'Artwork', 'PNG · SVG · PDF…', 'Opens the import bay for logos, numbers and pictures.', '<button data-alias="import">Import artwork…</button>')}
@@ -226,38 +226,54 @@ const PrintPage = (() => {
         share: 'Share &amp; back up'
       };
     const side = { check: checkSide, proof: proofSide, print: printSide, cut: cutSide }[step];
-    root().innerHTML = `${stepsNav(list)}<main class="pp-main">${bar(titles[step])}${step === 'share' ? share() : `<div class="pp-stage">${sheet(list)}</div>`}</main>${side ? side(list) : ''}`;
+    root().innerHTML = `${stepsNav(list)}<main class="pp-main">${bar(titles[step as keyof typeof titles])}${step === 'share' ? share() : `<div class="pp-stage">${sheet(list)}</div>`}</main>${side ? side(list) : ''}`;
     drawCutLines();
   }
 
-  const fixIt = w => {
-    const [kind] = w.fix;
+  const fixIt = (
+    w:
+      | {
+          n: number;
+          item: SheetItem | undefined;
+          other: '' | SheetItem | undefined;
+          fix: string[];
+          page: number;
+          id: string;
+          type: string;
+          text: string;
+        }
+      | undefined
+  ) => {
+    const [kind] = w!.fix;
     if (kind === 'margin') {
-      mutate(() => (project = Layout.intoMargins(project, w.item.id)));
-      return toast(`${w.item.name} moved inside the margin.`, false, { undo: true });
+      mutate(() => (project = Layout.intoMargins(project, w!.item!.id)));
+      return toast(`${w!.item!.name} moved inside the margin.`, false, { undo: true });
     }
     if (kind === 'spacing') {
-      const moving = w.other || w.item;
-      mutate(() => (project = Layout.toFreeSpot(project, moving.id)));
-      return toast(`${moving.name} moved to free space.`, false, { undo: true });
+      const moving = w!.other || w!.item;
+      mutate(() => (project = Layout.toFreeSpot(project, moving!.id)));
+      return toast(`${moving!.name} moved to free space.`, false, { undo: true });
     }
     if (kind === 'white') {
       mutate(() => (project.whiteInk = true));
       return show('print');
     }
     // A picture: trace it in the Editor.
-    page = w.item.page;
-    selected = new Set([w.item.id]);
+    page = w!.item!.page;
+    selected = new Set([w!.item!.id]);
     hide();
     revealDecal();
     window.render(); // the editor's render, not this page's
     return actions.trace();
   };
   document.addEventListener('click', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    const b = e.target.closest('button');
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    const b = (e.target as PageElement).closest('button');
     if (!b || b.disabled) return;
-    const run = (fn, host = '#pp-cut-error') =>
+    const run = (
+      fn: ((value: void) => void | PromiseLike<void>) | null | undefined,
+      host = '#pp-cut-error'
+    ) =>
       Promise.resolve()
         .then(fn)
         .catch(err => {
@@ -280,13 +296,13 @@ const PrintPage = (() => {
     }
     if (b.dataset.ppShow) {
       const w = list.find(x => x.n === Number(b.dataset.ppShow));
-      pg = w.page;
+      pg = w!.page;
       overlay = 'issues';
-      flash = w.n;
+      flash = w!.n;
       render();
       setTimeout(() => {
         flash = null;
-        $(`[data-pp-mark="${w.n}"]`)?.classList.remove('flash');
+        $(`[data-pp-mark="${w!.n}"]`)?.classList.remove('flash');
       }, 1400);
       return;
     }
@@ -305,7 +321,7 @@ const PrintPage = (() => {
       scheduleSave();
       return render();
     }
-    if (b.dataset.ppPaper) return run(() => mutate(() => (project.paper = b.dataset.ppPaper)), '#none');
+    if (b.dataset.ppPaper) return run(() => mutate(() => (project.paper = b.dataset.ppPaper!)), '#none');
     if (b.dataset.ppCutmode)
       return run(() =>
         mutate(() => (project.cut = DM.cutSettings({ ...project.cut, mode: b.dataset.ppCutmode })))
@@ -326,8 +342,8 @@ const PrintPage = (() => {
       });
   });
   document.addEventListener('change', e => {
-    if (!isOpen() || !root().contains(e.target)) return;
-    const t = e.target;
+    if (!isOpen() || !root().contains(e.target as PageElement)) return;
+    const t = e.target as PageElement;
     try {
       if (t.name === 'cutter') {
         machine = t.value as CutMachine;
@@ -349,7 +365,11 @@ const PrintPage = (() => {
   });
   // Undo and redo work here too: a fix is one undo step.
   document.addEventListener('keydown', e => {
-    if (!isOpen() || document.querySelector('dialog[open]') || e.target.matches('input,textarea,select'))
+    if (
+      !isOpen() ||
+      document.querySelector('dialog[open]') ||
+      (e.target as PageElement).matches('input,textarea,select')
+    )
       return;
     const ctrl = e.ctrlKey || e.metaKey,
       key = e.key.toLowerCase();
@@ -366,13 +386,13 @@ const PrintPage = (() => {
     if (
       isOpen() &&
       step === 'share' &&
-      root().contains(e.target) &&
+      root().contains(e.target as PageElement) &&
       [...(e.dataTransfer?.types || [])].includes('Files')
     )
       e.preventDefault();
   });
   document.addEventListener('drop', e => {
-    if (!isOpen() || step !== 'share' || !root().contains(e.target)) return;
+    if (!isOpen() || step !== 'share' || !root().contains(e.target as PageElement)) return;
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
     e.preventDefault();

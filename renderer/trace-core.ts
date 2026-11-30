@@ -62,16 +62,20 @@ var DecalTrace = (() => {
   function paletteFor(hist: Map<number, Bin>, count: number): Colour[] {
     let boxes = [Array.from(hist.values())];
     const extent = (box: Bin[]) => {
-      const range = ['r', 'g', 'b'].map(
+      const range = (['r', 'g', 'b'] as const).map(
         k => Math.max(...box.map(c => c[k] / c.n)) - Math.min(...box.map(c => c[k] / c.n))
       );
       const axis = range.indexOf(Math.max(...range));
-      return { axis: ['r', 'g', 'b'][axis], range: range[axis], weight: box.reduce((n, c) => n + c.n, 0) };
+      return {
+        axis: (['r', 'g', 'b'] as const)[axis],
+        range: range[axis],
+        weight: box.reduce((n, c) => n + c.n, 0)
+      };
     };
     while (boxes.length < count) {
       let chosen = -1,
         score = -1,
-        axis;
+        axis: 'r' | 'g' | 'b';
       boxes.forEach((box, n) => {
         if (box.length < 2) return;
         const e = extent(box),
@@ -222,10 +226,14 @@ var DecalTrace = (() => {
       blurradius: 0
     };
     const traced = engine.imagedataToTracedata(p.image, settings);
-    traced.palette.forEach((color, n) => {
+    traced.palette.forEach((color: { a: number }, n: string | number) => {
       if (color.a === 0) traced.layers[n] = [];
     });
-    const paths = traced.layers.reduce((sum, layer) => sum + layer.filter(p => !p.isholepath).length, 0);
+    const paths = traced.layers.reduce(
+      (sum: any, layer: { filter: (arg0: (p: any) => boolean) => { (): any; new (): any; length: any } }) =>
+        sum + layer.filter((p: { isholepath: any }) => !p.isholepath).length,
+      0
+    );
     if (!paths) throw Error('No shapes were found. Try Fine detail or a lower transparency threshold.');
     if (paths > 18000) throw Error('This trace has too many shapes. Reduce colours or choose Smooth detail.');
     const svg = engine.getsvgstring(traced, settings);
@@ -233,7 +241,10 @@ var DecalTrace = (() => {
     return {
       svg,
       paths,
-      colors: traced.palette.filter((c, n) => c.a > 0 && traced.layers[n].some(p => !p.isholepath)).length,
+      colors: traced.palette.filter(
+        (c: { a: number }, n: string | number) =>
+          c.a > 0 && traced.layers[n].some((p: { isholepath: any }) => !p.isholepath)
+      ).length,
       translucent: p.translucent,
       removed: p.removed,
       width: image.width,

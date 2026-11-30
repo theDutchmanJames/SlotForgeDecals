@@ -87,12 +87,12 @@ var Cutlines = ((DM: DMApi) => {
     for (let y = 0; y < h; y++) (push(y * w), push(y * w + w - 1));
     while (stack.length) {
       const i = stack.pop(),
-        x = i % w,
-        y = (i - x) / w;
-      if (x > 0) push(i - 1);
-      if (x < w - 1) push(i + 1);
-      if (y > 0) push(i - w);
-      if (y < h - 1) push(i + w);
+        x = i! % w,
+        y = (i! - x) / w;
+      if (x > 0) push(i! - 1);
+      if (x < w - 1) push(i! + 1);
+      if (y > 0) push(i! - w);
+      if (y < h - 1) push(i! + w);
     }
     const out = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) out[i] = outside[i] ? 0 : 1;
@@ -107,7 +107,7 @@ var Cutlines = ((DM: DMApi) => {
     const add = (x1: number, y1: number, x2: number, y2: number) => {
       const k = key(x1, y1);
       if (!edges.has(k)) edges.set(k, []);
-      edges.get(k).push([x2, y2]);
+      edges.get(k)!.push([x2, y2]);
     };
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -123,7 +123,7 @@ var Cutlines = ((DM: DMApi) => {
         const sx = start % (w + 1),
           sy = (start - sx) / (w + 1),
           loop: Loop = [[sx, sy]];
-        let [x, y] = list.pop(),
+        let [x, y] = list.pop()!,
           px = sx,
           py = sy;
         while (!(x === sx && y === sy)) {
@@ -250,8 +250,8 @@ var Cutlines = ((DM: DMApi) => {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, w, h);
-    const rgba = ctx.getImageData(0, 0, w, h).data,
+    ctx!.drawImage(img, 0, 0, w, h);
+    const rgba = ctx!.getImageData(0, 0, w, h).data,
       mask = new Uint8Array(w * h);
     for (let n = 0; n < w * h; n++) mask[n] = rgba[n * 4 + 3] >= 24 ? 1 : 0;
     canvas.width = canvas.height = 1;
@@ -287,7 +287,7 @@ var Cutlines = ((DM: DMApi) => {
         .map(f => f.family)
         .join(',') +
       '|' +
-      JSON.stringify(top, (key, v) =>
+      JSON.stringify(top, (_key, v) =>
         typeof v === 'string' && v.length > 240 ? v.length + ':' + v.slice(0, 80) + v.slice(-80) : v
       )
     );
@@ -305,7 +305,7 @@ var Cutlines = ((DM: DMApi) => {
     if (mode === 'rect') return rectangle(i, settings.offset);
     const key = signature(i, p, settings.offset, pxPerMm);
     if (!cache.has(key)) {
-      if (cache.size > 400) cache.delete(cache.keys().next().value);
+      if (cache.size > 400) cache.delete(cache.keys().next().value!);
       cache.set(
         key,
         shape({ ...i, x: 0, y: 0 }, p, settings.offset, pxPerMm).catch(e => {
@@ -314,7 +314,7 @@ var Cutlines = ((DM: DMApi) => {
         })
       );
     }
-    return shift(await cache.get(key), i.x, i.y);
+    return shift((await cache.get(key))!, i.x, i.y);
   }
   async function forPage(
     p: SheetProject,

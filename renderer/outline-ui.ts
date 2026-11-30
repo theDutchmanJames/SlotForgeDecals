@@ -16,7 +16,7 @@ var OutlineUI = {
       true
     );
     const dialog = document.querySelector('#dialog'),
-      q = (s: string) => dialog.querySelector(s),
+      q = (s: string) => dialog!.querySelector(s) as PageElement,
       canvas = document.createElement('canvas');
     let worker: Worker | null = null,
       timer: number | null = null,
@@ -42,27 +42,27 @@ var OutlineUI = {
       disposed = true;
       sequence++;
       worker?.terminate();
-      clearTimeout(timer);
+      clearTimeout(timer!);
       canvas.width = canvas.height = 1;
       observer.disconnect();
-      dialog.removeEventListener('close', dispose);
+      dialog!.removeEventListener('close', dispose);
     };
     const observer = new MutationObserver(() => {
       if (!q('#outline-apply')) dispose();
     });
-    observer.observe(document.querySelector('#dialog-content'), { childList: true });
-    dialog.addEventListener('close', dispose);
+    observer.observe(document.querySelector('#dialog-content')!, { childList: true });
+    dialog!.addEventListener('close', dispose);
     function settings() {
       const width = DM.number(q('#outline-width').value, 0.05, 10, 'Outline width'),
         threshold = DM.number(q('#outline-threshold').value, 1, 254, 'Transparency threshold');
       if (!Number.isInteger(threshold)) throw Error('Transparency threshold must be a whole number.');
       return { width, color: q('#outline-color').value, threshold, ppi };
     }
-    function fail(error: Error) {
+    function fail(error: unknown) {
       if (disposed) return;
       result = null;
       q('#outline-apply').disabled = true;
-      q('#dialog-error').textContent = error.message;
+      q('#dialog-error').textContent = (error as Error).message;
       q('#outline-status').textContent = 'No current preview. Adjust the settings and update the silhouette.';
       if (q('#outline-preview').hidden) q('#outline-placeholder').textContent = 'Preview unavailable';
     }
@@ -92,7 +92,7 @@ var OutlineUI = {
     async function generate() {
       const id = ++sequence;
       worker?.terminate();
-      clearTimeout(timer);
+      clearTimeout(timer!);
       paths = null;
       result = null;
       q('#outline-apply').disabled = true;
@@ -109,8 +109,8 @@ var OutlineUI = {
         canvas.height = Math.max(1, Math.round(original.h * scale));
         ppi = Math.min(canvas.width / original.w, canvas.height / original.h) * 25.4;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        ctx!.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const rgba = ctx!.getImageData(0, 0, canvas.width, canvas.height);
         for (let n = 0; n < rgba.data.length; n += 4) rgba.data[n] = rgba.data[n + 1] = rgba.data[n + 2] = 0;
         worker = new Worker('trace-worker.js');
         timer = setTimeout(() => {
@@ -119,13 +119,13 @@ var OutlineUI = {
           fail(Error('The silhouette took too long. Simplify the artwork and try again.'));
         }, 30000);
         worker.onerror = () => {
-          clearTimeout(timer);
+          clearTimeout(timer!);
           worker?.terminate();
           if (id === sequence) fail(Error('The silhouette worker stopped. Try again with simpler artwork.'));
         };
         worker.onmessage = e => {
           if (disposed || id !== sequence) return;
-          clearTimeout(timer);
+          clearTimeout(timer!);
           worker?.terminate();
           try {
             if (e.data.error)
@@ -164,7 +164,7 @@ var OutlineUI = {
     q('#outline-threshold').oninput = () => {
       sequence++;
       worker?.terminate();
-      clearTimeout(timer);
+      clearTimeout(timer!);
       paths = null;
       result = null;
       q('#outline-apply').disabled = true;

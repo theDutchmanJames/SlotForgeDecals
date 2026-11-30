@@ -74,10 +74,10 @@ const Messages = (() => {
       go.onclick = async () => {
         go.disabled = true;
         try {
-          await o.submit();
+          await o.submit!();
           if ($('#dialog').open && $('#confirm') === go) closeDialog();
         } catch (e) {
-          if ($('#dialog-error')) $('#dialog-error').textContent = e.message;
+          if ($('#dialog-error')) $('#dialog-error').textContent = (e as Error).message;
         } finally {
           go.disabled = false;
         }
@@ -120,7 +120,7 @@ const Messages = (() => {
     if (copy)
       copy.onclick = () =>
         navigator.clipboard
-          .writeText(o.details)
+          .writeText(o.details!)
           .then(() => (copy.textContent = 'Copied'))
           .catch(() => (copy.textContent = 'Select the details and copy them'));
   }

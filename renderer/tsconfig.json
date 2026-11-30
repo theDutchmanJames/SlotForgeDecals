@@ -5,10 +5,16 @@
     "module": "preserve",
     "moduleDetection": "legacy",
     "moduleSuffixes": [".types", ""],
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    // Declarations of the window scripts, for the workers (tsconfig.worker.json) and the tests.
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "declarationDir": "../.types/renderer"
   },
   "include": ["*.js", "*.ts", "../types/renderer/*.d.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
   "exclude": [
+    "*-worker.ts",
     "*-worker.js",
     "model.js",
     "layout.js",

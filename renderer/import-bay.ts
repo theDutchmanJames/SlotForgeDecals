@@ -8,7 +8,7 @@ const ImportBay = (() => {
   type Placed = { arts: SheetItem[]; referenceScale: number; copies: number };
   /** A finished edit: the changed decal, whether to add it as a copy, and whether it was traced. */
   type Edited = { art: SheetItem; copy: boolean; traced: boolean };
-  const STEPS = {
+  const STEPS: Record<string, [string, string]> = {
     pages: ['Choose pages', 'From a PDF or EPS'],
     clean: ['Clean up', 'Crop and remove the background'],
     trace: ['Image or vector', 'Keep pixels or trace to shapes'],
@@ -21,11 +21,44 @@ const ImportBay = (() => {
     ['side', 'Side logo', 0.24],
     ['screen', 'Windscreen', 0.43]
   ];
-  let session = null;
-  const half = n => Math.max(0.5, Math.round(n * 2) / 2);
-  const fmt = n => String(Number(n.toFixed(1)));
+  /** One page of a PDF or EPS, converted for its thumbnail and its decal. */
+  type PageArt = { svg: string; viewBox: number[]; mixed: boolean; widthMm: number; heightMm: number };
+  /** What the window starts with: a file to import, or a decal to edit. */
+  type SessionStart = {
+    mode: 'import' | 'edit';
+    steps: [string, string][];
+    name?: string;
+    art?: SheetItem | null;
+    image: SheetItem | null;
+    vector: SheetItem | null;
+    sourceW?: number;
+    warning?: string;
+    pageCount?: number;
+    payload?: Record<string, unknown> | null;
+    chosen?: Set<number>;
+    cropPages?: boolean;
+    pageCache?: Record<number, Promise<PageArt>>;
+    original?: SheetItem;
+  };
+  /** The open window: its start, the steps seen, and what each step has made so far. */
+  type Session = SessionStart & {
+    visited: Set<string>;
+    step: string | null | undefined;
+    resolve: (value: any) => void;
+    cancel?: () => void;
+    prep?: ReturnType<typeof ImagePrepUI.mount> | null;
+    trace?: ReturnType<typeof TraceUI.mount> | null;
+    arts?: SheetItem[] | null;
+    width?: number;
+    target?: number;
+    copies?: number;
+    pick?: string | null;
+  };
+  let session: Session | null = null;
+  const half = (n: number) => Math.max(0.5, Math.round(n * 2) / 2);
+  const fmt = (n: number) => String(Number(n.toFixed(1)));
 
-  function frame(title, subtitle, steps, info) {
+  function frame(title: string, subtitle: string, steps: [string, string][], info: string) {
     showDialog(
       title,
       subtitle,
@@ -40,30 +73,30 @@ const ImportBay = (() => {
     );
     $('#dialog').classList.add('bay-dialog');
   }
-  function railState(current) {
-    const order = session.steps.map(s => s[0]);
+  function railState(current: string | undefined) {
+    const order = session!.steps.map(s => s[0]);
     for (const b of $$('[data-bay-step]')) {
-      const n = order.indexOf(b.dataset.bayStep);
+      const n = order.indexOf(b.dataset.bayStep!);
       b.classList.toggle('on', b.dataset.bayStep === current);
-      b.classList.toggle('done', session.visited.has(b.dataset.bayStep) && b.dataset.bayStep !== current);
-      b.querySelector('.bay-n').textContent =
-        session.visited.has(b.dataset.bayStep) && b.dataset.bayStep !== current ? '✓' : n + 1;
+      b.classList.toggle('done', session!.visited.has(b.dataset.bayStep!) && b.dataset.bayStep !== current);
+      b.querySelector('.bay-n')!.textContent =
+        session!.visited.has(b.dataset.bayStep!) && b.dataset.bayStep !== current ? '✓' : String(n + 1);
     }
   }
-  const foot = html => {
+  const foot = (html: string) => {
     $('#dialog .dialog-foot').innerHTML = html;
   };
-  const failure = text => {
+  const failure = (text: string | null) => {
     const el = $('#bay-host .bay-error') || $('#dialog-error');
     if (el) el.textContent = text;
   };
 
   // Leaving a step keeps what it made: the cleaned-up bitmap, or the vector.
   function leave() {
-    const s = session;
+    const s = session!;
     if (s.step === 'clean' && s.prep) {
       const r = s.prep.result();
-      if (r && JSON.stringify(r.imageEdits) !== JSON.stringify(s.image.imageEdits)) {
+      if (r && JSON.stringify(r.imageEdits) !== JSON.stringify(s.image!.imageEdits)) {
         s.image = r;
         s.vector = null;
       }
@@ -73,14 +106,14 @@ const ImportBay = (() => {
     s.trace?.dispose();
     s.prep = s.trace = null;
   }
-  async function go(step) {
+  async function go(step: string | undefined) {
     const s = session;
     if (!s) return;
     if (s.step) {
       try {
         leave();
       } catch (e) {
-        failure(e.message);
+        failure((e as Error).message);
         return;
       }
       s.visited.add(s.step);
@@ -94,52 +127,52 @@ const ImportBay = (() => {
     if (step === 'trace') return traceStep(host);
     if (step === 'size') return sizeStep(host);
   }
-  const next = () => session.steps[session.steps.findIndex(x => x[0] === session.step) + 1]?.[0];
-  const back = () => session.steps[session.steps.findIndex(x => x[0] === session.step) - 1]?.[0];
+  const next = () => session!.steps[session!.steps.findIndex(x => x[0] === session!.step) + 1]?.[0];
+  const back = () => session!.steps[session!.steps.findIndex(x => x[0] === session!.step) - 1]?.[0];
   // Import: Back · Skip · Next, then Add to sheet. Editing a decal: Cancel · Add as copy · Apply.
-  function navFoot(ready, ids: { apply?: string; copy?: string } = {}) {
+  function navFoot(ready: boolean, ids: { apply?: string; copy?: string } = {}) {
     const n = next(),
       b = back();
-    if (session.mode === 'edit')
+    if (session!.mode === 'edit')
       foot(
         `<button data-action="close">Cancel</button><span class="spacer"></span>${n ? `<button data-bay-go="${n}">${STEPS[n][0]} →</button>` : ''}<button id="${ids.copy}" ${ready ? '' : 'disabled'}>Add as copy</button><button class="primary" id="${ids.apply}" ${ready ? '' : 'disabled'}>Apply to decal</button>`
       );
     else
       foot(
-        `${b && !session.steps.find(x => x[0] === b)[1] ? `<button data-bay-go="${b}">← ${STEPS[b][0]}</button>` : '<button id="cancel-import">Cancel</button>'}<span class="spacer"></span><span class="hint">You can come back to these steps later from the Decal tab.</span>${n ? `<button class="ghost" data-bay-go="size">Skip to size</button><button class="primary" data-bay-go="${n}" ${ready ? '' : 'disabled'}>${STEPS[n][0]} →</button>` : ''}`
+        `${b && !session!.steps.find(x => x[0] === b)![1] ? `<button data-bay-go="${b}">← ${STEPS[b][0]}</button>` : '<button id="cancel-import">Cancel</button>'}<span class="spacer"></span><span class="hint">You can come back to these steps later from the Decal tab.</span>${n ? `<button class="ghost" data-bay-go="size">Skip to size</button><button class="primary" data-bay-go="${n}" ${ready ? '' : 'disabled'}>${STEPS[n][0]} →</button>` : ''}`
       );
-    if (session.mode === 'edit') {
+    if (session!.mode === 'edit') {
       $('#' + ids.apply).onclick = () => apply(false);
       $('#' + ids.copy).onclick = () => apply(true);
     }
   }
 
   // ---- Choose pages: thumbnails of every page; each chosen page becomes its own decal.
-  function pagesStep(host) {
-    const s = session;
+  function pagesStep(host: PageElement) {
+    const s = session!;
     host.innerHTML = `<div class="bay-stage"><div class="bay-tb"><span class="eyebrow">${s.pageCount} pages</span><span class="spacer"></span><button id="bay-pages-all">Select all</button><button id="bay-pages-none" class="ghost">Clear</button></div><div class="bay-view bay-pages">${Array.from(
-      { length: s.pageCount },
+      { length: s.pageCount! },
       (_, n) =>
-        `<button class="bay-page" data-bay-page="${n + 1}" aria-pressed="${s.chosen.has(n + 1)}"><span class="bay-page-shot"><img alt="" data-bay-thumb="${n + 1}"><span class="hint">Page ${n + 1}</span></span>Page ${n + 1}</button>`
+        `<button class="bay-page" data-bay-page="${n + 1}" aria-pressed="${s.chosen!.has(n + 1)}"><span class="bay-page-shot"><img alt="" data-bay-thumb="${n + 1}"><span class="hint">Page ${n + 1}</span></span>Page ${n + 1}</button>`
     ).join(
       ''
     )}</div></div><aside class="bay-side"><h3>Which pages?</h3><p class="hint">Each chosen page becomes its own decal.</p><div class="bay-choices"><button class="bay-choice" data-page-crop="art" aria-pressed="${s.cropPages}"><span class="bay-radio"></span><span><b>Crop to the artwork</b><small>Page margins are left out</small></span></button><button class="bay-choice" data-page-crop="page" aria-pressed="${!s.cropPages}"><span class="bay-radio"></span><span><b>Keep the whole page</b><small>For a page that is already a decal sheet</small></span></button></div><p id="bay-pages-note" class="bay-quality"></p><p class="dialog-error bay-error" role="alert"></p></aside>`;
     const note = () => {
-      $('#bay-pages-note').textContent = s.chosen.size
-        ? `${s.chosen.size} ${s.chosen.size === 1 ? 'page' : 'pages'} chosen · vector, sharp at any size`
+      $('#bay-pages-note').textContent = s.chosen!.size
+        ? `${s.chosen!.size} ${s.chosen!.size === 1 ? 'page' : 'pages'} chosen · vector, sharp at any size`
         : 'Choose at least one page.';
       for (const b of $$('[data-bay-page]'))
-        b.setAttribute('aria-pressed', String(s.chosen.has(+b.dataset.bayPage)));
-      navFoot(s.chosen.size > 0);
+        b.setAttribute('aria-pressed', String(s.chosen!.has(+b.dataset.bayPage!)));
+      navFoot(s.chosen!.size > 0);
       const go = $(`#dialog .dialog-foot [data-bay-go="size"].primary`);
-      if (go) go.textContent = `Size the ${s.chosen.size === 1 ? 'decal' : s.chosen.size + ' decals'} →`;
+      if (go) go.textContent = `Size the ${s.chosen!.size === 1 ? 'decal' : s.chosen!.size + ' decals'} →`;
     };
     host.onclick = e => {
-      const b = e.target.closest('[data-bay-page]'),
-        crop = e.target.closest('[data-page-crop]');
+      const b = (e.target as PageElement).closest('[data-bay-page]'),
+        crop = (e.target as PageElement).closest('[data-page-crop]');
       if (b) {
-        const n = +b.dataset.bayPage;
-        s.chosen.has(n) ? s.chosen.delete(n) : s.chosen.add(n);
+        const n = +b.dataset.bayPage!;
+        s.chosen!.has(n) ? s.chosen!.delete(n) : s.chosen!.add(n);
         s.arts = null;
         note();
       }
@@ -149,13 +182,13 @@ const ImportBay = (() => {
         for (const x of $$('[data-page-crop]'))
           x.setAttribute('aria-pressed', String(x.dataset.pageCrop === crop.dataset.pageCrop));
       }
-      if (e.target.closest('#bay-pages-all')) {
-        for (let n = 1; n <= Math.min(s.pageCount, 50); n++) s.chosen.add(n);
+      if ((e.target as PageElement).closest('#bay-pages-all')) {
+        for (let n = 1; n <= Math.min(s.pageCount!, 50); n++) s.chosen!.add(n);
         s.arts = null;
         note();
       }
-      if (e.target.closest('#bay-pages-none')) {
-        s.chosen.clear();
+      if ((e.target as PageElement).closest('#bay-pages-none')) {
+        s.chosen!.clear();
         s.arts = null;
         note();
       }
@@ -168,12 +201,12 @@ const ImportBay = (() => {
           seen.unobserve(hit.target);
           // The frame is watched: a picture without a source is hidden, and hidden things never show.
           const img = hit.target.querySelector('[data-bay-thumb]'),
-            n = +img.dataset.bayThumb;
+            n = +img!.dataset.bayThumb!;
           pageArt(n)
             .then(p => {
-              if (img.isConnected) {
-                img.src = Art.url(p.svg);
-                img.nextElementSibling.hidden = true;
+              if (img!.isConnected) {
+                img!.src = Art.url(p.svg);
+                (img!.nextElementSibling as PageElement).hidden = true;
               }
             })
             .catch(() => {});
@@ -184,9 +217,9 @@ const ImportBay = (() => {
     for (const shot of host.querySelectorAll('.bay-page-shot')) seen.observe(shot);
   }
   // One page, converted once and kept for the thumbnail and the decal.
-  function pageArt(n) {
-    const s = session;
-    s.pageCache[n] ??= (async () => {
+  function pageArt(n: number) {
+    const s = session!;
+    s.pageCache![n] ??= (async () => {
       const result = await desktop.convert({ ...s.payload, page: n });
       const art = Art.sanitize(result.svg);
       return {
@@ -197,18 +230,18 @@ const ImportBay = (() => {
         heightMm: result.heightMm
       };
     })();
-    s.pageCache[n].catch(() => delete s.pageCache[n]);
-    return s.pageCache[n];
+    s.pageCache![n].catch(() => delete s.pageCache![n]);
+    return s.pageCache![n];
   }
   // The artwork's own extent inside the page, measured by the browser.
-  function cropToArt(page) {
+  function cropToArt(page: PageArt): PageArt {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-20000px;top:0;width:800px;height:800px;visibility:hidden';
     box.innerHTML = page.svg;
     document.body.append(box);
     try {
       const el = box.querySelector('svg'),
-        b = el.getBBox(),
+        b = el!.getBBox(),
         [vx, vy, vw, vh] = page.viewBox;
       if (!b.width || !b.height || (b.width >= vw * 0.98 && b.height >= vh * 0.98)) return page;
       const pad = Math.max(b.width, b.height) * 0.01,
@@ -218,19 +251,19 @@ const ImportBay = (() => {
         h = Math.min(vy + vh, b.y + b.height + pad) - y,
         widthMm = (page.widthMm || vw) * (w / vw),
         heightMm = (page.heightMm || vh) * (h / vh);
-      el.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
-      el.setAttribute('width', widthMm + 'mm');
-      el.setAttribute('height', heightMm + 'mm');
-      const art = Art.sanitize(el.outerHTML);
+      el!.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+      el!.setAttribute('width', widthMm + 'mm');
+      el!.setAttribute('height', heightMm + 'mm');
+      const art = Art.sanitize(el!.outerHTML);
       return { ...page, svg: art.svg, viewBox: art.viewBox, widthMm, heightMm };
     } finally {
       box.remove();
     }
   }
   async function chosenPages() {
-    const s = session,
-      arts = [];
-    for (const n of [...s.chosen].sort((a, b) => a - b)) {
+    const s = session!,
+      arts: SheetItem[] = [];
+    for (const n of [...s.chosen!].sort((a, b) => a - b)) {
       let page = await pageArt(n);
       if (s.cropPages) page = cropToArt(page);
       const art = DM.item('svg', {
@@ -247,10 +280,10 @@ const ImportBay = (() => {
   }
 
   // ---- Clean up (bitmaps).
-  function cleanStep(host) {
-    const s = session;
+  function cleanStep(host: Element) {
+    const s = session!;
     try {
-      s.prep = ImagePrepUI.mount(host, DM.clone(s.image), {
+      s.prep = ImagePrepUI.mount(host, DM.clone(s.image!), {
         change: result => {
           if (s.step !== 'clean') return;
           if (s.mode === 'edit') {
@@ -262,16 +295,16 @@ const ImportBay = (() => {
         }
       });
     } catch (e) {
-      host.innerHTML = `<div class="bay-stage"><div class="bay-view"><p class="notice">${E(e.message)}</p></div></div><aside class="bay-side"><h3>Clean up</h3><p class="hint">This image can still be traced or placed as it is.</p></aside>`;
+      host.innerHTML = `<div class="bay-stage"><div class="bay-view"><p class="notice">${E((e as Error).message)}</p></div></div><aside class="bay-side"><h3>Clean up</h3><p class="hint">This image can still be traced or placed as it is.</p></aside>`;
       navFoot(true, { apply: 'prep-apply', copy: 'prep-copy' });
       return;
     }
     navFoot(false, { apply: 'prep-apply', copy: 'prep-copy' });
   }
   // ---- Image or vector (bitmaps).
-  function traceStep(host) {
-    const s = session,
-      item = DM.clone(s.vector || s.image);
+  function traceStep(host: Element) {
+    const s = session!,
+      item = DM.clone((s.vector || s.image)!);
     s.trace = TraceUI.mount(
       host,
       item,
@@ -294,21 +327,21 @@ const ImportBay = (() => {
   }
 
   // ---- Size & place: the decal on the car at its printed size while the millimetres change.
-  async function sizeStep(host) {
-    const s = session;
+  async function sizeStep(host: PageElement) {
+    const s = session!;
     if (s.pageCount && !s.arts) {
       host.innerHTML =
         '<div class="bay-stage"><div class="bay-view"><p class="hint">Preparing the chosen pages…</p></div></div>';
       try {
         s.arts = await chosenPages();
       } catch (e) {
-        host.innerHTML = `<div class="bay-stage"><div class="bay-view"><p class="notice">${E(e.message)}</p></div></div>`;
+        host.innerHTML = `<div class="bay-stage"><div class="bay-view"><p class="notice">${E((e as Error).message)}</p></div></div>`;
         return;
       }
       if (session !== s || s.step !== 'size') return;
     }
-    const arts = s.arts || [s.vector || s.image || s.art],
-      first = arts[0],
+    const arts = s.arts || [(s.vector || s.image || s.art)!],
+      first = arts[0]!,
       ratio = first.w / first.h,
       targets = [24, 32, 43, 64, project.scale].filter((n, i, a) => a.indexOf(n) === i);
     s.width ??= first.w;
@@ -329,8 +362,8 @@ const ImportBay = (() => {
       .map(([n, label]) => `<button data-copies="${n}" aria-pressed="${n === s.copies}">${label}</button>`)
       .join('')}</div></div></div>
 <p id="bay-quality" class="bay-quality"></p>${arts.length > 1 ? `<p class="hint">${arts.length} decals are sized together: each keeps its size relative to the first.</p>` : ''}${s.warning ? `<p class="notice">${E(s.warning)}</p>` : ''}<p class="hint">The model scale becomes the car preview's scale; decals already on the sheet keep their printed sizes.</p><p class="dialog-error bay-error" role="alert"></p></aside>`;
-    const q = sel => host.querySelector(sel);
-    const carLength = () => (project.preview.length * project.scale) / s.target;
+    const q = (sel: string) => host.querySelector(sel) as PageElement;
+    const carLength = () => (project.preview.length * project.scale) / s.target!;
     let pick = s.pick || null;
     function picks() {
       const L = carLength();
@@ -350,7 +383,7 @@ const ImportBay = (() => {
         body = carBody(),
         src = project.preview[view] || carData[body]?.[view],
         L = carLength(),
-        Hc = (view === 'top' ? project.preview.width : project.preview.height) * (project.scale / s.target);
+        Hc = (view === 'top' ? project.preview.width : project.preview.height) * (project.scale / s.target!);
       for (const b of host.querySelectorAll('[data-bay-view]'))
         b.setAttribute('aria-pressed', String(b.dataset.bayView === view));
       q('#bay-car-label').textContent =
@@ -369,39 +402,39 @@ const ImportBay = (() => {
         : 'Vector · sharp at any size';
       const place = $('#place-import');
       if (place)
-        place.textContent = `Add ${arts.length * s.copies === 1 ? 'to sheet' : arts.length * s.copies + ' decals'}`;
+        place.textContent = `Add ${arts.length * s.copies! === 1 ? 'to sheet' : arts.length * s.copies! + ' decals'}`;
     }
-    const setWidth = w => {
+    const setWidth = (w: number) => {
       q('#import-width').value = Math.max(0.1, Math.min(1000, w)).toFixed(2);
       draw();
     };
     host.onclick = e => {
-      const p = e.target.closest('[data-size-pick]'),
-        c = e.target.closest('[data-copies]'),
-        v = e.target.closest('[data-bay-view]');
+      const p = (e.target as PageElement).closest('[data-size-pick]'),
+        c = (e.target as PageElement).closest('[data-copies]'),
+        v = (e.target as PageElement).closest('[data-bay-view]');
       if (p && !p.disabled) {
-        pick = s.pick = p.dataset.sizePick;
+        pick = s.pick = p.dataset.sizePick!;
         q('#original-scale-fields').hidden = pick !== 'scale';
         q('#import-width').disabled = pick === 'scale';
         const share = PICKS.find(x => x[0] === pick)?.[2];
         if (share) setWidth(half(carLength() * share));
-        if (pick === 'source') setWidth(s.sourceW);
+        if (pick === 'source') setWidth(s.sourceW!);
         if (pick === 'scale') scaled();
         picks();
       }
       if (c) {
-        s.copies = +c.dataset.copies;
+        s.copies = +c.dataset.copies!;
         for (const b of host.querySelectorAll('[data-copies]'))
           b.setAttribute('aria-pressed', String(b === c));
         draw();
       }
       if (v) {
-        project.preview.view = v.dataset.bayView;
+        project.preview.view = v.dataset.bayView!;
         draw();
       }
     };
     const scaled = () =>
-      setWidth((Number(q('#original-width').value) * Number(q('#original-scale').value)) / s.target);
+      setWidth((Number(q('#original-width').value) * Number(q('#original-scale').value)) / s.target!);
     q('#original-width').oninput = q('#original-scale').oninput = scaled;
     q('#import-width').oninput = () => {
       if (pick && pick !== 'scale') {
@@ -424,7 +457,7 @@ const ImportBay = (() => {
       q('#import-width').disabled = true;
     }
     foot(
-      `${back() && !s.steps.find(x => x[0] === back())[1] ? `<button data-bay-go="${back()}">← ${STEPS[back()][0]}</button>` : ''}<button id="cancel-import">Cancel</button><span class="spacer"></span><button class="primary" id="place-import">${icon('check')}Add to sheet</button>`
+      `${back() && !s.steps.find(x => x[0] === back())![1] ? `<button data-bay-go="${back()}">← ${STEPS[back()!]![0]}</button>` : ''}<button id="cancel-import">Cancel</button><span class="spacer"></span><button class="primary" id="place-import">${icon('check')}Add to sheet</button>`
     );
     $('#place-import').onclick = () => {
       try {
@@ -436,9 +469,9 @@ const ImportBay = (() => {
           out.h = DM.number(out.w / (a.w / a.h), 0.1, 1000, 'Height');
           return out;
         });
-        finish({ arts: placed, referenceScale: s.target, copies: s.copies });
+        finish({ arts: placed, referenceScale: s.target!, copies: s.copies! });
       } catch (e) {
-        failure(e.message);
+        failure((e as Error).message);
       }
     };
     draw();
@@ -448,30 +481,30 @@ const ImportBay = (() => {
 
   // ---- Finishing: import resolves with what to place; editing hands the result to the sheet.
   function finish(value: Placed | Edited) {
-    const s = session;
+    const s = session!;
     session = null;
     s.prep?.dispose();
     s.trace?.dispose();
-    $('#dialog').removeEventListener('close', s.cancel);
+    $('#dialog').removeEventListener('close', s.cancel!);
     closeDialog();
     s.resolve(value);
   }
-  function apply(copy) {
-    const s = session;
+  function apply(copy: boolean) {
+    const s = session!;
     try {
       leave();
     } catch (e) {
-      failure(e.message);
+      failure((e as Error).message);
       return;
     }
-    const art = s.vector || s.image;
+    const art = (s.vector || s.image)!;
     if (JSON.stringify(art) === JSON.stringify(s.original)) {
       failure('Nothing has changed yet.');
       return;
     }
-    finish({ art, copy, traced: !!s.vector && !s.original.traceSource });
+    finish({ art, copy, traced: !!s.vector && !s.original!.traceSource });
   }
-  function start(state, first): Promise<any> {
+  function start(state: SessionStart, first: string): Promise<any> {
     return new Promise(resolve => {
       session = { ...state, resolve, visited: new Set(), step: null };
       session.cancel = () => {
@@ -489,16 +522,30 @@ const ImportBay = (() => {
   }
   document.addEventListener('click', e => {
     if (!session) return;
-    const b = e.target.closest('[data-bay-go],[data-bay-step]');
+    const b = (e.target as PageElement).closest('[data-bay-go],[data-bay-step]');
     if (b && !b.disabled && b.closest('#dialog')) go(b.dataset.bayGo || b.dataset.bayStep);
-    if (e.target.closest('#cancel-import')) closeDialog();
+    if ((e.target as PageElement).closest('#cancel-import')) closeDialog();
   });
 
-  const fileInfo = (name, lines) => `<b>${E(name)}</b>${lines.map(E).join('<br>')}`;
+  const fileInfo = (name: unknown, lines: unknown[]) => `<b>${E(name)}</b>${lines.map(E).join('<br>')}`;
   // Imports one file. Resolves with { arts, referenceScale, copies }, or null when cancelled.
-  function importArt({ art, name, sourceW, warning, pages, payload }): Promise<Placed | null> {
+  function importArt({
+    art,
+    name,
+    sourceW,
+    warning,
+    pages,
+    payload
+  }: {
+    art?: SheetItem | null;
+    name: string;
+    sourceW?: number;
+    warning?: string;
+    pages?: number;
+    payload?: Record<string, unknown> | null;
+  }): Promise<Placed | null> {
     const raster = art?.kind === 'image';
-    const steps = pages
+    const steps: [string, string][] = pages
       ? [
           ['pages', ''],
           ['size', '']
@@ -542,7 +589,7 @@ const ImportBay = (() => {
   // Opens an existing decal at Clean up or Image or vector. Resolves with { art, copy } or null.
   function edit(item: SheetItem, step: string): Promise<Edited | null> {
     const image = item.kind === 'image' ? item : null,
-      steps = [
+      steps: [string, string][] = [
         ['clean', image ? '' : 'Only for bitmaps; restore the image first'],
         ['trace', '']
       ];

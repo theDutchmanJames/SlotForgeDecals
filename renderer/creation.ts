@@ -74,9 +74,9 @@ var Creation = ((DM: DMApi) => {
   function at(root: SheetItem, path: number[]): SheetItem {
     let node = root;
     for (const n of path) {
-      if (node.kind !== 'group' || !Number.isInteger(n) || !node.children[n])
+      if (node.kind !== 'group' || !Number.isInteger(n) || !node.children![n])
         throw Error('This group element is no longer available.');
-      node = node.children[n];
+      node = node.children![n];
     }
     return node;
   }
@@ -113,7 +113,7 @@ var Creation = ((DM: DMApi) => {
         if (!path.length) throw Error('Edit the contents; resize the complete group on the sheet.');
         const next = DM.clone(draft);
         editable(next, unlock ? path.slice(0, -1) : path);
-        fn(at(next, path), at(next, path.slice(0, -1)), path.at(-1));
+        fn(at(next, path), at(next, path.slice(0, -1)), path.at(-1)!);
         const valid = DM.validateItem(next);
         if (JSON.stringify(valid) === JSON.stringify(draft)) return;
         undo.push(draft);
@@ -125,30 +125,30 @@ var Creation = ((DM: DMApi) => {
         const next = DM.clone(draft),
           parent = editable(next, path);
         if (parent.kind !== 'group') throw Error('Select a group.');
-        parent.children.push(DM.clone(item));
+        parent.children!.push(DM.clone(item));
         const valid = DM.validateItem(next);
         undo.push(draft);
         if (undo.length > 200) undo.shift();
         redo = [];
         draft = valid;
-        return parent.children.length - 1;
+        return parent.children!.length - 1;
       },
       remove(path: number[]) {
         this.change(path, (_i, parent, n) => {
-          if (parent.children.length === 1) throw Error('Keep at least one element in a group.');
-          parent.children.splice(n, 1);
+          if (parent.children!.length === 1) throw Error('Keep at least one element in a group.');
+          parent.children!.splice(n, 1);
         });
       },
       undo() {
         if (undo.length) {
           redo.push(draft);
-          draft = undo.pop();
+          draft = undo.pop()!;
         }
       },
       redo() {
         if (redo.length) {
           undo.push(draft);
-          draft = redo.pop();
+          draft = redo.pop()!;
         }
       }
     };

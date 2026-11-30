@@ -73,7 +73,7 @@ var ShapeTools = ((DM: DMApi) => {
       o.widths = Array.from({ length: o.count }, (_, n) =>
         DM.number(raw.widths?.[n] ?? o.stripeWidth, 0.001, 1000, 'Stripe ' + (n + 1) + ' width')
       );
-      o.h = o.widths.reduce((sum, w) => sum + w, 0) + (o.count - 1) * o.gapMm;
+      o.h = o.widths.reduce((sum: any, w: any) => sum + w, 0) + (o.count - 1) * o.gapMm;
       delete o.gap;
     }
     for (const key of ['w', 'h'])
@@ -81,7 +81,7 @@ var ShapeTools = ((DM: DMApi) => {
     for (const key of ['fill', 'fill2', 'stroke'])
       if (!/^#[a-f\d]{6}$/i.test(o[key]) && !(key === 'fill' && o[key] === 'none'))
         throw Error('Choose a valid colour.');
-    let points: number[][];
+    let points: number[][] | undefined;
     if (type === 'diamond')
       points = [
         [0.5, 0],
@@ -222,11 +222,11 @@ var ShapeTools = ((DM: DMApi) => {
     if (o.type === 'stripes') {
       const scale = source.h / source.baseH,
         children = source.children;
-      o.widths = Array.from({ length: o.count }, (_, n) => (children[n]?.h ?? children[0].h) * scale);
+      o.widths = Array.from({ length: o.count }, (_, n) => (children![n]?.h ?? children![0].h) * scale);
       o.stripeWidth = o.widths[0];
       o.gapMm =
         o.count > 1
-          ? Math.max(0, ((children[1]?.y ?? 0) - children[0].y - children[0].h) * scale)
+          ? Math.max(0, ((children![1]?.y ?? 0) - children![0].y - children![0].h) * scale)
           : (o.gapMm ?? 1);
     }
     return o;

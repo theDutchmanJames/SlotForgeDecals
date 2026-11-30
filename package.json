@@ -25,7 +25,7 @@
     "test:package": "npm run build && node scripts/package-smoke.cjs",
     "coverage": "npm run build && node scripts/coverage.cjs",
     "monkey": "npm run build && node tests/monkey.cjs",
-    "typecheck": "tsc -p renderer/tsconfig.json && tsc -p src/tsconfig.json"
+    "typecheck": "tsc -p renderer/tsconfig.json && tsc -p renderer/tsconfig.worker.json && tsc -p src/tsconfig.json"
   },
   "dependencies": {
     "mupdf": "1.28.1"
@@ -66,7 +66,7 @@
       "NOTICE",
       "THIRD-PARTY-NOTICES.txt",
       "vendor/paper/**/*",
-      "!**/tsconfig.json",
+      "!**/tsconfig*.json",
       "!src/*.cts",
       "!renderer/*.ts"
     ],

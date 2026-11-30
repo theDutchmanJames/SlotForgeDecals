@@ -3,7 +3,7 @@
    lies over the original with a line to drag across, so both are seen in one place. */
 var ImagePrepUI = {
   // host: the bay's step area. hooks.change(result) runs whenever a usable result appears or goes.
-  mount(host: Element, item: SheetItem, hooks: { change?: (result: unknown) => void } = {}) {
+  mount(host: Element, item: SheetItem, hooks: { change?: (result: SheetItem | null) => void } = {}) {
     const source = ImagePrep.source(item);
     if (item.kind !== 'image' || !source.src) throw Error('Select a PNG, JPEG or WebP image to prepare.');
     if (source.pixelsW * source.pixelsH > ImagePrep.MAX_PIXELS)
@@ -34,31 +34,31 @@ var ImagePrepUI = {
       .join(
         ''
       )}</div></details><p id="prep-status" class="bay-quality" role="status" aria-live="polite">Preparing locally…</p><div class="row"><button id="prep-reset" class="ghost">Reset</button><button id="prep-update">Update preview</button></div><p class="hint">Only background connected to the edges goes; enclosed areas of the same colour stay. Best for plain backgrounds, not photos. The original is kept.</p><p class="dialog-error bay-error" role="alert"></p></aside>`;
-    const q = s => host.querySelector(s),
+    const q = (s: string) => host.querySelector(s) as PageElement,
       svg = q('#prep-original'),
       canvas = document.createElement('canvas');
-    let worker = null,
-      timer = null,
-      auto = null,
-      result = null,
+    let worker: Worker | null = null,
+      timer: number | null | undefined = null,
+      auto: number | null | undefined = null,
+      result: SheetItem | null = null,
       sequence = 0,
       disposed = false,
       loaded = false,
       picking = false,
-      cropDrag = null;
+      cropDrag: { id: any; start: any; moved: any; before?: { [k: string]: number } } | null = null;
     const error = (text?: string) => (q('.bay-error').textContent = text || '');
     const changed = () => hooks.change?.(result);
     const stop = () => {
       worker?.terminate();
       worker = null;
-      clearTimeout(timer);
+      clearTimeout(timer!);
     };
     const dispose = () => {
       if (disposed) return;
       disposed = true;
       sequence++;
       stop();
-      clearTimeout(auto);
+      clearTimeout(auto!);
       canvas.width = canvas.height = 1;
       document.removeEventListener('keydown', cancelCrop, true);
     };
@@ -75,7 +75,7 @@ var ImagePrepUI = {
         W,
         H
       );
-    const setCrop = r => {
+    const setCrop = (r: { [x: string]: any; x?: number; y?: number; w?: number; h?: number }) => {
       for (const key of ['x', 'y', 'w', 'h']) q('#prep-' + key).value = r[key];
       drawCrop();
     };
@@ -83,13 +83,13 @@ var ImagePrepUI = {
     function drawWipe() {
       const at = Number(q('#prep-wipe').value) / 100,
         img = q('#prep-preview');
-      q('#prep-left-rect').setAttribute('width', result ? at * W : W);
+      q('#prep-left-rect').setAttribute('width', String(result ? at * W : W));
       q('.prep-line').style.left = at * 100 + '%';
       q('.prep-line').hidden = !result;
       if (!result) return;
       const c = result.imageEdits?.crop || crop(),
         cut = Math.max(0, Math.min(1, (at * W - c.x) / c.w));
-      Object.assign(img.style, {
+      Object.assign(img!.style, {
         left: (c.x / W) * 100 + '%',
         top: (c.y / H) * 100 + '%',
         width: (c.w / W) * 100 + '%',
@@ -101,7 +101,10 @@ var ImagePrepUI = {
       try {
         const r = ImagePrep.cropRect(crop(), W, H);
         for (const key of ['x', 'y', 'width', 'height'])
-          q('#prep-crop-box').setAttribute(key, r[{ width: 'w', height: 'h' }[key] || key]);
+          q('#prep-crop-box').setAttribute(
+            key,
+            String(r[(({ width: 'w', height: 'h' } as Record<string, string>)[key] || key) as keyof Box])
+          );
         q('#prep-shade').setAttribute('d', `M0 0H${W}V${H}H0Z M${r.x} ${r.y}h${r.w}v${r.h}h${-r.w}Z`);
       } catch {
         /* Invalid coordinates are explained when updating the preview. */
@@ -117,25 +120,26 @@ var ImagePrepUI = {
       drawCrop();
       drawWipe();
       changed();
-      clearTimeout(auto);
+      clearTimeout(auto!);
       auto = setTimeout(() => update(), 650);
     }
-    const point = e => {
-      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const point = (e: PointerEvent) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg!.getScreenCTM()!.inverse());
       return { x: Math.max(0, Math.min(W, p.x)), y: Math.max(0, Math.min(H, p.y)) };
     };
-    const pixelAt = (x, y) =>
+    const pixelAt = (x: number, y: number) =>
       canvas
-        .getContext('2d', { willReadFrequently: true })
+        .getContext('2d', { willReadFrequently: true })!
         .getImageData(Math.min(W - 1, Math.floor(x)), Math.min(H - 1, Math.floor(y)), 1, 1).data;
-    const hex = px => '#' + [...px.slice(0, 3)].map(c => c.toString(16).padStart(2, '0')).join('');
-    function setPicking(on) {
+    const hex = (px: string | any[] | ImageDataArray) =>
+      '#' + [...px.slice(0, 3)].map(c => c.toString(16).padStart(2, '0')).join('');
+    function setPicking(on: boolean) {
       picking = on;
       q('#prep-pick').setAttribute('aria-pressed', String(on));
       q('#prep-mode-crop').setAttribute('aria-pressed', String(!on));
       q('.prep-stack').classList.toggle('picking', on);
     }
-    svg.onpointerdown = e => {
+    svg!.onpointerdown = (e: PointerEvent) => {
       if (e.button !== 0 || !loaded) return;
       e.preventDefault();
       if (picking) {
@@ -153,9 +157,9 @@ var ImagePrepUI = {
         return;
       }
       cropDrag = { start: point(e), before: crop(), id: e.pointerId, moved: false };
-      svg.setPointerCapture(e.pointerId);
+      svg!.setPointerCapture(e.pointerId);
     };
-    svg.onpointermove = e => {
+    svg!.onpointermove = (e: PointerEvent) => {
       if (!cropDrag || e.pointerId !== cropDrag.id) return;
       const p = point(e),
         start = cropDrag.start;
@@ -171,22 +175,22 @@ var ImagePrepUI = {
       });
       invalidate();
     };
-    function finishCrop(cancel) {
+    function finishCrop(cancel: boolean) {
       if (!cropDrag) return;
       const d = cropDrag;
       cropDrag = null;
       if (cancel) {
-        setCrop(d.before);
+        setCrop(d.before!);
         invalidate();
       }
-      if (svg.hasPointerCapture(d.id)) svg.releasePointerCapture(d.id);
+      if (svg!.hasPointerCapture(d.id)) svg!.releasePointerCapture(d.id);
     }
-    svg.onpointerup = () => finishCrop(false);
-    svg.onpointercancel = () => finishCrop(true);
-    svg.onlostpointercapture = () => {
+    svg!.onpointerup = () => finishCrop(false);
+    svg!.onpointercancel = () => finishCrop(true);
+    svg!.onlostpointercapture = () => {
       if (cropDrag) finishCrop(true);
     };
-    function cancelCrop(e) {
+    function cancelCrop(e: { key: string; preventDefault: () => void; stopPropagation: () => void }) {
       if (e.key === 'Escape' && cropDrag) {
         e.preventDefault();
         e.stopPropagation();
@@ -224,7 +228,7 @@ var ImagePrepUI = {
     };
     q('#prep-mode-crop').onclick = () => setPicking(false);
     q('#prep-pick').onclick = () => setPicking(!picking);
-    const failed = message => {
+    const failed = (message: string | undefined) => {
       stop();
       result = null;
       error(message);
@@ -234,7 +238,7 @@ var ImagePrepUI = {
       changed();
     };
     async function update(trim = false) {
-      clearTimeout(auto);
+      clearTimeout(auto!);
       if (!loaded || disposed) return;
       stop();
       const token = ++sequence;
@@ -245,7 +249,7 @@ var ImagePrepUI = {
       q('#prep-status').textContent = 'Preparing locally at full resolution…';
       try {
         const settings = { ...options(), trim },
-          pixels = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H);
+          pixels = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, H);
         worker = new Worker('image-prep-worker.js');
         worker.onerror = e => {
           e.preventDefault();
@@ -264,7 +268,7 @@ var ImagePrepUI = {
             out.width = next.width;
             out.height = next.height;
             out
-              .getContext('2d')
+              .getContext('2d')!
               .putImageData(new ImageData(new Uint8ClampedArray(next.buffer), next.width, next.height), 0, 0);
             const src = out.toDataURL('image/png');
             out.width = out.height = 1;
@@ -283,7 +287,7 @@ var ImagePrepUI = {
             drawWipe();
             changed();
           } catch (err) {
-            failed(err.message);
+            failed((err as Error).message);
           }
         };
         timer = setTimeout(() => {
@@ -295,7 +299,7 @@ var ImagePrepUI = {
           [pixels.data.buffer]
         );
       } catch (err) {
-        if (!disposed && token === sequence) failed(err.message);
+        if (!disposed && token === sequence) failed((err as Error).message);
       }
     }
     q('#prep-update').onclick = () => update();
@@ -311,7 +315,7 @@ var ImagePrepUI = {
           throw Error('Original pixel dimensions do not match the image. Reimport it before preparing.');
         canvas.width = W;
         canvas.height = H;
-        canvas.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0);
+        canvas.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0);
         loaded = true;
         // A plain colour in all four corners is very likely the background: offer to remove it.
         const corners = [pixelAt(0, 0), pixelAt(W - 1, 0), pixelAt(0, H - 1), pixelAt(W - 1, H - 1)];
