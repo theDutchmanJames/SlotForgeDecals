@@ -21,6 +21,15 @@ let win: InstanceType<typeof BrowserWindow>,
   allowClose = false;
 app.setName('SlotForge Decals');
 if (process.env.SLOTFORGE_TEST_PROFILE) app.setPath('userData', process.env.SLOTFORGE_TEST_PROFILE);
+// A test copy draws its window far off-screen, so a test run doesn't flash windows on the screen.
+// Chromium stops drawing a window that nobody can see; these switches keep it drawing, so
+// screenshots and clicks work as before. SLOTFORGE_TEST_VISIBLE=1 shows the window to watch a test.
+const offscreen = !!process.env.SLOTFORGE_TEST_PROFILE && process.env.SLOTFORGE_TEST_VISIBLE !== '1';
+if (offscreen) {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => {
@@ -39,11 +48,13 @@ else {
       title: 'SlotForge Decals',
       icon: path.join(__dirname, '../assets/icon.png'),
       show: !process.env.SLOTFORGE_TEST_PROFILE,
+      ...(offscreen ? { x: -20000, y: -20000 } : {}),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: true
+        sandbox: true,
+        backgroundThrottling: !offscreen
       }
     });
     win.setMenu(null);

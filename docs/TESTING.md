@@ -1,5 +1,9 @@
 # Verification record
 
+## Test windows off-screen — 30 November 2026
+
+A copy of Decals started for a test (with `SLOTFORGE_TEST_PROFILE`) opens its window at −20000, −20000, outside every screen, so a test run no longer flashes windows across the desktop. Chromium normally stops drawing a window nobody can see; `src/main.cts` turns that off for test copies (native window occlusion, background throttling and renderer backgrounding), so screenshots, clicks and timers behave as before. Set `SLOTFORGE_TEST_VISIBLE=1` to see the windows while watching a test. Your own copy of Decals is never affected: it doesn't start with a test profile.
+
 ## Coverage, random-sequence, crash and random-click tests — 22 November 2026
 
 Four kinds of deeper tests, beside the normal suites:
