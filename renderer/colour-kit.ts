@@ -182,8 +182,10 @@ const ColourKit = (() => {
     document.addEventListener(
       'change',
       e => {
-        if ((e.target as PageElement).matches?.('input[type="color"]'))
-          provider.remember(normal((e.target as PageElement).value)!);
+        if (!(e.target as PageElement).matches?.('input[type="color"]')) return;
+        // A colour input always holds a hex colour; anything else is not worth remembering.
+        const colour = normal((e.target as PageElement).value);
+        if (colour) provider.remember(colour);
       },
       true
     );

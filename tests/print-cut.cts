@@ -155,12 +155,30 @@ async function main() {
     const pdfSize = (await fs.stat(path.join(exportsDir, pdfs[0]))).size;
     console.log(`✔ PDF with cut lines: ${pdfs[0]} (${Math.round(pdfSize / 1024)} KB)`);
     await shot('after-export');
+    // A picture too large for the memory: the browser hands toBlob nothing. The export says so
+    // plainly instead of failing on a missing picture.
+    const tooLarge = await page.evaluate(async () => {
+      const toBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback: BlobCallback) {
+        callback(null);
+      };
+      try {
+        await CutterExport.build(DM.clone(Studio.project), 'silhouette');
+        return 'no error';
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        HTMLCanvasElement.prototype.toBlob = toBlob;
+      }
+    });
+    assert.match(tooLarge, /couldn't be made: there wasn't enough memory/);
+    console.log('✔ picture too large: ' + tooLarge);
     assert.deepEqual(errors, []);
     console.log(
       JSON.stringify({
         run,
         checks:
-          'cut preview, rect mode + undo, per-decal override, Silhouette/Cricut/ScanNCut packages (DPI, mm sizes, DXF, SVG), PDF cut lines',
+          'cut preview, rect mode + undo, per-decal override, Silhouette/Cricut/ScanNCut packages (DPI, mm sizes, DXF, SVG), PDF cut lines, picture too large',
         errors
       })
     );

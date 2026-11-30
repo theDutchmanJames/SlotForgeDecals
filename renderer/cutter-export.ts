@@ -210,8 +210,13 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
       ctx!.fillRect(0, 0, wPx, hPx);
     }
     ctx!.drawImage(img, 0, 0, wPx, hPx);
-    const blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve as BlobCallback, 'image/png'));
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
     canvas.width = canvas.height = 1;
+    // The browser gives no picture when the canvas is too large for the memory it has.
+    if (!blob)
+      throw Error(
+        `A ${wPx} × ${hPx} px picture for the cutter files couldn't be made: there wasn't enough memory. Close other apps and try again.`
+      );
     return withDPI(new Uint8Array(await blob.arrayBuffer()));
   }
   // Only the fonts the drawn decals use; every sheet font made each decal file megabytes larger.
