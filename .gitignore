@@ -50,6 +50,7 @@ renderer/art.js
 renderer/settings-page.js
 renderer/make-tools.js
 renderer/app.js
+renderer/update-ui.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs
@@ -61,3 +62,4 @@ src/projects.cjs
 src/sqlite-store.cjs
 src/sqlite-worker.cjs
 src/white-pdf.cjs
+src/update-check.cjs

@@ -1460,7 +1460,7 @@ async function exportPDF(proof = false, confirmed = false) {
     busy = false;
   }
 }
-// The update window and Settings → Updates (update-ui.js, from SlotForge Circuit). Its section is
+// The update window and Settings → Updates (update-ui.ts, which started out in SlotForge Circuit). Its section is
 // made once and moved into Settings each time Settings opens.
 let updateCard = null;
 function startUpdates() {

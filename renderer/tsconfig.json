@@ -47,6 +47,7 @@
     "art.js",
     "settings-page.js",
     "make-tools.js",
-    "app.js"
+    "app.js",
+    "update-ui.js"
   ]
 }

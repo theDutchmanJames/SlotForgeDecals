@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const U = require('../src/update-check.cjs');
 
-const HOME = 'https://github.com/theDutchmanJames/SlotForgeCircuit';
-const REPO = 'theDutchmanJames/SlotForgeCircuit';
+const HOME = 'https://github.com/theDutchmanJames/SlotForgeDecals';
+const REPO = 'theDutchmanJames/SlotForgeDecals';
 
 function answer(body, status = 200) {
   return {
@@ -25,7 +25,7 @@ const files = tag => {
     'linux-x86_64.AppImage',
     'linux-amd64.deb'
   ].map((end, i) => ({
-    name: `SlotForgeCircuit-${v}-${end}`,
+    name: `SlotForgeDecals-${v}-${end}`,
     size: 1000 + i,
     digest: `sha256:${'a'.repeat(64)}`
   }));
@@ -87,7 +87,7 @@ test('finds a newer release and asks GitHub only for the latest release', async 
   const s = await f.u.check();
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].url, `https://api.github.com/repos/${REPO}/releases/latest`);
-  assert.equal(f.calls[0].init.headers['User-Agent'], 'SlotForge-Circuit/1.6.0');
+  assert.equal(f.calls[0].init.headers['User-Agent'], 'SlotForge-Decals/1.6.0');
   assert.equal(s.latest.version, '1.7.0');
   assert.equal(s.checking, false, 'the returned status is final');
   assert.equal(s.notify, true);
@@ -108,7 +108,7 @@ test('same or older release: up to date, no notice', async t => {
   }
 });
 
-test('after updating Circuit the stored newer release no longer shows', async t => {
+test('after updating Decals the stored newer release no longer shows', async t => {
   const f = fixture(t);
   await f.u.check();
   const updated = new U.UpdateCheck({
@@ -218,7 +218,7 @@ test('the pop-up waits until the file for this copy is attached to the release',
   assert.equal(s.notify, false);
   assets = files('v1.7.0');
   s = await f.u.check();
-  assert.equal(s.latest.file.name, 'SlotForgeCircuit-1.7.0-mac-universal.dmg');
+  assert.equal(s.latest.file.name, 'SlotForgeDecals-1.7.0-mac-universal.dmg');
   assert.equal(s.notify, true);
 });
 
@@ -233,7 +233,7 @@ test('Skip stays quiet if the newest release is withdrawn and an older one becom
   assert.equal(s.notify, false);
 });
 
-test('a missing or odd homepage never stops Circuit from opening', async t => {
+test('a missing or odd homepage never stops Decals from opening', async t => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const u = new U.UpdateCheck({
@@ -304,9 +304,9 @@ test("What's new: only that section of the release notes, as a few plain lines",
   assert.ok(U.whatsNew("## What's new\n- " + 'y'.repeat(2000))[0].text.length <= 280, 'long lines are cut');
 });
 
-test('the download is the file for this copy of Circuit', () => {
+test('the download is the file for this copy of Decals', () => {
   const r = U.release(latest('v1.7.0'));
-  const pick = edition => U.fileFor(r, edition)?.name.replace('SlotForgeCircuit-1.7.0-', '');
+  const pick = edition => U.fileFor(r, edition)?.name.replace('SlotForgeDecals-1.7.0-', '');
   assert.equal(pick({ platform: 'win32', arch: 'x64' }), 'Setup-x64.exe');
   assert.equal(pick({ platform: 'win32', arch: 'x64', portable: true }), 'Portable-x64.exe');
   assert.equal(pick({ platform: 'darwin', arch: 'arm64' }), 'mac-universal.dmg');
@@ -317,16 +317,16 @@ test('the download is the file for this copy of Circuit', () => {
   const odd = U.release(
     latest('v1.7.0', {
       assets: [
-        { name: '../SlotForgeCircuit-1.7.0-Setup-x64.exe', size: 5 },
-        { name: 'SlotForgeCircuit-1.6.0-Setup-x64.exe', size: 5 },
-        { name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', size: -1 }
+        { name: '../SlotForgeDecals-1.7.0-Setup-x64.exe', size: 5 },
+        { name: 'SlotForgeDecals-1.6.0-Setup-x64.exe', size: 5 },
+        { name: 'SlotForgeDecals-1.7.0-Setup-x64.exe', size: -1 }
       ]
     })
   );
   assert.deepEqual(odd.assets, []);
   assert.equal(
-    U.fileUrl(REPO, 'v1.7.0', 'SlotForgeCircuit-1.7.0-Setup-x64.exe'),
-    `${HOME}/releases/download/v1.7.0/SlotForgeCircuit-1.7.0-Setup-x64.exe`
+    U.fileUrl(REPO, 'v1.7.0', 'SlotForgeDecals-1.7.0-Setup-x64.exe'),
+    `${HOME}/releases/download/v1.7.0/SlotForgeDecals-1.7.0-Setup-x64.exe`
   );
 });
 
@@ -347,7 +347,7 @@ test('Download saves the checked file in Downloads and nowhere else', async t =>
   const bytes = Buffer.from('circuit installer');
   const release = latest('v1.7.0', {
     assets: [
-      { name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', size: bytes.length, digest: `sha256:${sha(bytes)}` }
+      { name: 'SlotForgeDecals-1.7.0-Setup-x64.exe', size: bytes.length, digest: `sha256:${sha(bytes)}` }
     ]
   });
   const f = fixture(t, {
@@ -355,13 +355,13 @@ test('Download saves the checked file in Downloads and nowhere else', async t =>
   });
   await f.u.check();
   const s = await f.u.startDownload();
-  assert.equal(f.calls[1].url, `${HOME}/releases/download/v1.7.0/SlotForgeCircuit-1.7.0-Setup-x64.exe`);
+  assert.equal(f.calls[1].url, `${HOME}/releases/download/v1.7.0/SlotForgeDecals-1.7.0-Setup-x64.exe`);
   assert.equal(s.download.state, 'done');
-  const saved = path.join(f.profile, 'Downloads', 'SlotForgeCircuit-1.7.0-Setup-x64.exe');
+  const saved = path.join(f.profile, 'Downloads', 'SlotForgeDecals-1.7.0-Setup-x64.exe');
   assert.equal(f.u.downloadedFile(), saved);
   assert.deepEqual(fs.readFileSync(saved), bytes);
   assert.deepEqual(fs.readdirSync(path.join(f.profile, 'Downloads')), [
-    'SlotForgeCircuit-1.7.0-Setup-x64.exe'
+    'SlotForgeDecals-1.7.0-Setup-x64.exe'
   ]);
 });
 
@@ -373,7 +373,7 @@ test('a download that does not match the release is removed', async t => {
     [{ size: 4 }, /larger/]
   ]) {
     const release = latest('v1.7.0', {
-      assets: [{ name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', ...asset }]
+      assets: [{ name: 'SlotForgeDecals-1.7.0-Setup-x64.exe', ...asset }]
     });
     const f = fixture(t, {
       reply: url => (url.includes('/releases/download/') ? stream(bytes) : answer(release))
@@ -424,7 +424,7 @@ test("What's new and the files are remembered, and checked again when read back"
   await f.u.check();
   const again = f.make().status();
   assert.deepEqual(again.latest.notes, [{ title: 'Lanes', text: 'more cars' }]);
-  assert.equal(again.latest.file.name, 'SlotForgeCircuit-1.7.0-Setup-x64.exe');
+  assert.equal(again.latest.file.name, 'SlotForgeDecals-1.7.0-Setup-x64.exe');
   const file = path.join(f.profile, 'update-check.json');
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   saved.latest.assets = [{ name: '../../evil.exe', size: 5 }];
@@ -454,7 +454,7 @@ test('another SlotForge app uses the same code with its own names', async t => {
         draft: false,
         prerelease: false,
         assets: [
-          { name: 'SlotForgeCircuit-2.4.0-Portable-x64.exe', size: 9 },
+          { name: 'SlotForgeDecals-2.4.0-Portable-x64.exe', size: 9 },
           { name: 'SlotForgeTiming-2.4.0-Portable-x64.exe', size: 9 }
         ]
       });

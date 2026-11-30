@@ -1,19 +1,19 @@
-// "A new version is available" in the desktop app. Circuit checks once when it starts; when a
+// "A new version is available" in the desktop app. Decals checks once when it starts; when a
 // newer version is published, a window shows it with the short What's new of the release, and
 // Skip or Download. Download saves the file that matches this copy (installer or portable app,
 // disk image, AppImage or .deb) in the Downloads folder; people install it themselves.
 // Settings → Updates shows the versions, has Check now and turns the check at start off.
-// The browser edition has no update check, so this does nothing there.
-(function (root) {
+// The browser edition has no update check, so this does nothing there. The code started out in
+// SlotForge Circuit; Decals now keeps its own copy (with src/update-check.cts).
+var UpdateUI = (() => {
   'use strict';
-  const desktop = root.desktop; // Decals exposes its preload as window.desktop
+  const desktop = window.desktop; // the preload bridge (src/preload.cjs)
   let state = null;
   let card = null;
-  /** @type {(text: string, error?: boolean) => void} */
-  let say = () => {};
+  let say: (text: string, error?: boolean) => void = () => {};
   let loading = null;
-  let app = 'Circuit'; // the app's name in the words below
-  let kept = 'your tracks stay where they are'; // what an update keeps
+  let app = 'Decals'; // the app's name in the words below
+  let kept = 'your sheets and decals stay where they are'; // what an update keeps
   const dismissed = new Set(); // versions closed this session (they come back at the next start)
 
   const el = (tag, props = {}, children = []) => {
@@ -28,7 +28,7 @@
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
       : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-  async function call(action, payload) {
+  async function call(action: string, payload?: unknown) {
     const answer = await desktop.updateCheck(action, payload);
     if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
     return answer.value;
@@ -54,7 +54,7 @@
 
   // ---------------------------------------------------------------- the window
 
-  const dialog = () => /** @type {HTMLDialogElement} */ (document.getElementById('update-dialog'));
+  const dialog = () => document.getElementById('update-dialog') as HTMLDialogElement;
 
   function ensureDialog() {
     let d = dialog();
@@ -118,7 +118,7 @@
     }
     d.dataset.rendered = key;
 
-    const button = (text, className, onclick, id) => {
+    const button = (text: string, className: string, onclick: () => void, id?: string) => {
       const b = el('button', { type: 'button', className, textContent: text, onclick });
       if (id) b.id = id;
       return b;
@@ -382,9 +382,20 @@
     );
   }
 
-  // appName: the app's name in the window ("Circuit"); keeps: what an update leaves alone.
-  /** @param {{ settings?: any, before?: any, say?: (text: string, error?: boolean) => void, appName?: string, keeps?: string }} [options] */
-  function start({ settings, before, say: message, appName, keeps } = {}) {
+  // appName: the app's name in the window ("Decals"); keeps: what an update leaves alone.
+  function start({
+    settings,
+    before,
+    say: message,
+    appName,
+    keeps
+  }: {
+    settings?: any;
+    before?: any;
+    say?: (text: string, error?: boolean) => void;
+    appName?: string;
+    keeps?: string;
+  } = {}) {
     if (!desktop?.updateCheck) return;
     say = message || say;
     app = appName || app;
@@ -402,5 +413,5 @@
     load();
   }
 
-  root.UpdateUI = { start };
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+  return { start };
+})();

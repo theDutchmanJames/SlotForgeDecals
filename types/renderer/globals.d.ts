@@ -10,7 +10,6 @@ type CutlinesApi = typeof Cutlines;
 /** CommonJS, for the files the desktop side and tests also require. */
 declare var module: any;
 declare function require(id: string): any;
-declare var UpdateUI: typeof import('../../renderer/update-ui.js');
 
 /**
  * The app's own preferences (app.ts `settings`), saved with the workspace. Every field is optional:

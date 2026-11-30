@@ -63,7 +63,7 @@ else {
       version: app.getVersion(),
       startOnWorkshop: !process.env.SLOTFORGE_TEST_PROFILE || !!process.env.SLOTFORGE_TEST_WORKSHOP
     }));
-    // "A new version is available" (from SlotForge Circuit, docs/update-check-handoff.md): installed
+    // "A new version is available" (update-check.cts, which started out in SlotForge Circuit): installed
     // and portable apps ask GitHub once, 5 seconds after starting; a newer version opens a window with
     // What's new, Skip and Download. Development copies only check when asked in Settings.
     // Test runs never reach GitHub: they may point it at a local server (SLOTFORGE_UPDATE_API).

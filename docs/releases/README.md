@@ -29,6 +29,6 @@ The update window also needs the download for each copy attached to the release 
 release workflows attach them all; a copy whose file is not attached yet (macOS and Linux follow a
 little later) is told about the new version once it is there.
 
-The update check itself comes from SlotForge Circuit (`docs/update-check-handoff.md` there):
-`src/update-check.cjs`, `renderer/update-ui.js` and `renderer/update-window.css` are Circuit's files,
-except that `update-ui.js` reads `window.desktop`, which is what Decals' preload exposes.
+The update check started out in SlotForge Circuit (`docs/update-check-handoff.md` there). Decals now
+keeps its own copy, `src/update-check.cts`, `renderer/update-ui.ts` and `renderer/update-window.css`,
+with Decals' names as the defaults. A fix made in Circuit's copy has to be carried over by hand.
