@@ -1,5 +1,16 @@
 # Verification record
 
+## Review of the TypeScript move — 30 November 2026
+
+The JavaScript that runs now (built from the `.ts` and `.cts` files) was compared with the JavaScript of 0.4.0 (`c9e0007`, before the move): both were reprinted by TypeScript's printer without comments, so only real code changes remained, about 280 lines in 43 files. Every one was read: the UMD wrappers became globals (`var DM = …`), `window.X = …` became top-level `var X`, the undo stack `history` became `undoSteps` everywhere, numbers written into the page go through `String()`, the desktop files say `module.exports = api` and some gained `'use strict'`, and the update check's defaults are Decals' names. None changes what the app does.
+
+The same 18 screens (Workshop, editor with its tabs, a selected decal and the light theme, Car page, Decal Library, Print & share, Settings, Help, a decision window) were captured from both versions and compared pixel by pixel: identical, apart from the order of decals imported together, which also changed between two runs of 0.4.0 itself.
+
+Fixed:
+
+- `Start SlotForge Decals.cmd` started Electron without building, so it ran stale (or missing) JavaScript after a `.ts` file changed. It now builds first, with Electron's own Node.
+- Decals imported together (the example sheet's starter decals) each got their own "now" as they were written, so their order in the library was random. One import now has one time, and equal times sort by name, then key (`tests/catalog.test.cjs`).
+
 ## Test windows off-screen — 30 November 2026
 
 A copy of Decals started for a test (with `SLOTFORGE_TEST_PROFILE`) opens its window at −20000, −20000, outside every screen, so a test run no longer flashes windows across the desktop. Chromium normally stops drawing a window nobody can see; `src/main.cts` turns that off for test copies (native window occlusion, background throttling and renderer backgrounding), so screenshots, clicks and timers behave as before. Set `SLOTFORGE_TEST_VISIBLE=1` to see the windows while watching a test. Your own copy of Decals is never affected: it doesn't start with a test profile.

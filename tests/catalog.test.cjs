@@ -339,3 +339,19 @@ test('decal shelves: tags, favourites and recent use survive saves, and sheets u
   );
   assert.deepEqual(run('catalog-used-on', { id: 'decal-3' }), []);
 });
+test('decals imported together share one added time and list in name order, every time', t => {
+  const { run } = fixture(t);
+  run('catalog-import', {
+    decals: ['Zulu stripe', 'Alpha roundel', 'Mike number', 'Bravo badge'].map((name, n) => ({
+      ...decal(n),
+      name
+    })),
+    fonts: []
+  });
+  const entries = run('catalog-query', { sort: 'added' }).entries;
+  assert.equal(new Set(entries.map(e => e.added)).size, 1, 'one import, one moment');
+  assert.deepEqual(
+    entries.map(e => e.name),
+    ['Alpha roundel', 'Bravo badge', 'Mike number', 'Zulu stripe']
+  );
+});

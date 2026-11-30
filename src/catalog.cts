@@ -273,6 +273,8 @@ function query(db: DB, args: any = {}) {
     used: "json_extract(metadata,'$.used') DESC"
   };
   if (!fields[sort]) throw Error('Invalid library order.');
+  // Records with the same value (decals imported together share one added time) follow their
+  // names, then their keys, so they keep one order instead of a random one.
   // Deleted sheets are history entries marked as deleted whose sheet was not saved again since.
   const params = [scope === 'deleted' ? 'history' : scope],
     where = ['scope=?'];
@@ -326,7 +328,7 @@ function query(db: DB, args: any = {}) {
     total = db.prepare('SELECT count(*) n FROM records WHERE ' + clause).get(...params)!.n;
   const rows = db
     .prepare(
-      `SELECT key,scope,metadata,revision,document FROM records WHERE ${clause} ORDER BY ${fields[sort]},key ASC LIMIT ? OFFSET ?`
+      `SELECT key,scope,metadata,revision,document FROM records WHERE ${clause} ORDER BY ${fields[sort]},json_extract(metadata,'$.sortName') ASC,key ASC LIMIT ? OFFSET ?`
     )
     .all(...params, limit, offset);
   return {
@@ -384,9 +386,11 @@ function importDecals(db: DB, args: any) {
   return S.transaction(db, () => {
     if (count(db) + valid.library.length > DM.LIMITS.library)
       throw Error('The library limit is 10,000 decals. Remove saved decals before importing this pack.');
+    // One import, one moment: they then sort by name among themselves, not by how fast each was written.
+    const now = new Date().toISOString();
     return valid.library.map(d => {
       d.id = crypto.randomUUID();
-      d.added = d.updated = new Date().toISOString();
+      d.added = d.updated = now;
       return rowMeta(db, writeDecal(db, { decal: d, fonts: DM.fontsFor([d.art], valid.libraryFonts) }));
     });
   });
