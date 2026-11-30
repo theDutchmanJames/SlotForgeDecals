@@ -34,6 +34,11 @@
     "creation-ui.js",
     "vector-edit-ui.js",
     "library-ui.js",
-    "image-prep-ui.js"
+    "image-prep-ui.js",
+    "print-page.js",
+    "collection-ui.js",
+    "workshop-ui.js",
+    "trace-ui.js",
+    "layout-ui.js"
   ]
 }

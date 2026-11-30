@@ -4,8 +4,19 @@
 // exact numbers and a preview before anything changes. Changes go through mutate(), one undo step each.
 const LayoutTab = (() => {
   const SECTIONS = ['align', 'repeat', 'pages', 'pack'];
-  /** @type {{ to: LayoutAlignTo, axis: LayoutAxis, gap: number | null, rows: number, columns: number, gapX: number | null, gapY: number | null, scope: LayoutScope, order: LayoutOrder, pairs: boolean }} */
-  const state = {
+  const state: {
+    to: LayoutAlignTo;
+    axis: LayoutAxis;
+    /** Spacing between decals; null until set, which means the sheet's cutting gap. */
+    gap: number | null;
+    rows: number;
+    columns: number;
+    gapX: number | null;
+    gapY: number | null;
+    scope: LayoutScope;
+    order: LayoutOrder;
+    pairs: boolean;
+  } = {
     to: 'selection',
     axis: 'x',
     gap: null, // spacing between decals; starts at the sheet's cutting gap
@@ -306,7 +317,8 @@ const LayoutTab = (() => {
       `<g id="layout-ghosts" pointer-events="none">${cells.join('')}</g>`
     );
   }
-  const act = (fn, message) => {
+  /** Runs a layout change; a message shows as a notice with Undo. */
+  const act = (fn: () => void, message?: string) => {
     try {
       fn();
       if (message) toast(message, false, { undo: true });
@@ -329,17 +341,17 @@ const LayoutTab = (() => {
       return render();
     }
     if (b.dataset.alignTo) {
-      state.to = /** @type {LayoutAlignTo} */ (b.dataset.alignTo);
+      state.to = b.dataset.alignTo as LayoutAlignTo;
       builtKey = '';
       return render();
     }
     if (b.dataset.spaceAxis) {
-      state.axis = /** @type {LayoutAxis} */ (b.dataset.spaceAxis);
+      state.axis = b.dataset.spaceAxis as LayoutAxis;
       builtKey = '';
       return render();
     }
     if (b.dataset.packScope) {
-      state.scope = /** @type {LayoutScope} */ (b.dataset.packScope);
+      state.scope = b.dataset.packScope as LayoutScope;
       builtKey = '';
       return render();
     }
@@ -350,9 +362,11 @@ const LayoutTab = (() => {
       return window.render(); // the editor's render: the sheet, not only this tab
     }
     if (b.dataset.layoutOperation) {
-      const [operation, axis, edge] = /** @type {[string, LayoutAxis, LayoutEdge]} */ (
-        b.dataset.layoutOperation.split('-')
-      );
+      const [operation, axis, edge] = b.dataset.layoutOperation.split('-') as [
+        string,
+        LayoutAxis,
+        LayoutEdge
+      ];
       return act(
         () =>
           mutate(() => {

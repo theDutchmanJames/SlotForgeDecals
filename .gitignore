@@ -37,6 +37,11 @@ renderer/creation-ui.js
 renderer/vector-edit-ui.js
 renderer/library-ui.js
 renderer/image-prep-ui.js
+renderer/print-page.js
+renderer/collection-ui.js
+renderer/workshop-ui.js
+renderer/trace-ui.js
+renderer/layout-ui.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

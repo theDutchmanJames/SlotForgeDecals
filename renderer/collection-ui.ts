@@ -1,7 +1,7 @@
 'use strict';
 let collectionTask = null;
 // One browser is used for both libraries and every sharing selection window.
-function collectionBrowser(options) {
+function collectionBrowser(options: Record<string, any>) {
   let entries = options.entries || [];
   const remote = !!options.query,
     kind = options.kind || 'sheets',
@@ -11,7 +11,7 @@ function collectionBrowser(options) {
     anchor = null,
     working = false;
   const initial = options.selected || [],
-    chosen = new Map(
+    chosen = new Map<string, any>(
       initial.map(e => (typeof e === 'string' ? [e, entries.find(x => x.id === e)] : [e.id, e]))
     ),
     expanded = new Set(),

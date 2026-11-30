@@ -41,7 +41,7 @@ const Workshop = (() => {
   const qt = (attrs, iconName, title, sub, main = false) =>
     `<button class="ws-qt ${main ? 'main' : ''}" ${attrs}><span class="ws-ic">${icon(iconName)}</span><span><b>${title}</b><small>${sub}</small></span></button>`;
 
-  function show(options = {}) {
+  function show(options: { welcome?: boolean; recover?: boolean } = {}) {
     try {
       CanvasTools.resolve();
     } catch (e) {

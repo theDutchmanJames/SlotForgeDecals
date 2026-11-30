@@ -61,7 +61,8 @@ const Library = (() => {
       pending.delete(key);
     }
   }
-  const preview = (e, valid) =>
+  /** valid: still wanted when the preview is ready (a later request or a closed panel says no). */
+  const preview = (e: any, valid?: () => boolean) =>
     thumbnail(
       'decal:' + e.stamp,
       async () => {

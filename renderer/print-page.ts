@@ -7,8 +7,7 @@ const PrintPage = (() => {
   let step = 'check',
     pg = 0,
     overlay = null, // 'issues' | 'cut' | 'white'
-    /** @type {CutMachine} */
-    machine = 'hand',
+    machine: CutMachine = 'hand',
     proofHelp = false,
     flash = null,
     drawRun = 0;
@@ -331,7 +330,7 @@ const PrintPage = (() => {
     const t = e.target;
     try {
       if (t.name === 'cutter') {
-        machine = /** @type {CutMachine} */ (t.value);
+        machine = t.value as CutMachine;
         return render();
       }
       if (t.id === 'pp-white') mutate(() => (project.whiteInk = t.checked));

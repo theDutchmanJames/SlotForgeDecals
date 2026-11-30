@@ -3,7 +3,12 @@
    hooks.change(valid) runs when a usable vector appears or goes; options.keepImage starts on
    "Keep as image" so nothing is traced until a trace is chosen. */
 var TraceUI = {
-  mount(host, item, hooks = {}, options = {}) {
+  mount(
+    host: Element,
+    item: SheetItem,
+    hooks: { change?: (valid: boolean) => void } = {},
+    options: { keepImage?: boolean } = {}
+  ) {
     const source =
       item.kind === 'image'
         ? { src: item.src, pixelsW: item.pixelsW, pixelsH: item.pixelsH }
@@ -389,7 +394,7 @@ var TraceUI = {
     const vector = () => {
       if (choice === 'image') return null;
       if (!valid || colorPending || !result) throw Error('Wait for the trace, or choose Keep as image.');
-      const vector = {
+      const vector: SheetItem = {
         ...DM.clone(item),
         kind: 'svg',
         svg: editor.svg(),
