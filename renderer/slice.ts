@@ -1,10 +1,11 @@
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.Slice = api;
-})(globalThis, DM => {
+// Slicing: a rectangle of a sheet page becomes one decal, or a small sheet of its own. The window uses
+// it as the global Slice; the tests require the built slice.js.
+var Slice = ((DM: DMApi) => {
   'use strict';
-  function rectangle(raw, size) {
+  type Rect = { x?: unknown; y?: unknown; w?: unknown; h?: unknown };
+  /** A slice drawn on a page: the box it covers and the decals inside it. */
+  type Region = { box: Box; items: SheetItem[]; requested?: Box };
+  function rectangle(raw: Rect, size: { w: number; h: number }): Box {
     const b = {
       x: DM.number(raw.x, 0, size.w, 'Left'),
       y: DM.number(raw.y, 0, size.h, 'Top'),
@@ -15,12 +16,12 @@
       throw Error('Keep the slice inside the sheet.');
     return b;
   }
-  function region(project, page, raw, whole = false) {
+  function region(project: SheetProject, page: number, raw: Rect, whole = false): Region {
     const size = DM.size(project),
       requested = rectangle(raw, size),
       all = project.items.filter(i => i.page === page);
     let box = { ...requested },
-      list = [];
+      list: SheetItem[] = [];
     // Expanding the rectangle can bring another decal into its path. Continue
     // until every intersected decal fits, so the whole-decals option never cuts one.
     for (let pass = 0; pass <= all.length; pass++) {
@@ -38,7 +39,7 @@
     }
     return { box, items: list, requested };
   }
-  function artwork(result, name = 'Sheet slice') {
+  function artwork(result: Region, name = 'Sheet slice'): SheetItem {
     if (!result.items.length) throw Error('Draw a slice over at least one decal.');
     const b = result.box;
     return DM.validateItem(
@@ -60,7 +61,12 @@
       })
     );
   }
-  function output(project, result, cropped = false, name = 'Sheet slice') {
+  function output(
+    project: SheetProject,
+    result: Region,
+    cropped = false,
+    name = 'Sheet slice'
+  ): { project: SheetProject; dimensions: { w: number; h: number } } {
     const art = artwork(result, name);
     art.x = cropped ? 0 : result.box.x;
     art.y = cropped ? 0 : result.box.y;
@@ -75,4 +81,5 @@
     };
   }
   return { rectangle, region, artwork, output };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = Slice;

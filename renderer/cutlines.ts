@@ -3,17 +3,18 @@
    artwork, both grown by the sheet's offset. Contours are traced from a raster mask:
    small gaps (between letters, for example) are bridged so a design gets one cut line,
    holes are filled, and the outer boundary is simplified to a polygon. */
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.Cutlines = api;
-})(globalThis, DM => {
+var Cutlines = ((DM: DMApi) => {
   'use strict';
+  type Point = { x: number; y: number };
+  /** One closed cut line, in millimetres on the sheet. */
+  type Polygon = Point[];
+  /** A closed loop of pixel corners. */
+  type Loop = [number, number][];
   const BRIDGE_MM = 2; // gaps up to about twice this are bridged into one cut line
   const INF = 1e20;
 
   // Squared Euclidean distance transform (Felzenszwalb & Huttenlocher), in place on rows/columns.
-  function edt1d(f, n, d, v, z) {
+  function edt1d(f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Float64Array): void {
     let k = 0;
     v[0] = 0;
     z[0] = -INF;
@@ -36,7 +37,7 @@
     }
   }
   // Squared distance from every pixel to the nearest pixel where `on(i)` is true.
-  function distance(w, h, on) {
+  function distance(w: number, h: number, on: (i: number) => boolean): Float64Array {
     const out = new Float64Array(w * h),
       n = Math.max(w, h),
       f = new Float64Array(n),
@@ -57,7 +58,7 @@
     return out;
   }
   // Bridge gaps (closing by `bridge` px), then grow by `offset` px. Mask: Uint8Array 0/1.
-  function grow(mask, w, h, bridge, offset) {
+  function grow(mask: Uint8Array, w: number, h: number, bridge: number, offset: number): Uint8Array {
     const out = new Uint8Array(w * h);
     if (bridge > offset) {
       const near = distance(w, h, i => mask[i] === 1),
@@ -73,10 +74,10 @@
     return out;
   }
   // Fill enclosed holes: anything not reachable from the border through empty pixels is solid.
-  function fillHoles(mask, w, h) {
+  function fillHoles(mask: Uint8Array, w: number, h: number): Uint8Array {
     const outside = new Uint8Array(w * h),
-      stack = [];
-    const push = i => {
+      stack: number[] = [];
+    const push = (i: number) => {
       if (!outside[i] && !mask[i]) {
         outside[i] = 1;
         stack.push(i);
@@ -99,11 +100,11 @@
   }
   // Follow pixel-edge boundaries ("cracks") with solid pixels on the right; returns closed
   // loops of corner points in pixel units. With holes filled, every loop is an outer contour.
-  function trace(mask, w, h) {
-    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x] === 1;
-    const edges = new Map(),
-      key = (x, y) => y * (w + 1) + x;
-    const add = (x1, y1, x2, y2) => {
+  function trace(mask: Uint8Array, w: number, h: number): Loop[] {
+    const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x] === 1;
+    const edges = new Map<number, Loop>(),
+      key = (x: number, y: number) => y * (w + 1) + x;
+    const add = (x1: number, y1: number, x2: number, y2: number) => {
       const k = key(x1, y1);
       if (!edges.has(k)) edges.set(k, []);
       edges.get(k).push([x2, y2]);
@@ -116,12 +117,12 @@
         if (!solid(x, y + 1)) add(x + 1, y + 1, x, y + 1);
         if (!solid(x - 1, y)) add(x, y + 1, x, y);
       }
-    const loops = [];
+    const loops: Loop[] = [];
     for (const [start, list] of edges) {
       while (list.length) {
         const sx = start % (w + 1),
           sy = (start - sx) / (w + 1),
-          loop = [[sx, sy]];
+          loop: Loop = [[sx, sy]];
         let [x, y] = list.pop(),
           px = sx,
           py = sy;
@@ -152,9 +153,9 @@
     return loops;
   }
   // Douglas–Peucker simplification of a closed loop.
-  function simplify(points, tolerance) {
+  function simplify(points: Loop, tolerance: number): Loop {
     if (points.length < 4) return points;
-    const dp = (pts, a, b, keep) => {
+    const dp = (pts: Loop, a: number, b: number, keep: boolean[]) => {
       const [ax, ay] = pts[a],
         [bx, by] = pts[b],
         dx = bx - ax,
@@ -186,13 +187,22 @@
     dp(pts, far, pts.length - 1, keep);
     return pts.filter((_, i) => keep[i]).slice(0, -1);
   }
-  const area = loop =>
+  const area = (loop: Loop) =>
     loop.reduce((s, [x, y], i) => {
       const [nx, ny] = loop[(i + 1) % loop.length];
       return s + x * ny - nx * y;
     }, 0) / 2;
   // Mask (alpha already thresholded) → polygons in millimetres on the sheet.
-  function contourFromMask(mask, w, h, k, originX, originY, offset, bridge = BRIDGE_MM) {
+  function contourFromMask(
+    mask: Uint8Array,
+    w: number,
+    h: number,
+    k: number,
+    originX: number,
+    originY: number,
+    offset: number,
+    bridge = BRIDGE_MM
+  ): Polygon[] {
     const grown = fillHoles(grow(mask, w, h, bridge * k, offset * k), w, h);
     return trace(grown, w, h)
       .filter(loop => Math.abs(area(loop)) >= 1)
@@ -200,7 +210,7 @@
       .filter(poly => poly.length >= 3);
   }
   // Rectangle around the decal's frame (rotates with it), grown by the offset.
-  function rectangle(i, offset) {
+  function rectangle(i: SheetItem, offset: number): Polygon[] {
     const a = ((i.rotation || 0) * Math.PI) / 180,
       c = Math.cos(a),
       s = Math.sin(a),
@@ -218,7 +228,7 @@
     ];
   }
   // Browser only: rasterise one decal (fonts and images included) to an alpha mask.
-  async function shape(i, p, offset, pxPerMm) {
+  async function shape(i: SheetItem, p: SheetProject, offset: number, pxPerMm: number): Promise<Polygon[]> {
     const b = DM.bounds(i),
       pad = offset + BRIDGE_MM + 0.5,
       vx = b.x - pad,
@@ -263,9 +273,9 @@
   }
   // Cache by decal content and rotation, not position: moving a decal reuses its traced
   // contour. Large image/font strings are shortened in the key.
-  const cache = new Map();
+  const cache = new Map<string, Promise<Polygon[]>>();
   const MOVABLE = new Set(['id', 'name', 'x', 'y', 'page', 'locked', 'carPositions', 'libraryId', 'cutMode']);
-  const signature = (i, p, offset, k) => {
+  const signature = (i: SheetItem, p: SheetProject, offset: number, k: number) => {
     const top = { ...i };
     for (const key of MOVABLE) delete top[key];
     return (
@@ -282,8 +292,13 @@
       )
     );
   };
-  const shift = (polygons, dx, dy) => polygons.map(poly => poly.map(pt => ({ x: pt.x + dx, y: pt.y + dy })));
-  async function forItem(i, p, { pxPerMm = 10 } = {}) {
+  const shift = (polygons: Polygon[], dx: number, dy: number): Polygon[] =>
+    polygons.map(poly => poly.map(pt => ({ x: pt.x + dx, y: pt.y + dy })));
+  async function forItem(
+    i: SheetItem,
+    p: SheetProject,
+    { pxPerMm = 10 }: { pxPerMm?: number } = {}
+  ): Promise<Polygon[]> {
     const settings = DM.cutSettings(p.cut),
       mode = DM.cutMode(i, p);
     if (mode === 'none') return [];
@@ -301,13 +316,17 @@
     }
     return shift(await cache.get(key), i.x, i.y);
   }
-  async function forPage(p, page, options) {
-    const out = [];
+  async function forPage(
+    p: SheetProject,
+    page: number,
+    options?: { pxPerMm?: number }
+  ): Promise<{ item: SheetItem; polygons: Polygon[] }[]> {
+    const out: { item: SheetItem; polygons: Polygon[] }[] = [];
     for (const i of p.items.filter(x => x.page === page))
       out.push({ item: i, polygons: await forItem(i, p, options) });
     return out;
   }
-  const pathData = polygons =>
+  const pathData = (polygons: Polygon[]) =>
     polygons
       .map(
         poly =>
@@ -327,4 +346,5 @@
     forPage,
     pathData
   };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = Cutlines;

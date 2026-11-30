@@ -3,12 +3,11 @@
 // files themselves: the UMD ones (`root.X = api`) through their module.exports, the others are
 // top-level `var`s that TypeScript already sees.
 
-// DM and Layout come from renderer/model.ts and layout.ts, scripts that declare them themselves.
+// DM, Layout, Creation, Cutlines and Slice come from their renderer/*.ts files, scripts that
+// declare them themselves.
 /** CommonJS, for the files the desktop side and tests also require. */
 declare var module: any;
 declare function require(id: string): any;
-declare var Creation: typeof import('../../renderer/creation.js');
-declare var Cutlines: typeof import('../../renderer/cutlines.js');
 declare var CutterExport: typeof import('../../renderer/cutter-export.js');
 declare var Finishing: typeof import('../../renderer/finishing.js');
 declare var ImagePrep: typeof import('../../renderer/image-prep-core.js');
@@ -16,7 +15,6 @@ declare var PathTools: typeof import('../../renderer/path-tools.js');
 declare var PdfReview: typeof import('../../renderer/pdf-review.js');
 declare var ShapeTools: typeof import('../../renderer/shape-tools.js');
 declare var SheetFiles: typeof import('../../renderer/sheet-files.js');
-declare var Slice: typeof import('../../renderer/slice.js');
 declare var DecalTrace: typeof import('../../renderer/trace-core.js');
 declare var UpdateUI: typeof import('../../renderer/update-ui.js');
 declare var ColourKit: typeof import('../../renderer/colour-kit.js');

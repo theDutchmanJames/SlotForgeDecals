@@ -95,7 +95,8 @@ async function main() {
         { picture, start: last }
       );
       await page.waitForTimeout(3000 + Math.random() * 2000);
-      last = await page.evaluate(() => window.crashLast);
+      // Stop editing as the count is read, so no edit made after it can turn up in the save.
+      last = await page.evaluate(() => (clearInterval(window.crashEdits), window.crashLast));
       await kill(app);
       ({ app, page } = await launch());
       const after = await page.evaluate(() => ({

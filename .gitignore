@@ -14,3 +14,6 @@ design-preview/
 # Built from renderer/*.ts by npm run build (scripts/build-ts.cjs)
 renderer/model.js
 renderer/layout.js
+renderer/creation.js
+renderer/cutlines.js
+renderer/slice.js

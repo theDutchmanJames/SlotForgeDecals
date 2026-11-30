@@ -1,11 +1,24 @@
-(function (root, factory) {
-  const api = factory(typeof module === 'object' ? require('./model.js') : root.DM);
-  if (typeof module === 'object') module.exports = api;
-  else root.Creation = api;
-})(globalThis, DM => {
+// Making artwork: race number templates, editing inside a group (with its own undo), and batch
+// number lists. The window uses it as the global Creation; the tests require the built creation.js.
+var Creation = ((DM: DMApi) => {
   'use strict';
-  const styles = { roundel: 'Roundel', oval: 'Oval plate', plate: 'Number plate' };
-  function numberTemplate(options, measure) {
+  type NumberOptions = {
+    style?: string;
+    text?: unknown;
+    w?: unknown;
+    h?: unknown;
+    border?: unknown;
+    background?: string;
+    outline?: string;
+    foreground?: string;
+    font?: string;
+    bold?: boolean;
+  };
+  const styles: Record<string, string> = { roundel: 'Roundel', oval: 'Oval plate', plate: 'Number plate' };
+  function numberTemplate(
+    options: NumberOptions,
+    measure: (item: SheetItem) => { w: number; h: number }
+  ): SheetItem {
     const style = options.style || 'roundel';
     if (!styles[style]) throw Error('Choose a number template.');
     const text = String(options.text ?? '27').trim();
@@ -58,7 +71,7 @@
       })
     );
   }
-  function at(root, path) {
+  function at(root: SheetItem, path: number[]): SheetItem {
     let node = root;
     for (const n of path) {
       if (node.kind !== 'group' || !Number.isInteger(n) || !node.children[n])
@@ -67,7 +80,7 @@
     }
     return node;
   }
-  function editable(root, path) {
+  function editable(root: SheetItem, path: number[]): SheetItem {
     let node = root;
     if (node.locked) throw Error('Unlock this group before editing.');
     for (const n of path) {
@@ -76,12 +89,12 @@
     }
     return node;
   }
-  function session(source) {
+  function session(source: SheetItem) {
     if (source.kind !== 'group') throw Error('Select a grouped decal.');
     editable(source, []);
     let draft = DM.clone(source),
-      undo = [],
-      redo = [];
+      undo: SheetItem[] = [],
+      redo: SheetItem[] = [];
     return {
       get draft() {
         return DM.clone(draft);
@@ -92,7 +105,11 @@
       get canRedo() {
         return !!redo.length;
       },
-      change(path, fn, { unlock = false } = {}) {
+      change(
+        path: number[],
+        fn: (node: SheetItem, parent: SheetItem, n: number) => void,
+        { unlock = false }: { unlock?: boolean } = {}
+      ) {
         if (!path.length) throw Error('Edit the contents; resize the complete group on the sheet.');
         const next = DM.clone(draft);
         editable(next, unlock ? path.slice(0, -1) : path);
@@ -104,7 +121,7 @@
         redo = [];
         draft = valid;
       },
-      add(path, item) {
+      add(path: number[], item: SheetItem): number {
         const next = DM.clone(draft),
           parent = editable(next, path);
         if (parent.kind !== 'group') throw Error('Select a group.');
@@ -116,7 +133,7 @@
         draft = valid;
         return parent.children.length - 1;
       },
-      remove(path) {
+      remove(path: number[]) {
         this.change(path, (_i, parent, n) => {
           if (parent.children.length === 1) throw Error('Keep at least one element in a group.');
           parent.children.splice(n, 1);
@@ -139,8 +156,8 @@
   // Batch numbers: "1-12, 21, 33 7A" → ['1', …, '12', '21', '33', '7A']. Ranges keep the
   // width of a zero-padded start ("01-03" → 01, 02, 03). Duplicates are removed.
   const BATCH_LIMIT = 200;
-  function numberList(spec) {
-    const out = [];
+  function numberList(spec: unknown): string[] {
+    const out: string[] = [];
     for (const token of String(spec || '')
       .split(/[\s,;]+/)
       .filter(Boolean)) {
@@ -158,4 +175,5 @@
     return [...new Set(out)];
   }
   return { styles, numberTemplate, numberList, BATCH_LIMIT, at, session };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = Creation;
