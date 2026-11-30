@@ -3,6 +3,7 @@ const { call } = require('./sqlite-client.cjs');
 class Workspace {
   constructor(root) {
     this.root = root;
+    /** @type {Promise<unknown>} */
     this.queue = Promise.resolve();
     this.stamp = null;
   }

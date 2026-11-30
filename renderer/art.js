@@ -1,4 +1,4 @@
-(function () {
+var Art = (function () {
   'use strict';
   const E = DM.esc,
     NS = 'http://www.w3.org/2000/svg';
@@ -511,7 +511,7 @@
     }
     return items;
   }
-  window.Art = {
+  return {
     sanitize,
     body,
     element,

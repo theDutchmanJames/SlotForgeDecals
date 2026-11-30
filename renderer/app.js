@@ -1,7 +1,7 @@
 /* SlotForge Decals — physical dimensions are millimetres throughout. */
 'use strict';
-const $ = s => document.querySelector(s),
-  $$ = s => [...document.querySelectorAll(s)],
+const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)),
+  $$ = (/** @type {string} */ s) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(s)]),
   E = DM.esc;
 const icons = {
   sheet: 'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h5',
@@ -38,7 +38,7 @@ let project = DM.project(),
   settings = { theme: 'dark' },
   selected = new Set(),
   page = 0,
-  history = [],
+  undoSteps = [],
   future = [],
   saveTimer,
   saveSerial = Promise.resolve(),
@@ -88,8 +88,8 @@ function fail(e) {
   toast(e.message || String(e), true);
 }
 function record() {
-  history.push(DM.clone(project));
-  if (history.length > UNDO_LIMIT) history.shift();
+  undoSteps.push(DM.clone(project));
+  if (undoSteps.length > UNDO_LIMIT) undoSteps.shift();
   future = [];
 }
 function changed() {
@@ -110,8 +110,8 @@ function mutate(fn, coalesce = false) {
     throw e;
   }
   if (!coalesce) {
-    history.push(before);
-    if (history.length > UNDO_LIMIT) history.shift();
+    undoSteps.push(before);
+    if (undoSteps.length > UNDO_LIMIT) undoSteps.shift();
   }
   future = [];
   changed();
@@ -367,7 +367,7 @@ function render() {
     '1:' + project.scale,
     project.pages + (project.pages === 1 ? ' page' : ' pages')
   ].join(' · ');
-  $('#undo').disabled = !history.length;
+  $('#undo').disabled = !undoSteps.length;
   $('#redo').disabled = !future.length;
   page = Math.min(page, project.pages - 1);
   selected = new Set([...selected].filter(id => project.items.some(i => i.id === id && i.page === page)));
@@ -418,7 +418,7 @@ function renderPages() {
     (_, n) =>
       `<button data-page="${n}" class="${n === page ? 'active' : ''}" style="--ratio:${ratio}" title="Page ${n + 1}" aria-label="Page ${n + 1}"><span>${n + 1}</span></button>`
   ).join('');
-  $('#pages-count').textContent = project.pages;
+  $('#pages-count').textContent = String(project.pages);
   if (!$('[data-left-pane="pages"]').hidden)
     $('#page-cards').innerHTML = Array.from({ length: project.pages }, (_, n) => {
       const list = project.items.filter(i => i.page === n);
@@ -466,6 +466,7 @@ function renderLibrary() {
   Library.renderSidebar();
 }
 // Toolbar buttons that act on the selection are greyed out until they can do something.
+/** @type {Record<string, [string, (list: SheetItem[]) => boolean]>} */
 const SELECTION_TOOLS = {
   'arrange-selection': ['Select one or more decals to arrange them.', list => list.length > 0],
   group: ['Select two or more decals to group them.', list => list.length > 1],
@@ -509,7 +510,12 @@ function placeContextBar() {
   const panel = $('.editor-panel').getBoundingClientRect(),
     view = $('#sheet-scroll').getBoundingClientRect(),
     r = nodes
-      .map(n => n.getBoundingClientRect())
+      .map(
+        n =>
+          /** @type {{ left: number, top: number, right: number, bottom: number }} */ (
+            n.getBoundingClientRect()
+          )
+      )
       .reduce((a, b) => ({
         left: Math.min(a.left, b.left),
         top: Math.min(a.top, b.top),
@@ -560,8 +566,8 @@ function commitGesture(before) {
     fail(e);
     return;
   }
-  history.push(before);
-  if (history.length > UNDO_LIMIT) history.shift();
+  undoSteps.push(before);
+  if (undoSteps.length > UNDO_LIMIT) undoSteps.shift();
   future = [];
   changed();
 }
@@ -869,7 +875,7 @@ function renderInspector() {
     opacityNumber.value = opacityRange.value;
     $(`#paper .sheet-item[data-id="${CSS.escape(i.id)}"] > g`)?.setAttribute(
       'opacity',
-      opacityRange.value / 100
+      String(opacityRange.value / 100)
     );
   };
   opacityRange.onchange = () => setOpacity(opacityRange.value);
@@ -907,7 +913,7 @@ function remeasureText(i) {
 }
 function renderLayers() {
   const onPage = project.items.filter(i => i.page === page);
-  $('#layers-count').textContent = onPage.length;
+  $('#layers-count').textContent = String(onPage.length);
   if ($('[data-left-pane="layers"]').hidden) return;
   $('#layers-page').textContent = `Page ${page + 1} · top to bottom`;
   $('#layers').innerHTML =
@@ -1337,7 +1343,7 @@ async function importPackage(file, kind = 'decals') {
         await Art.loadFonts(project.fonts);
         applyTheme();
         selected.clear();
-        history = [];
+        undoSteps = [];
         future = [];
         page = 0;
         render();
@@ -1608,7 +1614,7 @@ async function demo() {
     .filter(a => !existing.entries.some(d => d.name === a.name && d.tags === 'Starter example'))
     .map(a => ({ id: DM.uid(), name: a.name, tags: 'Starter example', scale: 32, art: DM.clone(a) }));
   if (additions.length) await Library.import(additions, []);
-  history = [];
+  undoSteps = [];
   future = [];
   page = 0;
   selected = new Set([project.items[0].id]);
@@ -2173,9 +2179,9 @@ const actions = {
     } else return open();
   },
   undo: () => {
-    if (history.length) {
+    if (undoSteps.length) {
       future.push(DM.clone(project));
-      project = history.pop();
+      project = undoSteps.pop();
       selected.clear();
       changed();
       render();
@@ -2183,7 +2189,7 @@ const actions = {
   },
   redo: () => {
     if (future.length) {
-      history.push(DM.clone(project));
+      undoSteps.push(DM.clone(project));
       project = future.pop();
       selected.clear();
       changed();
@@ -2262,7 +2268,7 @@ const actions = {
         v = validateWorkspace(data);
       project = v.p;
       settings = data.settings || {};
-      history = [];
+      undoSteps = [];
       future = [];
       selected.clear();
       page = 0;
@@ -2472,6 +2478,7 @@ const Finder = (() => {
   const box = $('#finder'),
     input = $('#finder-input'),
     out = $('#finder-results');
+  /** @type {{ id?: string, action?: string, label: string, note: string }[]} */
   let hits = [],
     active = 0;
   const TOOLS = [
@@ -2895,7 +2902,7 @@ desktop.onClose(async () => {
     });
   }
 });
-window.Studio = {
+var Studio = {
   get project() {
     return project;
   },

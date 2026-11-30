@@ -3,6 +3,7 @@
 'use strict';
 const ColourKit = (() => {
   const MAX_SWATCHES = 8;
+  /** @type {{ recent: () => string[], sheet: () => string[], remember: (hex: string) => void }} */
   let provider = { recent: () => [], sheet: () => [], remember: () => {} };
   const normal = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
 

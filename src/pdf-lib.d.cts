@@ -1,0 +1,4 @@
+// src/pdf-lib.cjs is a bundled copy of pdf-lib (see vendor/PDF-LIB-LICENSE.md); not type-checked.
+export const PDFDocument: any;
+export const PDFName: any;
+export const PDFDict: any;

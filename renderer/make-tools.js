@@ -147,6 +147,7 @@ const MakeTools = (() => {
   }
 
   // ---- waiting for the sheet: a canvas tool that draws, drops or adds
+  /** @param {{ name: string, hint: string, draw?: boolean, make: (w?: number, h?: number) => any, after?: (item: any) => void }} tool */
   function waitForSheet({ name, hint, draw = false, make, after }) {
     CanvasTools.active?.kind === 'place' && CanvasTools.active.cancel(true);
     let start = null,

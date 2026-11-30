@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('desktop', {
+/** The window's way to the desktop side; renderer code reaches it as `desktop`.
+ * @type {import('../types/desktop').DesktopApi} */
+const api = {
   queryLibrary: args => ipcRenderer.invoke('library-query', args),
   readDecal: entry => ipcRenderer.invoke('decal-read', entry),
   saveDecal: data => ipcRenderer.invoke('decal-save', data),
@@ -33,4 +35,5 @@ contextBridge.exposeInMainWorld('desktop', {
   onUpdateChange: callback => ipcRenderer.on('update:changed', () => callback()),
   onClose: callback => ipcRenderer.on('close-request', callback),
   closeReady: () => ipcRenderer.send('close-ready')
-});
+};
+contextBridge.exposeInMainWorld('desktop', api);

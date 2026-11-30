@@ -39,13 +39,15 @@ function connection(file, create = false) {
       db.prepare('INSERT INTO state VALUES(?,?)').run('revision', '0');
     } else {
       if (
-        db.prepare('PRAGMA application_id').get().application_id !== APP ||
-        ![1, VERSION].includes(db.prepare('PRAGMA user_version').get().user_version)
+        Number(db.prepare('PRAGMA application_id').get().application_id) !== APP ||
+        ![1, VERSION].includes(Number(db.prepare('PRAGMA user_version').get().user_version))
       )
         throw Error(
           'Unsupported Decals database. Keep this file and use a compatible app or restore a complete backup.'
         );
-      const tables = db.prepare("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
+      const tables = /** @type {{ name: string, type: string }[]} */ (
+        db.prepare("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all()
+      );
       if (
         tables.some(
           t =>
@@ -532,6 +534,10 @@ function workspaceSave(db, { data, expected }) {
     return { stamp: token(db, row) };
   });
 }
+/**
+ * @param {any} db
+ * @param {{ scope?: string, projectId?: string }} [options]
+ */
 function list(db, { scope = 'projects', projectId } = {}) {
   if (!['projects', 'history', 'workspace'].includes(scope)) throw Error('Invalid project list.');
   let entries = db
@@ -610,6 +616,11 @@ function read(db, { entry, remember = false }) {
     modified: JSON.parse(row.metadata).modified
   };
 }
+/**
+ * @param {any} db
+ * @param {{ project: any, thumbnail?: any }} sheet
+ * @param {any} [failAt]
+ */
 function saveSheet(db, { project, thumbnail }, failAt) {
   const p = DM.validateProject(project),
     key = filename(p.id),
@@ -840,6 +851,7 @@ function session(root, method, args = {}) {
     throw e;
   }
 }
+/** @param {any} [args] */
 function run(db, file, method, args = {}) {
   const catalog = require('./catalog.cjs');
   if (method.startsWith('catalog-')) return catalog.execute(db, method.slice(8), args);

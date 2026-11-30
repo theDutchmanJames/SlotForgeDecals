@@ -83,17 +83,17 @@ async function switchProject(incoming, { recovered = false, imported = false } =
   await saveCurrentProject();
   if (imported || recovered || next.items.length || next.name !== 'Untitled sheet')
     await desktop.saveProject({ project: next, thumbnail: await projectThumbnail(next).catch(() => null) });
-  const previous = { project, page, selected, history, future };
+  const previous = { project, page, selected, undoSteps, future };
   project = next;
   page = 0;
   selected = new Set();
-  history = [];
+  undoSteps = [];
   future = [];
   changed();
   try {
     await flush();
   } catch (e) {
-    ({ project, page, selected, history, future } = previous);
+    ({ project, page, selected, undoSteps, future } = previous);
     changed();
     render();
     throw e;

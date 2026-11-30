@@ -44,7 +44,7 @@ async function main() {
       Studio.select(['a']);
       LayoutTab.show('repeat');
       render();
-      while (history.length < 200) history.push(DM.clone(Studio.project));
+      while (undoSteps.length < 200) undoSteps.push(DM.clone(Studio.project));
       mutate(() => Object.assign(Studio.project.items[1], { x: 10, y: 40, w: 180, h: 200 }));
       const shown = Number(document.querySelector('#grid-fill').textContent.match(/\d+$/)[0]),
         truth = Layout.fill(Studio.project, ['a'], 200).copies;
@@ -53,7 +53,7 @@ async function main() {
       mutate(() => Object.assign(Studio.project.items[0], { fill: '#00ff00', name: 'Renamed' }));
       document.querySelector('#pack-apply').click();
       const a = Studio.project.items.find(i => i.id === 'a');
-      return { shown, truth, fill: a.fill, name: a.name, history: history.length };
+      return { shown, truth, fill: a.fill, name: a.name, history: undoSteps.length };
     });
     assert.equal(limits.shown, limits.truth, 'fill count follows the sheet');
     assert.equal(limits.fill, '#00ff00', 'Arrange keeps the recolour');
@@ -80,22 +80,22 @@ async function main() {
     // Delete with nothing selected adds no undo step; arrow repeats join the first press.
     const steps = await page.evaluate(() => {
       Studio.select([]);
-      const before = history.at(-1);
+      const before = undoSteps.at(-1);
       actions.delete();
-      const empty = history.at(-1) === before;
+      const empty = undoSteps.at(-1) === before;
       Studio.select(['b']);
-      const at = history.length < 200 ? history.length : null,
-        top = history.at(-1),
+      const at = undoSteps.length < 200 ? undoSteps.length : null,
+        top = undoSteps.at(-1),
         key = repeat =>
           document.body.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'ArrowDown', repeat, bubbles: true })
           );
       key(false);
-      const first = history.at(-1);
+      const first = undoSteps.at(-1);
       for (let n = 0; n < 6; n++) key(true);
       return {
         empty,
-        oneStep: history.at(-1) === first && first !== top && (at === null || history.length === at + 1),
+        oneStep: undoSteps.at(-1) === first && first !== top && (at === null || undoSteps.length === at + 1),
         y: Studio.project.items.find(i => i.id === 'b').y
       };
     });

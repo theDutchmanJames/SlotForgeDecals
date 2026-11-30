@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "module": "nodenext",
+    "types": ["node"]
+  },
+  "include": ["*.cjs", "*.d.cts", "../types/sheet-item.d.ts"],
+  "exclude": ["pdf-lib.cjs"]
+}

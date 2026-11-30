@@ -136,7 +136,7 @@ async function main() {
     // Opening and finishing an unchanged path must preserve the project and Redo stack.
     const unchanged = await page.evaluate(() => ({
       project: DM.clone(project),
-      history: history.length,
+      history: undoSteps.length,
       future: future.length
     }));
     assert(unchanged.future > 0);
@@ -146,7 +146,7 @@ async function main() {
     assert.deepEqual(
       await page.evaluate(() => ({
         project: DM.clone(project),
-        history: history.length,
+        history: undoSteps.length,
         future: future.length
       })),
       unchanged

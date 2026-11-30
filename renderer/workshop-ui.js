@@ -154,7 +154,7 @@ const Workshop = (() => {
   function drawGrid() {
     const pins = pinned(),
       list = shown();
-    $('#ws-count').textContent = total;
+    $('#ws-count').textContent = String(total);
     $('#ws-grid').innerHTML =
       list
         .map(e => {

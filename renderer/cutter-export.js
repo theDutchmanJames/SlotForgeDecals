@@ -287,6 +287,7 @@ Scanning a printed sheet (Direct Cut / Scan to Cut Data):
   }
   // Builds the package for a machine and lets the user choose its folder. "By hand" is the PDF with
   // printed cut lines instead. Resolves with a short message, or null when the folder was cancelled.
+  /** @param {(text: string) => void} [status] */
   async function run(project, machine, status = () => {}) {
     if (!MACHINES[machine]) throw Error('Choose how you cut.');
     if (!project.items.length) throw Error('Add artwork to your sheet first.');

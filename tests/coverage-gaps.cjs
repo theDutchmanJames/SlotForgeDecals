@@ -71,7 +71,7 @@ async function main() {
         b = DM.item('rect', { id: 'b', x: 80, y: 20, w: 10, h: 10, carPositions: { top: { x: 12, y: 3 } } });
       mutate(() => (Studio.project.items = [a, b]));
       Studio.select(['a']);
-      return { length: Studio.project.preview.length, steps: history.length };
+      return { length: Studio.project.preview.length, steps: undoSteps.length };
     });
     await page.evaluate(() => actions.scale());
     await page.locator('#new-scale').fill('24');
@@ -84,7 +84,7 @@ async function main() {
         a,
         b,
         length: Studio.project.preview.length,
-        steps: history.length
+        steps: undoSteps.length
       };
     });
     const k = 32 / 24;

@@ -9,6 +9,7 @@
   const desktop = root.desktop; // Decals exposes its preload as window.desktop
   let state = null;
   let card = null;
+  /** @type {(text: string, error?: boolean) => void} */
   let say = () => {};
   let loading = null;
   let app = 'Circuit'; // the app's name in the words below
@@ -53,7 +54,7 @@
 
   // ---------------------------------------------------------------- the window
 
-  const dialog = () => document.getElementById('update-dialog');
+  const dialog = () => /** @type {HTMLDialogElement} */ (document.getElementById('update-dialog'));
 
   function ensureDialog() {
     let d = dialog();
@@ -382,6 +383,7 @@
   }
 
   // appName: the app's name in the window ("Circuit"); keeps: what an update leaves alone.
+  /** @param {{ settings?: any, before?: any, say?: (text: string, error?: boolean) => void, appName?: string, keeps?: string }} [options] */
   function start({ settings, before, say: message, appName, keeps } = {}) {
     if (!desktop?.updateCheck) return;
     say = message || say;

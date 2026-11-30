@@ -29,6 +29,15 @@ Run builds as your normal user.
 
 First-party JavaScript and CSS are formatted with Prettier (pinned in devDependencies, settings in `.prettierrc.json`). Run `npm run format` after editing and `npm run format:check` to verify. Vendored code, `src/pdf-lib.cjs`, HTML and Markdown are excluded via `.prettierignore`. The one-time reformat commit is listed in `.git-blame-ignore-revs`; use `git config blame.ignoreRevsFile .git-blame-ignore-revs` so `git blame` skips it.
 
+## Type checking
+
+TypeScript checks the JavaScript as it is: there is no build step, and the files that run are still the `.js` and `.cjs` files in the folder. `npm run check` runs it after the syntax checks (or run `npm run typecheck` on its own). There are two projects:
+
+- `renderer/tsconfig.json`: the window. `index.html` loads its files as classic scripts that share globals, so `types/renderer/globals.d.ts` says what each shared name is. Modules written as `root.X = api` get their type from their own file; the others are top-level `var X = …`, which TypeScript sees directly. That file also tells TypeScript that event targets and looked-up elements are HTML elements, as they always are here. The workers aren't checked yet.
+- `src/tsconfig.json`: the desktop side. `types/desktop.d.ts` is the `desktop` object the preload gives the window; `src/preload.cjs` is checked against it, so a new method goes in both. `src/pdf-lib.d.cts` keeps the bundled pdf-lib out of the check.
+
+`types/sheet-item.d.ts` describes a decal for both sides. The check is not strict yet (`strict: false`), and in `.js` files TypeScript lets an object literal gain fields, so a misspelt `DM.` function is only caught once that file becomes `.ts`. `tests/` and `scripts/` aren't checked.
+
 ## Native builders
 
 - macOS: `bash "Build macOS.command" --no-pause`

@@ -99,6 +99,11 @@
       updated: new Date().toISOString()
     };
   }
+  /**
+   * @param {string} kind
+   * @param {Record<string, any>} [extra]
+   * @returns {SheetItem}
+   */
   function item(kind, extra = {}) {
     return {
       id: uid(),

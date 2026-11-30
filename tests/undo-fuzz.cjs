@@ -150,7 +150,7 @@ async function main() {
           counts = { edits: 0, undo: 0, redo: 0, noop: 0 };
         for (let step = 0; step < steps; step++) {
           const before = state(),
-            top = history.at(-1),
+            top = undoSteps.at(-1),
             r = rnd(),
             name = r < 0.18 ? 'undo' : r < 0.26 ? 'redo' : pick(bag),
             viaKey = rnd() < 0.5;
@@ -167,7 +167,7 @@ async function main() {
                 if (state() !== expected)
                   return { error: 'Undo landed on the wrong state at ' + where() + diff(expected, state()) };
                 counts.undo++;
-              } else if (state() !== before && history.length === 0) {
+              } else if (state() !== before && undoSteps.length === 0) {
                 return { error: 'Undo with nothing to undo changed the sheet at ' + where() };
               }
             } else if (name === 'redo') {
@@ -190,9 +190,9 @@ async function main() {
               }
               document.querySelector('#modal:not(.hidden) [data-action="close"]')?.click();
               const after = state();
-              if (history.at(-1) !== top) {
+              if (undoSteps.at(-1) !== top) {
                 // A new undo step: the step must hold exactly the sheet as it was.
-                const { updated, ...rest } = history.at(-1);
+                const { updated, ...rest } = undoSteps.at(-1);
                 if (JSON.stringify(rest) !== before)
                   return { error: 'The undo step does not match the sheet before the edit at ' + where() };
                 done.push(before);
@@ -205,7 +205,7 @@ async function main() {
                 undone.length = 0;
               } else counts.noop++;
             }
-            if (done.length > history.length) done.splice(0, done.length - history.length);
+            if (done.length > undoSteps.length) done.splice(0, done.length - undoSteps.length);
           } catch (e) {
             return { error: e.message + ' at ' + where() };
           }

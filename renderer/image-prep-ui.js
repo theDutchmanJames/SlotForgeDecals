@@ -1,7 +1,7 @@
 /* Clean up (import bay, docs/ui-reference/artwork-2026-11): crop and see-through background for a
    bitmap. Pixel edits stay in a disposable preview until the bay uses or applies them. The preview
    lies over the original with a line to drag across, so both are seen in one place. */
-window.ImagePrepUI = {
+var ImagePrepUI = {
   // host: the bay's step area. hooks.change(result) runs whenever a usable result appears or goes.
   mount(host, item, hooks = {}) {
     const source = ImagePrep.source(item);

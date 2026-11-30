@@ -2,7 +2,7 @@
    vector shapes and refine them. Refinements stay in the preview until the bay uses or applies them.
    hooks.change(valid) runs when a usable vector appears or goes; options.keepImage starts on
    "Keep as image" so nothing is traced until a trace is chosen. */
-window.TraceUI = {
+var TraceUI = {
   mount(host, item, hooks = {}, options = {}) {
     const source =
       item.kind === 'image'

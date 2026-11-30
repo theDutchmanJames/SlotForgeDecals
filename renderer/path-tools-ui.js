@@ -42,6 +42,7 @@ const CanvasTools = {
   }
 };
 function canvasToolOverlay() {
+  /** @type {Element} */
   let overlay = $('#canvas-tool-overlay');
   if (!overlay) {
     overlay = document.createElementNS('http://www.w3.org/2000/svg', 'g');

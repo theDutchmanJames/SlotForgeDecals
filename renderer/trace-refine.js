@@ -1,5 +1,5 @@
 /* Edit only the solid-colour path SVGs produced by the tracer. */
-window.TraceRefine = {
+var TraceRefine = {
   color(value) {
     const s = String(value || '')
       .trim()
@@ -95,7 +95,7 @@ window.TraceRefine = {
         [...clone.querySelectorAll('path')]
           .filter(p => !hidden(p))
           .forEach((p, n) => {
-            p.setAttribute('data-trace-shape', n);
+            p.setAttribute('data-trace-shape', String(n));
             p.setAttribute('tabindex', '-1');
             p.setAttribute('pointer-events', 'visiblePainted');
             if (n === selected) {

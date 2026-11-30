@@ -11,6 +11,7 @@ const ImportBay = (() => {
     size: ['Size & place', 'Millimetres, checked on the car']
   };
   // Typical decal widths as a share of the car's length (a 140 mm 1:32 GT: 18, 26, 34 and 60 mm).
+  /** @type {[string, string, number][]} */
   const PICKS = [
     ['door', 'Door number', 0.13],
     ['bonnet', 'Bonnet', 0.19],

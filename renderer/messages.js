@@ -100,13 +100,13 @@ const Messages = (() => {
     // A dismissed or empty newest notice goes; a visible one stays in the stack.
     if (old && (!old.textContent || old.dataset.gone)) old.remove();
     else if (old) old.removeAttribute('id');
-    const el = document.createElement('div');
+    const el = /** @type {HTMLDivElement & { timer?: number }} */ (document.createElement('div'));
     el.id = 'toast';
     el.className = 'notice' + (opts.error ? ' error' : '');
     el.innerHTML = `<span class="dot"></span><span class="msg-text">${E(clean(text))}</span>`;
     // The exact undo step and sheet state this notice is about: any later change, undo or sheet
     // switch replaces one of them (a count would not do once history is at its limit).
-    const step = history[history.length - 1],
+    const step = undoSteps[undoSteps.length - 1],
       state = project;
     const button = (label, run, primary) => {
       const b = document.createElement('button');
@@ -126,7 +126,7 @@ const Messages = (() => {
       button(
         'Undo',
         () => {
-          if (!step || history[history.length - 1] !== step || project !== state)
+          if (!step || undoSteps[undoSteps.length - 1] !== step || project !== state)
             throw Error('Other changes came after this one. Ctrl+Z undoes them one at a time.');
           actions.undo();
         },

@@ -1,4 +1,4 @@
-(function () {
+var CreationUI = (function () {
   'use strict';
   const q = s => document.querySelector(s),
     E = DM.esc;
@@ -309,5 +309,5 @@
     };
     render();
   }
-  window.CreationUI = { numberDialog, groupDialog };
+  return { numberDialog, groupDialog };
 })();

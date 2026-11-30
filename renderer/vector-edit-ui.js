@@ -123,7 +123,7 @@ const VectorEdit = (() => {
             return `<div class="vs-row ${n === selected ? 'active' : ''}"><button class="vs-main" data-vector-node="${n}"><span class="vs-swatch" style="background:${E(fill === 'none' ? 'transparent' : fill)}"></span><span>${E(node.id || node.localName)}<small>${E(node.localName)}${fill && fill !== 'none' ? ' · ' + E(fill) : ''}</small></span></button><button class="ghost icon-only" data-vector-drop="${n}" title="Remove this shape" aria-label="Remove shape ${n + 1}">${icon('trash')}</button></div>`;
           })
           .join('') || '<p class="hint">No visible shapes.</p>';
-      $('#vector-count').textContent = shown.length;
+      $('#vector-count').textContent = String(shown.length);
       for (const b of box.querySelectorAll('[data-vector-node]'))
         b.onclick = () => {
           selected = Number(b.dataset.vectorNode);

@@ -1,4 +1,4 @@
-window.OutlineUI = {
+var OutlineUI = {
   open(item, onApply) {
     'use strict';
     const original = Finishing.source(item);
