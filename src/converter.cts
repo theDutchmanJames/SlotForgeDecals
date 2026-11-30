@@ -1,9 +1,17 @@
 // EPS/PDF import preserves gradients and embedded raster artwork; it does not trace pixels.
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os');
-const { spawn } = require('node:child_process');
-async function convert({ bytes, format, page = null }) {
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os');
+const { spawn }: typeof import('node:child_process') = require('node:child_process');
+async function convert({
+  bytes,
+  format,
+  page = null
+}: {
+  bytes: Uint8Array;
+  format: string;
+  page?: number | null;
+}) {
   if (!['eps', 'pdf'].includes(format) || !bytes?.length || bytes.length > 25 * 1024 * 1024)
     throw Error('Choose an EPS or PDF smaller than 25 MB.');
   let input = Buffer.from(bytes),
@@ -25,7 +33,7 @@ async function convert({ bytes, format, page = null }) {
         bundled && require('node:fs').existsSync(bundled)
           ? bundled
           : path.resolve(__dirname, '../vendor/ghostscript/bin', filename);
-      await new Promise((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         const child = spawn(
           gs,
           [
@@ -102,4 +110,5 @@ async function convert({ bytes, format, page = null }) {
     if (temp) await fs.rm(temp, { recursive: true, force: true });
   }
 }
-module.exports = { convert };
+const api = { convert };
+export = api;

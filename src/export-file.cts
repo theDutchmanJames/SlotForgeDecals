@@ -1,9 +1,15 @@
 'use strict';
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
 // Exports must never replace the database or retained migration originals.
-async function writeExport(root, file, type, data) {
+/** Writes an exported file of the given type (extension), refusing the live workspace files. */
+async function writeExport(
+  root: string,
+  file: string,
+  type: string,
+  data: string | Uint8Array
+): Promise<void> {
   const destination = path.resolve(file),
     parent = await fs.realpath(path.dirname(destination)),
     realRoot = await fs.realpath(root);
@@ -37,4 +43,5 @@ async function writeExport(root, file, type, data) {
     await fs.unlink(temp).catch(() => {});
   }
 }
-module.exports = { writeExport };
+const api = { writeExport };
+export = api;

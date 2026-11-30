@@ -1,10 +1,10 @@
 'use strict';
-const path = require('node:path'),
-  crypto = require('node:crypto'),
-  assert = require('node:assert/strict');
-const DM = require('../renderer/model.js'),
-  SheetFiles = require('../renderer/sheet-files.js'),
-  S = require('./sqlite-store.cjs');
+const path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const DM: typeof import('../renderer/model.js') = require('../renderer/model.js'),
+  SheetFiles: typeof import('../renderer/sheet-files.js') = require('../renderer/sheet-files.js'),
+  S: typeof import('./sqlite-store.cjs') = require('./sqlite-store.cjs');
 const MAX = 160e6,
   PAGE = 60;
 const normalize = value =>
@@ -92,8 +92,17 @@ function backfillTags(db) {
 // The shelves of the Decal Library: every tag with its count, favourites, recently used and kinds.
 function shelves(db) {
   backfillTags(db);
-  const tags = new Map(),
-    out = { total: 0, favourites: 0, recent: 0, untagged: 0, vector: 0, image: 0, group: 0 };
+  const tags = new Map<string, { tag: string; count: number }>(),
+    out: {
+      total: number;
+      favourites: number;
+      recent: number;
+      untagged: number;
+      vector: number;
+      image: number;
+      group: number;
+      tags?: { tag: string; count: number }[];
+    } = { total: 0, favourites: 0, recent: 0, untagged: 0, vector: 0, image: 0, group: 0 };
   for (const r of db.prepare("SELECT metadata FROM records WHERE scope='decals'").iterate()) {
     const m = JSON.parse(r.metadata),
       list = tagList(m.tags);
@@ -240,7 +249,7 @@ function upgrade(db, file, keepBackup = true) {
 function rowMeta(db, row) {
   return { ...JSON.parse(row.metadata), scope: row.scope, file: row.key, stamp: S.token(db, row) };
 }
-function query(db, args = {}) {
+function query(db, args: any = {}) {
   const { scope = 'decals', search = '', sort = 'added', filter = 'all', projectId, excludeId } = args;
   if (!['decals', 'projects', 'history', 'workspace', 'deleted'].includes(scope))
     throw Error('Invalid library.');
@@ -501,7 +510,7 @@ function execute(db, method, args) {
       throw Error('Unknown library operation.');
   }
 }
-module.exports = {
+const api = {
   execute,
   upgrade,
   indexes,
@@ -512,3 +521,4 @@ module.exports = {
   exportLegacy,
   restoreLegacy
 };
+export = api;

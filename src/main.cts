@@ -1,10 +1,18 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, utilityProcess, net } = require('electron');
-const path = require('node:path'),
-  fs = require('node:fs/promises');
-const { Workspace } = require('./storage.cjs');
-const { Projects } = require('./projects.cjs');
-const { writeExport } = require('./export-file.cjs');
-const updates = require('./update-check.cjs');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  shell,
+  utilityProcess,
+  net
+}: typeof import('electron') = require('electron');
+const path: typeof import('node:path') = require('node:path'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises');
+const { Workspace }: typeof import('./storage.cjs') = require('./storage.cjs');
+const { Projects }: typeof import('./projects.cjs') = require('./projects.cjs');
+const { writeExport }: typeof import('./export-file.cjs') = require('./export-file.cjs');
+const updates: typeof import('./update-check.cjs') = require('./update-check.cjs');
 let win,
   workspace,
   updateCheck,
@@ -87,7 +95,7 @@ else {
     if (testing) {
       if (!testApi)
         Object.assign(updateCheck, { repo: null, unavailable: 'Update checks are off in test runs.' });
-      global.updateCheck = updateCheck; // the desktop test stands in for the check at start
+      (global as any).updateCheck = updateCheck; // the desktop test stands in for the check at start
     }
     updateTimer = setTimeout(() => void updateCheck.startupCheck(), 5 * 1000);
     updateTimer.unref();
@@ -315,7 +323,7 @@ else {
     handle(
       'export-pdf',
       async ({ html, name, pageSize = 'a4', customPage, landscape, masks, spotName, customSize }) => {
-        const DM = require('../renderer/model.js'),
+        const DM: typeof import('../renderer/model.js') = require('../renderer/model.js'),
           printDimensions = DM.size({
             pageSize,
             customPage,
@@ -410,3 +418,5 @@ function safeName(value) {
       .replace(/[. ]+$/, '') || 'Decal sheet'
   );
 }
+// Nothing requires this file; the empty export only makes it a module of its own for TypeScript.
+export = {};

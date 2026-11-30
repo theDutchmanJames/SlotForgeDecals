@@ -27,3 +27,12 @@ renderer/trace-core.js
 renderer/image-prep-core.js
 src/sqlite-client.cjs
 src/storage.cjs
+src/catalog.cjs
+src/converter-worker.cjs
+src/converter.cjs
+src/export-file.cjs
+src/main.cjs
+src/projects.cjs
+src/sqlite-store.cjs
+src/sqlite-worker.cjs
+src/white-pdf.cjs

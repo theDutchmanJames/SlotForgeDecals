@@ -28,7 +28,10 @@ const compile = (text, fileName) => {
     fileName,
     reportDiagnostics: true,
     compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
+      // NodeNext: a .cts file is CommonJS, but a real import() (mupdf is an ES module) must stay an
+      // import(). Plain CommonJS output would turn it into a require(), which can't load mupdf.
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
       target: ts.ScriptTarget.ES2023,
       verbatimModuleSyntax: true
     }

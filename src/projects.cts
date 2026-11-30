@@ -1,32 +1,34 @@
 'use strict';
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  { call } = require('./sqlite-client.cjs');
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  { call }: typeof import('./sqlite-client.cjs') = require('./sqlite-client.cjs');
 class Projects {
-  constructor(root) {
+  root: string;
+  constructor(root: string) {
     this.root = root;
   }
   async init() {
     for (const folder of ['Projects', 'Projects/History', 'Backups'])
       await fs.mkdir(path.join(this.root, folder), { recursive: true });
   }
-  list(options) {
+  list(options?: unknown) {
     return call(this.root, 'list', options);
   }
-  read(entry, { remember = false } = {}) {
+  read(entry: unknown, { remember = false }: { remember?: boolean } = {}) {
     return call(this.root, 'read', { entry, remember });
   }
-  thumbnail(entry) {
+  thumbnail(entry: unknown) {
     return call(this.root, 'thumbnail', { entry });
   }
-  save(data) {
+  save(data: unknown) {
     return call(this.root, 'saveSheet', data);
   }
-  remove(entry) {
+  remove(entry: { id: string; stamp: string }) {
     return call(this.root, 'deleteSheet', { id: entry?.id, stamp: entry?.stamp });
   }
-  importMany(data) {
+  importMany(data: unknown) {
     return call(this.root, 'import', data);
   }
 }
-module.exports = { Projects };
+const api = { Projects };
+export = api;

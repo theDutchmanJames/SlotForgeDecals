@@ -1,11 +1,11 @@
 'use strict';
 // Storage runs in a worker. Existing portable JSON formats remain boundary formats.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto'),
-  assert = require('node:assert/strict');
-const { DatabaseSync } = require('node:sqlite'),
-  DM = require('../renderer/model.js');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite'),
+  DM: typeof import('../renderer/model.js') = require('../renderer/model.js');
 const FILE = 'decals.sqlite',
   APP = 0x53464443,
   VERSION = 2,
@@ -45,9 +45,9 @@ function connection(file, create = false) {
         throw Error(
           'Unsupported Decals database. Keep this file and use a compatible app or restore a complete backup.'
         );
-      const tables = /** @type {{ name: string, type: string }[]} */ (
-        db.prepare("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all()
-      );
+      const tables = db
+        .prepare("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")
+        .all() as { name: string; type: string }[];
       if (
         tables.some(
           t =>
@@ -534,11 +534,7 @@ function workspaceSave(db, { data, expected }) {
     return { stamp: token(db, row) };
   });
 }
-/**
- * @param {any} db
- * @param {{ scope?: string, projectId?: string }} [options]
- */
-function list(db, { scope = 'projects', projectId } = {}) {
+function list(db, { scope = 'projects', projectId }: { scope?: string; projectId?: string } = {}) {
   if (!['projects', 'history', 'workspace'].includes(scope)) throw Error('Invalid project list.');
   let entries = db
     .prepare('SELECT * FROM records WHERE scope=?')
@@ -616,12 +612,7 @@ function read(db, { entry, remember = false }) {
     modified: JSON.parse(row.metadata).modified
   };
 }
-/**
- * @param {any} db
- * @param {{ project: any, thumbnail?: any }} sheet
- * @param {any} [failAt]
- */
-function saveSheet(db, { project, thumbnail }, failAt) {
+function saveSheet(db, { project, thumbnail }: { project: any; thumbnail?: any }, failAt?: unknown) {
   const p = DM.validateProject(project),
     key = filename(p.id),
     data = {
@@ -800,7 +791,7 @@ function restore(root, source) {
     } catch {}
   }
 }
-function execute(root, method, args = {}) {
+function execute(root: string, method: string, args: any = {}) {
   const file = initialize(root, method !== 'restore');
   if (method === 'restore') return restore(root, args.source);
   const db = connection(file);
@@ -851,9 +842,8 @@ function session(root, method, args = {}) {
     throw e;
   }
 }
-/** @param {any} [args] */
-function run(db, file, method, args = {}) {
-  const catalog = require('./catalog.cjs');
+function run(db, file: string, method: string, args: any = {}) {
+  const catalog: typeof import('./catalog.cjs') = require('./catalog.cjs');
   if (method.startsWith('catalog-')) return catalog.execute(db, method.slice(8), args);
   if (method === 'legacy-restore') return catalog.restoreLegacy(db, file, args);
   if (method === 'legacy-export') return catalog.exportLegacy(db, args);
@@ -896,7 +886,7 @@ function run(db, file, method, args = {}) {
       throw Error('Unknown storage operation.');
   }
 }
-module.exports = {
+const api = {
   libraryIds,
   execute,
   session,
@@ -925,3 +915,4 @@ module.exports = {
   list,
   meta
 };
+export = api;

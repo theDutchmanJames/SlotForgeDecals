@@ -1,6 +1,7 @@
-const { PDFDocument, PDFName } = require('./pdf-lib.cjs');
-async function exactPage(bytes, dimensions) {
-  const { number } = require('../renderer/model.js'),
+const { PDFDocument, PDFName }: typeof import('./pdf-lib.cjs') = require('./pdf-lib.cjs');
+/** Sets every page of a PDF to the exact paper size in millimetres, artwork kept at the top left. */
+async function exactPage(bytes: Uint8Array, dimensions: { w: number; h: number }): Promise<Uint8Array> {
+  const { number }: typeof import('../renderer/model.js') = require('../renderer/model.js'),
     w = (number(dimensions.w, 1, 1000, 'Paper width') * 72) / 25.4,
     h = (number(dimensions.h, 1, 1000, 'Paper height') * 72) / 25.4,
     pdf = await PDFDocument.load(bytes);
@@ -15,7 +16,13 @@ async function exactPage(bytes, dimensions) {
   pdf.setProducer('SlotForge Decals');
   return pdf.save();
 }
-async function addWhitePlate(bytes, masks, spotName = 'RDG_WHITE') {
+/** Adds a white ink plate per page (a mask per page, or null) as a named spot colour. */
+async function addWhitePlate(
+  bytes: Uint8Array,
+  /** One 1-bit mask per page: width × height pixels, bits as base64; null where a page has no white. */
+  masks: ({ width: number; height: number; bits: string } | null)[],
+  spotName = 'RDG_WHITE'
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(bytes);
   const ctx = pdf.context;
   if (!/^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(spotName)) throw Error('Invalid white spot name.');
@@ -83,6 +90,7 @@ async function addWhitePlate(bytes, masks, spotName = 'RDG_WHITE') {
   pdf.setProducer('SlotForge Decals');
   return pdf.save();
 }
-const exactA4 = (bytes, landscape = false) =>
+const exactA4 = (bytes: Uint8Array, landscape = false) =>
   exactPage(bytes, { w: landscape ? 297 : 210, h: landscape ? 210 : 297 });
-module.exports = { addWhitePlate, exactPage, exactA4 };
+const api = { addWhitePlate, exactPage, exactA4 };
+export = api;
