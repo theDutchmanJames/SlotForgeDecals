@@ -49,6 +49,7 @@ renderer/import-bay.js
 renderer/art.js
 renderer/settings-page.js
 renderer/make-tools.js
+renderer/app.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

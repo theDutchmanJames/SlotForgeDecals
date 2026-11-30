@@ -1,7 +1,7 @@
 /* SlotForge Decals — physical dimensions are millimetres throughout. */
 'use strict';
-const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)),
-  $$ = (/** @type {string} */ s) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(s)]),
+const $ = (s: string) => document.querySelector(s) as HTMLElement,
+  $$ = (s: string) => [...document.querySelectorAll(s)] as HTMLElement[],
   E = DM.esc;
 const icons = {
   sheet: 'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h5',
@@ -28,19 +28,21 @@ const icons = {
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5L20 20',
   topic: 'M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3'
 };
-function icon(name) {
+function icon(name: string): string {
   if (!icons[name] && document.getElementById('ic-' + name))
     return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name] || icons.sheet}"/></svg>`;
 }
 for (const b of $$('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon));
-let project = DM.project(),
-  settings = { theme: 'dark' },
-  selected = new Set(),
+// The editor's state, shared by every window script: the open sheet, the app's preferences, the
+// selected decal ids, the page shown, and the undo and redo steps (whole earlier sheets).
+let project: SheetProject = DM.project(),
+  settings: Settings = { theme: 'dark' },
+  selected = new Set<string>(),
   page = 0,
-  undoSteps = [],
-  future = [],
-  saveTimer,
+  undoSteps: SheetProject[] = [],
+  future: SheetProject[] = [],
+  saveTimer: number | undefined,
   saveSerial = Promise.resolve(),
   revision = 0,
   savedRevision = 0,
@@ -49,11 +51,11 @@ let project = DM.project(),
   ready = false,
   zoom = 0,
   filter = 'all',
-  drag = null,
-  carDrag = null,
+  drag: any = null,
+  carDrag: any = null,
   busy = false,
   carImportView = 'side';
-const carData = {};
+const carData: Record<string, any> = {};
 // Snapshots share image and font strings (see DM.clone), so a long history stays cheap.
 const UNDO_LIMIT = 200;
 ColourKit.configure({
@@ -80,10 +82,12 @@ const assetsSnapshot = () => ({
   settings: DM.clone(settings)
 });
 // Notices above the status bar (messages.js). opts: { undo: true } or { action: { label, run } }.
-function toast(text, error = false, opts = {}) {
+/** A notice above the status bar; opts.undo adds Undo, opts.action another button. */
+function toast(text: unknown, error = false, opts: Parameters<typeof Messages.notice>[1] = {}) {
   Messages.notice(text, { ...opts, error });
 }
-function fail(e) {
+/** Shows an error as a red notice (and in the console). */
+function fail(e: any) {
   console.error(e);
   toast(e.message || String(e), true);
 }
@@ -99,7 +103,8 @@ function changed() {
   $('#save-status').innerHTML = '<i></i>Saving…';
   scheduleSave();
 }
-function mutate(fn, coalesce = false) {
+/** Changes the sheet as one undo step: fn edits project; coalesce merges with the previous step. */
+function mutate(fn: () => void, coalesce = false) {
   CanvasTools.resolve();
   const before = DM.clone(project);
   try {
@@ -157,7 +162,8 @@ async function flush() {
   saveSerial = job;
   return job;
 }
-function showDialog(title, subtitle, body, buttons = '', large = false) {
+/** Opens the shared #dialog. subtitle, body and buttons are HTML (callers escape names). */
+function showDialog(title: string, subtitle: string, body: string, buttons = '', large = false) {
   const d = $('#dialog');
   d.classList.toggle('large', large);
   d.classList.remove('msg', 'msg-decide', 'msg-progress', 'msg-trouble');
@@ -204,8 +210,14 @@ function nameDialog(title, initial, submit) {
 // kind: 'question', or 'danger' for what cannot be undone; the window shows a matching badge.
 // A decision card (messages.js). extra: { sub, will: [], safe: [], keep } says what will happen and
 // what stays safe; without it the text is shown as it is.
-/** @param {Parameters<typeof Messages.decide>[0]['kind']} [kind] */
-function confirmDialog(title, text, submit, label = 'Continue', kind = 'question', extra = {}) {
+function confirmDialog(
+  title: string,
+  text: string,
+  submit: () => unknown,
+  label = 'Continue',
+  kind: Parameters<typeof Messages.decide>[0]['kind'] = 'question',
+  extra: { sub?: string; will?: string[]; safe?: string[]; keep?: string; [field: string]: any } = {}
+) {
   Messages.decide({
     title,
     text: extra.will || extra.safe ? '' : text,
@@ -467,8 +479,7 @@ function renderLibrary() {
   Library.renderSidebar();
 }
 // Toolbar buttons that act on the selection are greyed out until they can do something.
-/** @type {Record<string, [string, (list: SheetItem[]) => boolean]>} */
-const SELECTION_TOOLS = {
+const SELECTION_TOOLS: Record<string, [string, (list: SheetItem[]) => boolean]> = {
   'arrange-selection': ['Select one or more decals to arrange them.', list => list.length > 0],
   group: ['Select two or more decals to group them.', list => list.length > 1],
   ungroup: ['Select a grouped decal to ungroup it.', list => list.length === 1 && list[0].kind === 'group'],
@@ -511,12 +522,7 @@ function placeContextBar() {
   const panel = $('.editor-panel').getBoundingClientRect(),
     view = $('#sheet-scroll').getBoundingClientRect(),
     r = nodes
-      .map(
-        n =>
-          /** @type {{ left: number, top: number, right: number, bottom: number }} */ (
-            n.getBoundingClientRect()
-          )
-      )
+      .map(n => n.getBoundingClientRect() as { left: number; top: number; right: number; bottom: number })
       .reduce((a, b) => ({
         left: Math.min(a.left, b.left),
         top: Math.min(a.top, b.top),
@@ -593,7 +599,8 @@ function fitScale() {
   return Math.max(0.5, Math.min((area.clientWidth - 95) / s.w, (area.clientHeight - 70) / s.h));
 }
 // Keep the sheet point under the cursor stationary when scroll bounds allow it.
-function zoomSheet(factor, clientX, clientY) {
+/** Zooms by factor, keeping the point under the pointer (clientX/Y) still when given. */
+function zoomSheet(factor: number, clientX?: number, clientY?: number) {
   const area = $('#sheet-scroll'),
     viewport = area.getBoundingClientRect(),
     paper = $('#paper'),
@@ -813,7 +820,7 @@ function renderInspector() {
     `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div></section>` +
     `<section class="ins-sec"><h3>Tools</h3><div class="ins-tiles">${tools.join('')}</div></section>` +
     `<div class="ins-foot"><button data-action="backward" title="Send backward">${icon('dn')}Back</button><button data-action="forward" title="Bring forward">${icon('up')}Forward</button><button data-action="lock">${icon(i.locked ? 'unlock' : 'lock')}${i.locked ? 'Unlock' : 'Lock'}</button><span class="spacer"></span><button class="danger icon-only" data-action="delete" title="Delete from sheet" aria-label="Delete from sheet">${icon('trash')}</button></div>`;
-  const change = fn => {
+  const change = (fn: (i: SheetItem) => void) => {
     try {
       mutate(() => {
         const live = project.items.find(x => x.id === i.id);
@@ -1053,7 +1060,8 @@ function finishSheetDrag(cancel = false) {
   if (sheetSurface.hasPointerCapture(d.pointerId)) sheetSurface.releasePointerCapture(d.pointerId);
   render();
 }
-let lastPress = {};
+/** The last press on a decal, to spot a double click: its id, time and place. */
+let lastPress: { id?: string; t?: number; x?: number; y?: number } = {};
 sheetSurface.onpointerdown = e => {
   if (e.button !== 0 || drag) return;
   // Leave native scrollbars available.
@@ -1189,7 +1197,8 @@ $('#paper').ondrop = e => {
     addFromLibrary(id, p).catch(fail);
   } else if (e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]).catch(fail);
 };
-function place(i, point) {
+/** Adds a decal at point (mm on the sheet), or in free space without one. */
+function place(i: SheetItem, point?: { x: number; y: number }) {
   i.id = DM.uid();
   i.page = page;
   if (point) {
@@ -1235,10 +1244,10 @@ function addShape(kind) {
 function packDialog(ids = null) {
   return decalExportDialog(ids);
 }
-async function dataURL(file) {
+async function dataURL(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(Error('Could not read file.'));
     reader.readAsDataURL(file);
   });
@@ -1372,7 +1381,7 @@ async function importPackage(file, kind = 'decals') {
   Art.inspectItems(pack.decals.map(d => d.art));
   decalImportDialog(pack);
 }
-function scaleDialog(value) {
+function scaleDialog(value?: number) {
   showDialog(
     'Change model scale',
     'Convert selected decals, or set the scale for future library placements.',
@@ -2429,7 +2438,7 @@ const actions = {
   },
   finder: () => Finder.open()
 };
-function closeMenus(except) {
+function closeMenus(except?: Element) {
   for (const m of $$('.wb-menu'))
     if (m !== except && !m.hidden) {
       m.hidden = true;
@@ -2479,8 +2488,7 @@ const Finder = (() => {
   const box = $('#finder'),
     input = $('#finder-input'),
     out = $('#finder-results');
-  /** @type {{ id?: string, action?: string, label: string, note: string }[]} */
-  let hits = [],
+  let hits: { id?: string; action?: string; label: string; note: string }[] = [],
     active = 0;
   const TOOLS = [
     ['import', 'Import an image', 'Tool · PNG, JPG, SVG, EPS or PDF', 'image picture logo photo'],

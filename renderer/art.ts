@@ -404,7 +404,7 @@ var Art = (function () {
         : ''
     }</style>${content}${extra}</svg>`;
   }
-  async function masks(p, dimensions) {
+  async function masks(p: SheetProject, dimensions?: { w: number; h: number }) {
     const s = dimensions || DM.size(p),
       // 600 DPI, lowered for long custom sheets so the plate stays within the PDF's 7100 px.
       dpi = Math.min(600, (7100 * 25.4) / Math.max(s.w, s.h)),

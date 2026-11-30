@@ -70,12 +70,14 @@ const CarPage = (() => {
           rot = `rotate(${i.rotation || 0} ${p.x + i.w / 2} ${p.y + i.h / 2})`;
         return `<g class="cp-decal ${on ? 'on' : ''}" data-cp-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, `cp-${v}-${n}`, 'all')}<rect transform="${rot}" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" ${on ? `stroke="#2f8cff" stroke-width="${1.5 / k}" stroke-dasharray="${4 / k} ${3 / k}"` : ''}/>${
           on && !i.locked
-            ? [
-                ['nw', p.x, p.y],
-                ['ne', p.x + i.w, p.y],
-                ['sw', p.x, p.y + i.h],
-                ['se', p.x + i.w, p.y + i.h]
-              ]
+            ? (
+                [
+                  ['nw', p.x, p.y],
+                  ['ne', p.x + i.w, p.y],
+                  ['sw', p.x, p.y + i.h],
+                  ['se', p.x + i.w, p.y + i.h]
+                ] as [string, number, number][]
+              )
                 .map(
                   ([c, x, y]) =>
                     `<rect class="cp-handle" data-cp-handle="${c}" x="${x - hs / 2}" y="${y - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}" fill="#fff" stroke="#2f8cff" stroke-width="${1.5 / k}"/>`

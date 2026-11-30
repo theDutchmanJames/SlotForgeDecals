@@ -12,6 +12,37 @@ declare var module: any;
 declare function require(id: string): any;
 declare var UpdateUI: typeof import('../../renderer/update-ui.js');
 
+/**
+ * The app's own preferences (app.ts `settings`), saved with the workspace. Every field is optional:
+ * a workspace from an older version has only some of them, and the code falls back to a default.
+ */
+interface Settings {
+  theme?: 'dark' | 'light';
+  /** The Workshop opens first (true or missing) or the editor does. */
+  startOnWorkshop?: boolean;
+  leftTab?: string;
+  rightTab?: string;
+  /** The open Layout tab section, or 'none'. */
+  layoutSection?: string;
+  aspectLock?: boolean;
+  fitCheckOpen?: boolean;
+  /** Most recent first, as #rrggbb. */
+  recentColours?: string[];
+  pinnedSheets?: string[];
+  workshopSort?: string;
+  shelfSort?: string;
+  sidebarLibraryView?: string;
+  carPageView?: string;
+  /** Per library or sharing window: its sort and grid/list choice. */
+  collections?: Record<string, { sort?: string; view?: string; [field: string]: any }>;
+  /** When the last complete backup was made (ISO time). */
+  lastBackup?: string;
+  backupReminder?: boolean;
+  /** The test print was measured and found right. */
+  proofOk?: boolean;
+  [field: string]: any;
+}
+
 /** The preload bridge (src/preload.cjs), described in types/desktop.d.ts. */
 declare var desktop: import('../desktop').DesktopApi;
 

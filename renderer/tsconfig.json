@@ -46,6 +46,7 @@
     "import-bay.js",
     "art.js",
     "settings-page.js",
-    "make-tools.js"
+    "make-tools.js",
+    "app.js"
   ]
 }

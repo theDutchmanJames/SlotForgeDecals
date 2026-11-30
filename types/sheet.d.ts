@@ -23,6 +23,8 @@ interface SheetItem {
   opacity: number;
   locked: boolean;
   ink: string;
+  /** Where the decal sits on each car view ('side', 'top'), in mm on the car picture. */
+  carPositions?: Record<string, { x: number; y: number }>;
   [field: string]: any;
 }
 
