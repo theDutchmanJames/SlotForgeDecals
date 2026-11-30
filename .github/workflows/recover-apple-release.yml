@@ -44,7 +44,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_RUN: ${{ inputs.source_run || github.event.workflow_run.id }}
           SOURCE_SHA: ${{ inputs.source_sha || github.event.workflow_run.head_sha }}
-        run: node --test tests/apple-recovery.test.cjs && node scripts/validate-apple-recovery.cjs
+        run: node --test tests/apple-recovery.test.cts && node scripts/validate-apple-recovery.cts
       - name: Check out the exact original release source
         uses: actions/checkout@v6
         with:
@@ -55,7 +55,7 @@ jobs:
       - run: npm run setup:converter
       - run: npm run build:icons && npm run dist:mac -- --arm64 --publish never
       - run: npm run test:package
-      - run: node scripts/release-manifest.cjs mac arm64
+      - run: node scripts/release-manifest.cts mac arm64
       - uses: actions/upload-artifact@v6
         with:
           name: release-mac-arm64
@@ -114,4 +114,4 @@ jobs:
           for manifest in SHA256SUMS-*.txt; do sha256sum -c "$manifest"; done
           cd ..
           # The recovery workflow has a newer commit. Tag the original tested source.
-          GITHUB_SHA="$SOURCE_SHA" node workflow-tools/scripts/publish-recovered-apple.cjs
+          GITHUB_SHA="$SOURCE_SHA" node workflow-tools/scripts/publish-recovered-apple.cts

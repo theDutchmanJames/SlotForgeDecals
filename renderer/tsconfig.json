@@ -12,7 +12,8 @@
     "emitDeclarationOnly": true,
     "declarationDir": "../.types/renderer"
   },
-  "include": ["*.js", "*.ts", "../types/renderer/*.d.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
+  "include": ["*.js", "*.ts", "../types/renderer/*.d.ts",
+    "../types/commonjs.d.ts", "../types/sheet.d.ts", "../types/model.d.ts"],
   "exclude": [
     "*-worker.ts",
     "*-worker.js",

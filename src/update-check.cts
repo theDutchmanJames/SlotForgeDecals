@@ -567,7 +567,7 @@ class UpdateCheck {
       let received = 0,
         told = 0;
       for (;;) {
-        let chunk: { done: true; value?: undefined } | { done: false; value: Uint8Array };
+        let chunk: Awaited<ReturnType<typeof reader.read>>;
         try {
           chunk = await reader.read();
         } catch {

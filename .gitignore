@@ -69,3 +69,4 @@ renderer/trace-worker.js
 
 # Declarations of the window scripts, written by tsc -p renderer/tsconfig.json
 .types/
+src/preload.cjs

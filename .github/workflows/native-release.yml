@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: node scripts/collect-sources.cjs
+      - run: node scripts/collect-sources.cts
       - uses: actions/upload-artifact@v6
         with:
           name: release-sources
@@ -87,7 +87,7 @@ jobs:
           sudo chmod 4755 "$sandbox"
           xvfb-run -a npm run test:package
       - name: Hash expected installers
-        run: node scripts/release-manifest.cjs ${{ matrix.platform }} ${{ matrix.arch }}
+        run: node scripts/release-manifest.cts ${{ matrix.platform }} ${{ matrix.arch }}
       - uses: actions/upload-artifact@v6
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}
@@ -127,4 +127,4 @@ jobs:
           cd release-assets
           for manifest in SHA256SUMS-*.txt; do sha256sum -c "$manifest"; done
           cd ..
-          node scripts/publish-release.cjs
+          node scripts/publish-release.cts

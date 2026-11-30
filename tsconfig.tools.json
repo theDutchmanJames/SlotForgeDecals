@@ -1,0 +1,31 @@
+// The tests and scripts: tests/*.cts and scripts/*.cts, which Node 24 runs directly (it strips the
+// types; nothing is compiled). Code inside page.evaluate() runs in the app window and is checked
+// against the window scripts' declarations, which renderer/tsconfig.json writes to .types/renderer
+// (npm run typecheck runs it first). The desktop files the tests require are checked as well.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "checkJs": false,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "resolveJsonModule": true,
+    "moduleSuffixes": [".types", ""],
+    "esModuleInterop": true,
+    // The desktop files use export =, which the desktop build compiles; the tests and scripts
+    // themselves only use what Node can strip, or they wouldn't run.
+    "erasableSyntaxOnly": false,
+    "useDefineForClassFields": false
+  },
+  "include": [
+    "types/sheet.d.ts",
+    "types/model.d.ts",
+    "types/sqlite.d.ts",
+    "types/renderer/*.d.ts",
+    ".types/renderer/*.d.ts",
+    "tests/*.cts",
+    "scripts/*.cts"
+  ]
+}

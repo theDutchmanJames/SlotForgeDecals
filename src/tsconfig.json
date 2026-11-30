@@ -14,7 +14,6 @@
   },
   "include": [
     "*.cts",
-    "preload.cjs",
     "../renderer/model.ts",
     "../renderer/sheet-files.ts",
     "../types/sheet.d.ts",

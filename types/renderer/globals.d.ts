@@ -7,9 +7,6 @@
 // PathTools, DecalTrace and ImagePrep come from their renderer/*.ts files, which declare them.
 /** For CutterExport, which takes Cutlines as a parameter of the same name. */
 type CutlinesApi = typeof Cutlines;
-/** CommonJS, for the files the desktop side and tests also require. */
-declare var module: any;
-declare function require(id: string): any;
 
 /**
  * The app's own preferences (app.ts `settings`), saved with the workspace. Every field is optional:

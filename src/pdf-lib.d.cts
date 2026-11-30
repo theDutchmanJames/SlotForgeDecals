@@ -2,3 +2,4 @@
 export const PDFDocument: any;
 export const PDFName: any;
 export const PDFDict: any;
+export const rgb: (red: number, green: number, blue: number) => any;

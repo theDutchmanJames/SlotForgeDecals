@@ -34,7 +34,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_RUN: ${{ inputs.source_run }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-        run: node --test tests/apple-recovery.test.cjs && node scripts/validate-apple-recovery.cjs
+        run: node --test tests/apple-recovery.test.cts && node scripts/validate-apple-recovery.cts
       - name: Check out the tested application and release notes
         uses: actions/checkout@v6
         with:
@@ -59,4 +59,4 @@ jobs:
           cd release-source/release-assets
           for manifest in SHA256SUMS-*.txt; do sha256sum -c "$manifest"; done
           cd ..
-          GITHUB_SHA="$SOURCE_SHA" node ../scripts/publish-release.cjs
+          GITHUB_SHA="$SOURCE_SHA" node ../scripts/publish-release.cts
