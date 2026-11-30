@@ -5,12 +5,18 @@
 //   tsconfig keeps every renderer .ts file strippable.
 // - src/*.cts → .cjs (the desktop side, run by Electron and the tests). Typed CommonJS needs
 //   `import x = require(...)` and `export =`, which stripping can't do, so these go through
-//   TypeScript's single-file compiler (ts.transpileModule): same code, but not the same line numbers.
+//   TypeScript's compiler, tsc (TypeScript 7 has no compiler API to call from code). It writes into
+//   a temporary folder, and only the src/*.cjs files are copied back: compiling src/ also emits the
+//   window files it uses (model.ts, sheet-files.ts), which the renderer job builds itself.
 // TypeScript does the checking (npm run typecheck). The built files are listed in .gitignore.
 //   node scripts/build-ts.cjs          build what changed
 //   node scripts/build-ts.cjs --check  fail if a built file is missing or out of date
 const fs = require('node:fs'),
-  path = require('node:path');
+  os = require('node:os'),
+  path = require('node:path'),
+  { spawnSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..'),
+  check = process.argv.includes('--check');
 const strip = text => {
   // stripTypeScriptTypes is still marked experimental in Node 24; its warning isn't news here.
   const emit = process.emitWarning;
@@ -22,44 +28,56 @@ const strip = text => {
     process.emitWarning = emit;
   }
 };
-const compile = (text, fileName) => {
-  const ts = require('typescript');
-  const out = ts.transpileModule(text, {
-    fileName,
-    reportDiagnostics: true,
-    compilerOptions: {
-      // NodeNext: a .cts file is CommonJS, but a real import() (mupdf is an ES module) must stay an
-      // import(). Plain CommonJS output would turn it into a require(), which can't load mupdf.
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      target: ts.ScriptTarget.ES2023,
-      verbatimModuleSyntax: true
-    }
-  });
-  if (out.diagnostics?.length)
-    throw Error(
-      fileName +
-        ': ' +
-        out.diagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ')
+// The desktop side, compiled once by tsc: { 'main.cts': text of main.cjs, … }.
+function compileDesktop() {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'decals-src-'));
+  try {
+    const r = spawnSync(
+      process.execPath,
+      [
+        path.join(root, 'node_modules/typescript/bin/tsc'),
+        '-p',
+        path.join(root, 'src/tsconfig.json'),
+        '--noEmit',
+        'false',
+        '--outDir',
+        out,
+        '--rootDir',
+        root
+      ],
+      { cwd: root, encoding: 'utf8' }
     );
-  return out.outputText;
-};
-const root = path.resolve(__dirname, '..'),
-  check = process.argv.includes('--check'),
-  jobs = [
-    {
-      dir: 'renderer',
-      wanted: n => n.endsWith('.ts') && !n.endsWith('.d.ts') && !n.endsWith('.types.ts'),
-      target: n => n.replace(/\.ts$/, '.js'),
-      build: text => strip(text)
-    },
-    {
-      dir: 'src',
-      wanted: n => n.endsWith('.cts') && !n.endsWith('.d.cts'),
-      target: n => n.replace(/\.cts$/, '.cjs'),
-      build: compile
+    // Type errors are for npm run typecheck to report; tsc still writes the files. A file it could
+    // not write at all (a syntax error) is missing below.
+    const built = {};
+    for (const name of fs
+      .readdirSync(path.join(root, 'src'))
+      .filter(n => n.endsWith('.cts') && !n.endsWith('.d.cts'))) {
+      const file = path.join(out, 'src', name.replace(/\.cts$/, '.cjs'));
+      if (!fs.existsSync(file))
+        throw Error(`tsc wrote no ${name.replace(/\.cts$/, '.cjs')}:\n${r.stdout || r.stderr}`);
+      built[name] = fs.readFileSync(file, 'utf8');
     }
-  ];
+    return built;
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+}
+let desktop = null;
+const jobs = [
+  {
+    dir: 'renderer',
+    wanted: n => n.endsWith('.ts') && !n.endsWith('.d.ts') && !n.endsWith('.types.ts'),
+    target: n => n.replace(/\.ts$/, '.js'),
+    build: text => strip(text)
+  },
+  {
+    dir: 'src',
+    wanted: n => n.endsWith('.cts') && !n.endsWith('.d.cts'),
+    target: n => n.replace(/\.cts$/, '.cjs'),
+    build: (_text, name) => (desktop ??= compileDesktop())[name]
+  }
+];
 const stale = [];
 for (const job of jobs)
   for (const name of fs.readdirSync(path.join(root, job.dir)).filter(job.wanted)) {

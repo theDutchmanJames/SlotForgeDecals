@@ -12,7 +12,8 @@
     "resolveJsonModule": true,
     "strictNullChecks": true,
     "useUnknownInCatchVariables": true,
-    "noImplicitAny": true
+    "noImplicitAny": true,
+    "useDefineForClassFields": false
   },
   "include": [
     "*.cts",

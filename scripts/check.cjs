@@ -23,7 +23,8 @@ for (const dir of ['src', 'renderer', 'scripts', 'tests'])
 if (failed) process.exit(1);
 console.log('JavaScript syntax checks passed.');
 // Type check: the .ts files and the JavaScript beside them, for the window and the desktop side.
-const tsc = require.resolve('typescript/bin/tsc');
+// TypeScript 7's package doesn't export its bin path, so it's found by file.
+const tsc = path.join(__dirname, '../node_modules/typescript/bin/tsc');
 for (const project of ['renderer/tsconfig.json', 'src/tsconfig.json']) {
   const r = spawnSync(process.execPath, [tsc, '-p', project], { encoding: 'utf8' });
   if (r.status) {

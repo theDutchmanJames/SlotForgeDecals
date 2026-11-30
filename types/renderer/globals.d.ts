@@ -67,7 +67,7 @@ interface EventTarget {
 interface Element {
   dataset: DOMStringMap;
   style: CSSStyleDeclaration;
-  hidden: boolean;
+  hidden: any;
   title: string;
   value: any;
   checked: any;
