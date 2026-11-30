@@ -25,6 +25,13 @@ renderer/cutter-export.js
 renderer/path-tools.js
 renderer/trace-core.js
 renderer/image-prep-core.js
+renderer/shape-tools-ui.js
+renderer/messages.js
+renderer/pixel-work.js
+renderer/colour-kit.js
+renderer/trace-refine.js
+renderer/outline-ui.js
+renderer/slice-ui.js
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

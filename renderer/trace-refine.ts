@@ -1,6 +1,6 @@
 /* Edit only the solid-colour path SVGs produced by the tracer. */
 var TraceRefine = {
-  color(value) {
+  color(value: unknown): string {
     const s = String(value || '')
       .trim()
       .toLowerCase();
@@ -25,7 +25,7 @@ var TraceRefine = {
       );
     throw Error('Re-trace this artwork to edit its solid colours and shapes.');
   },
-  load(source) {
+  load(source: string) {
     const clean = Art.sanitize(source),
       doc = new DOMParser().parseFromString(clean.svg, 'image/svg+xml'),
       root = doc.documentElement;
@@ -37,7 +37,7 @@ var TraceRefine = {
       throw Error('Re-trace this artwork to edit its colours and shapes.');
     let nodes = [...root.querySelectorAll('path')];
     if (!nodes.length || nodes.length > 18000) throw Error('The trace needs between 1 and 18,000 shapes.');
-    const hidden = p =>
+    const hidden = (p: Element) =>
       p.style.length === 1 &&
       p.style.display === 'none' &&
       p.style.getPropertyPriority('display') === 'important';
@@ -60,7 +60,7 @@ var TraceRefine = {
       },
       svg: serialize,
       palette() {
-        const colors = new Map();
+        const colors = new Map<string, number[]>();
         nodes.forEach((p, n) => {
           const color = TraceRefine.color(p.getAttribute('fill'));
           if (!colors.has(color)) colors.set(color, []);
@@ -68,7 +68,7 @@ var TraceRefine = {
         });
         return [...colors].map(([color, shapes]) => ({ color, shapes }));
       },
-      recolor(color, next) {
+      recolor(color: string, next: string): number {
         if (!/^#[\da-f]{6}$/i.test(next)) throw Error('Enter a six-digit colour such as #e5484d.');
         let changed = 0;
         for (const p of nodes)
@@ -80,15 +80,15 @@ var TraceRefine = {
           }
         return changed;
       },
-      remove(index) {
+      remove(index: number) {
         if (nodes.length === 1) throw Error('Keep at least one shape in the decal.');
         if (!Number.isInteger(index) || !nodes[index])
           throw Error('Click a shape in the vector preview first.');
         nodes[index].remove();
         nodes.splice(index, 1);
       },
-      preview(selected) {
-        const clone = root.cloneNode(true);
+      preview(selected?: number): string {
+        const clone = root.cloneNode(true) as Element;
         clone.removeAttribute('width');
         clone.removeAttribute('height');
         clone.setAttribute('aria-label', 'Editable traced vector preview');

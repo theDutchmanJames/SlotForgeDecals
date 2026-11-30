@@ -11,7 +11,6 @@ type CutlinesApi = typeof Cutlines;
 declare var module: any;
 declare function require(id: string): any;
 declare var UpdateUI: typeof import('../../renderer/update-ui.js');
-declare var ColourKit: typeof import('../../renderer/colour-kit.js');
 
 /** The preload bridge (src/preload.cjs), described in types/desktop.d.ts. */
 declare var desktop: import('../desktop').DesktopApi;

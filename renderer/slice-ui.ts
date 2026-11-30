@@ -1,5 +1,15 @@
 'use strict';
-function sliceDialog(state) {
+/** An open Slice area window: the sheet as it was when it opened, and the rectangle drawn on it. */
+type SliceState = {
+  snapshot: SheetProject;
+  page: number;
+  box: Box;
+  whole: boolean;
+  name: string;
+  tags: string;
+};
+type SliceRegion = ReturnType<typeof Slice.region>;
+function sliceDialog(state?: SliceState) {
   if (!state) {
     const snapshot = DM.clone(project),
       size = DM.size(snapshot);
@@ -34,12 +44,13 @@ function sliceDialog(state) {
     true
   );
   $('#slice-boundary').value = state.whole ? 'whole' : 'clip';
-  let result = null,
-    gesture = null;
+  let result: SliceRegion | null = null,
+    gesture: { id: number; start: { x: number; y: number }; before: Box } | null = null;
   const canvas = $('#slice-canvas');
   const update = () => {
     try {
-      state.box = Object.fromEntries(['x', 'y', 'w', 'h'].map(k => [k, Number($('#slice-' + k).value)]));
+      const field = (k: string) => Number($('#slice-' + k).value);
+      state.box = { x: field('x'), y: field('y'), w: field('w'), h: field('h') };
       state.whole = $('#slice-boundary').value === 'whole';
       result = Slice.region(state.snapshot, state.page, state.box, state.whole);
       const b = result.box;
@@ -57,17 +68,17 @@ function sliceDialog(state) {
     for (const id of ['slice-save', 'slice-print', 'slice-crop'])
       $('#' + id).disabled = !result?.items.length;
   };
-  function format(n) {
+  function format(n: number) {
     return Number(n.toFixed(2));
   }
-  const setBox = b => {
+  const setBox = (b: Box) => {
     const x = format(b.x),
       y = format(b.y);
     b = { x, y, w: Math.min(format(b.w), size.w - x), h: Math.min(format(b.h), size.h - y) };
     for (const k of ['x', 'y', 'w', 'h']) $('#slice-' + k).value = format(b[k]);
     update();
   };
-  const point = e => {
+  const point = (e: PointerEvent) => {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
     return { x: Math.max(0, Math.min(size.w, p.x)), y: Math.max(0, Math.min(size.h, p.y)) };
   };
@@ -132,7 +143,7 @@ function sliceDialog(state) {
   for (const [id, cropped] of [
     ['slice-print', false],
     ['slice-crop', true]
-  ])
+  ] as [string, boolean][])
     $('#' + id).onclick = () => {
       try {
         remember();
@@ -143,7 +154,7 @@ function sliceDialog(state) {
     };
   update();
 }
-function slicePrintPreview(state, result, cropped) {
+function slicePrintPreview(state: SliceState, result: SliceRegion, cropped: boolean) {
   const out = Slice.output(
       state.snapshot,
       result,

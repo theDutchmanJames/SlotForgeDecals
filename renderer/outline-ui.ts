@@ -1,5 +1,5 @@
 var OutlineUI = {
-  open(item, onApply) {
+  open(item: SheetItem, onApply: (outlined: SheetItem) => void) {
     'use strict';
     const original = Finishing.source(item);
     if (item.locked) throw Error('Unlock this decal before adding an outline.');
@@ -16,16 +16,16 @@ var OutlineUI = {
       true
     );
     const dialog = document.querySelector('#dialog'),
-      q = s => dialog.querySelector(s),
+      q = (s: string) => dialog.querySelector(s),
       canvas = document.createElement('canvas');
-    let worker = null,
-      timer = null,
+    let worker: Worker | null = null,
+      timer: number | null = null,
       disposed = false,
       sequence = 0,
-      paths = null,
-      result = null,
+      paths: string[] | null = null,
+      result: SheetItem | null = null,
       ppi = 0,
-      sampledThreshold = null;
+      sampledThreshold: number | null = null;
     const upright = {
       ...original,
       x: 0,
@@ -58,7 +58,7 @@ var OutlineUI = {
       if (!Number.isInteger(threshold)) throw Error('Transparency threshold must be a whole number.');
       return { width, color: q('#outline-color').value, threshold, ppi };
     }
-    function fail(error) {
+    function fail(error: Error) {
       if (disposed) return;
       result = null;
       q('#outline-apply').disabled = true;

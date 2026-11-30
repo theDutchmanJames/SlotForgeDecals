@@ -3,10 +3,10 @@
 // responsive while print files and cut lines are made. Without a worker (or if it fails to start)
 // run() returns null and the caller does the work itself, as before.
 const PixelWork = (() => {
-  let worker = null,
+  let worker: Worker | null = null,
     broken = typeof Worker === 'undefined',
     next = 1;
-  const waiting = new Map();
+  const waiting = new Map<number, { resolve: (value: any) => void; reject: (error: unknown) => void }>();
   function start() {
     if (worker || broken) return worker;
     try {
@@ -32,7 +32,7 @@ const PixelWork = (() => {
     return worker;
   }
   // message: { job, ... }; transfer: ArrayBuffers handed over (not copied).
-  function run(message, transfer = []) {
+  function run(message: { job: string; [field: string]: any }, transfer: Transferable[] = []): Promise<any> {
     const w = start();
     if (!w) return Promise.resolve(null);
     const id = next++;

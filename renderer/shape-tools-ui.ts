@@ -1,16 +1,16 @@
 'use strict';
 const ShapeToolsUI = {
   // Adjusting a shape or pattern already on the sheet. New shapes come from the Shape flyout.
-  open(source) {
+  open(source?: SheetItem) {
     if (!source) return MakeTools.show('shape');
     if (source.locked) throw Error('Unlock this decal before changing its shape.');
     return this.configure(source.kind === 'stripe' ? 'stripes' : source.shapeOptions.type, source);
   },
-  configure(type, source = null) {
-    let draft;
+  configure(type: string, source: SheetItem | null = null) {
+    let draft: SheetItem | null;
     const defaults = ShapeTools.create(type, source ? ShapeTools.optionsFor(source) : {}).shapeOptions;
     const pattern = ['checkerboard', 'stripes'].includes(type);
-    const field = (key, label, value, min, max, step = 0.1) =>
+    const field = (key: string, label: string, value: unknown, min: number, max: number, step = 0.1) =>
       `<div class="field"><label for="shape-${key}">${label}</label><input id="shape-${key}" data-shape-value="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
     showDialog(
       source ? 'Adjust ' + ShapeTools.presets[type] : ShapeTools.presets[type],
@@ -23,8 +23,8 @@ const ShapeToolsUI = {
         '</button>',
       true
     );
-    let widths = [...(defaults.widths || [])];
-    const renderWidths = count => {
+    let widths: number[] = [...(defaults.widths || [])];
+    const renderWidths = (count: number) => {
       const host = $('#shape-stripe-widths');
       if (!host || !Number.isInteger(count) || count < 1 || count > 12) return;
       while (widths.length < count) widths.push(Number($('#shape-stripeWidth').value));
@@ -41,7 +41,7 @@ const ShapeToolsUI = {
     };
     const update = () => {
       try {
-        const values = { ...defaults };
+        const values: Record<string, any> = { ...defaults };
         for (const input of $$('[data-shape-value]'))
           values[input.dataset.shapeValue] = input.type === 'color' ? input.value : Number(input.value);
         if (type === 'stripes') {

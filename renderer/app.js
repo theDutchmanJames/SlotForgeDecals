@@ -204,6 +204,7 @@ function nameDialog(title, initial, submit) {
 // kind: 'question', or 'danger' for what cannot be undone; the window shows a matching badge.
 // A decision card (messages.js). extra: { sub, will: [], safe: [], keep } says what will happen and
 // what stays safe; without it the text is shown as it is.
+/** @param {Parameters<typeof Messages.decide>[0]['kind']} [kind] */
 function confirmDialog(title, text, submit, label = 'Continue', kind = 'question', extra = {}) {
   Messages.decide({
     title,
