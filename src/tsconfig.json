@@ -6,15 +6,18 @@
     "types": ["node"],
     "moduleDetection": "legacy",
     "moduleSuffixes": [".types", ""],
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "erasableSyntaxOnly": false,
+    "esModuleInterop": true
   },
   "include": [
     "*.cjs",
+    "*.cts",
     "*.d.cts",
     "../renderer/model.ts",
     "../renderer/sheet-files.ts",
     "../types/sheet.d.ts",
     "../types/model.d.ts"
   ],
-  "exclude": ["pdf-lib.cjs"]
+  "exclude": ["pdf-lib.cjs", "sqlite-client.cjs", "storage.cjs"]
 }

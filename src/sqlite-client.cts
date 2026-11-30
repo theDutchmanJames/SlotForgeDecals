@@ -1,11 +1,22 @@
 'use strict';
-const { Worker } = require('node:worker_threads'),
-  path = require('node:path');
-let worker = null,
-  active = null,
+// Runs storage calls one at a time in the SQLite worker (sqlite-worker.cjs), which owns the
+// database. A call resolves with the worker's answer; if the worker fails, every waiting call fails.
+import workerThreads = require('node:worker_threads');
+import path = require('node:path');
+const { Worker } = workerThreads;
+type Job = {
+  id: number;
+  root: string;
+  method: string;
+  args: unknown;
+  resolve: (value: any) => void;
+  reject: (error: unknown) => void;
+};
+let worker: InstanceType<typeof Worker> | null = null,
+  active: Job | null = null,
   sequence = 0;
-const queue = [];
-function failed(w, error) {
+const queue: Job[] = [];
+function failed(w: InstanceType<typeof Worker>, error: unknown) {
   if (worker !== w) return;
   worker = null;
   const jobs = [...(active ? [active] : []), ...queue.splice(0)];
@@ -16,7 +27,7 @@ function failed(w, error) {
 function pump() {
   if (active || !queue.length) return;
   if (!worker) {
-    let w;
+    let w: InstanceType<typeof Worker>;
     try {
       w = new Worker(path.join(__dirname, 'sqlite-worker.cjs'));
     } catch (error) {
@@ -45,12 +56,14 @@ function pump() {
     failed(worker, e);
   }
 }
-function call(root, method, args) {
+/** Runs one storage method (see run() in sqlite-store.cjs) on the workspace at root. */
+function call(root: string, method: string, args?: unknown): Promise<any> {
   return new Promise((resolve, reject) => {
     queue.push({ id: ++sequence, root: path.resolve(root), method, args, resolve, reject });
     pump();
   });
 }
 // Releases the open database file (the worker keeps it open between calls), e.g. before deleting it.
-const close = root => call(root, 'close');
-module.exports = { call, close };
+const close = (root: string) => call(root, 'close');
+const api = { call, close };
+export = api;

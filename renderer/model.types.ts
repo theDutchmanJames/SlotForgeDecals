@@ -2,5 +2,5 @@
 // object as the global DM (see model.ts). The tsconfigs' moduleSuffixes make require() find this
 // file before model.ts, which is a plain script and so has no exports of its own.
 declare const dm: DMApi;
-// @ts-expect-error -- export = is fine here: this file is only read by TypeScript, never stripped.
+// @ts-ignore -- the window code forbids export = (it is stripped, not compiled); this file never is.
 export = dm;
