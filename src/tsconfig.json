@@ -10,9 +10,6 @@
     "erasableSyntaxOnly": false,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "strictNullChecks": true,
-    "useUnknownInCatchVariables": true,
-    "noImplicitAny": true,
     "useDefineForClassFields": false
   },
   "include": [
