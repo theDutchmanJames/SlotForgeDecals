@@ -262,7 +262,7 @@ var DM = (() => {
     } else i.ink = ink === 'white-only' || i.ink === 'white-only' ? 'white-only' : ink;
     return i;
   }
-  function fitPlacement(i, p) {
+  function fitPlacement(i: SheetItem, p: SheetProject): { x: number; y: number } {
     const b = bounds(i),
       s = size(p);
     const clamp = (position, length, paper) => {
@@ -276,7 +276,12 @@ var DM = (() => {
   // First free position inside the margins, scanning rows top-left to bottom-right and
   // keeping the sheet's cutting gap to existing artwork. Returns null when nothing fits.
   // fromY: start the search at this row (a row the earlier search already reached).
-  function freeSpot(i, p, others, fromY) {
+  function freeSpot(
+    i: SheetItem,
+    p: SheetProject,
+    others: SheetItem[],
+    fromY?: number
+  ): { x: number; y: number } | null {
     if (others.length > 5000) return null; // about 15 ms at 2,000 decals; the old 400 failed busy pages
     const s = size(p),
       b = bounds(i),

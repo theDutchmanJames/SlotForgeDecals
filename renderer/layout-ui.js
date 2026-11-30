@@ -4,6 +4,7 @@
 // exact numbers and a preview before anything changes. Changes go through mutate(), one undo step each.
 const LayoutTab = (() => {
   const SECTIONS = ['align', 'repeat', 'pages', 'pack'];
+  /** @type {{ to: LayoutAlignTo, axis: LayoutAxis, gap: number | null, rows: number, columns: number, gapX: number | null, gapY: number | null, scope: LayoutScope, order: LayoutOrder, pairs: boolean }} */
   const state = {
     to: 'selection',
     axis: 'x',
@@ -328,17 +329,17 @@ const LayoutTab = (() => {
       return render();
     }
     if (b.dataset.alignTo) {
-      state.to = b.dataset.alignTo;
+      state.to = /** @type {LayoutAlignTo} */ (b.dataset.alignTo);
       builtKey = '';
       return render();
     }
     if (b.dataset.spaceAxis) {
-      state.axis = b.dataset.spaceAxis;
+      state.axis = /** @type {LayoutAxis} */ (b.dataset.spaceAxis);
       builtKey = '';
       return render();
     }
     if (b.dataset.packScope) {
-      state.scope = b.dataset.packScope;
+      state.scope = /** @type {LayoutScope} */ (b.dataset.packScope);
       builtKey = '';
       return render();
     }
@@ -349,7 +350,9 @@ const LayoutTab = (() => {
       return window.render(); // the editor's render: the sheet, not only this tab
     }
     if (b.dataset.layoutOperation) {
-      const [operation, axis, edge] = b.dataset.layoutOperation.split('-');
+      const [operation, axis, edge] = /** @type {[string, LayoutAxis, LayoutEdge]} */ (
+        b.dataset.layoutOperation.split('-')
+      );
       return act(
         () =>
           mutate(() => {

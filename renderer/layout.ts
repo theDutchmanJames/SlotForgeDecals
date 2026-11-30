@@ -1,9 +1,18 @@
-(function (root, factory) {
-  if (typeof module === 'object') module.exports = factory(require('./model.js'));
-  else root.Layout = factory(root.DM);
-})(globalThis, DM => {
+// Arranging decals on a sheet: select, repeat in a grid, align, space, fill, auto-arrange, mirror and
+// move pages. Pure calculation: every function takes a sheet and returns a changed copy. The window
+// uses it as the global Layout; the tests require('../renderer/layout.js'), built from this file.
+// The choices the Layout tab offers; the functions also check them, since they come from the page.
+type LayoutAxis = 'x' | 'y';
+type LayoutEdge = 'start' | 'center' | 'end';
+type LayoutAlignTo = 'selection' | 'page' | 'margins';
+type LayoutScope = 'all' | 'page' | 'selection';
+type LayoutOrder = 'largest' | 'layers' | 'name';
+var Layout = ((DM: DMApi) => {
   'use strict';
-  function selection(p, ids, min = 1, unlocked = false) {
+  type Ids = Iterable<string>;
+  /** What a repeat or fill made: the new sheet and the ids of the copies (the grid includes the originals). */
+  type Copies = { project: SheetProject; ids: string[]; added: number };
+  function selection(p: SheetProject, ids: Ids, min = 1, unlocked = false): SheetItem[] {
     const wanted = new Set(ids),
       list = p.items.filter(i => wanted.has(i.id));
     if (list.length < min)
@@ -13,7 +22,11 @@
       throw Error('Unlock all selected decals before arranging them.');
     return list;
   }
-  function gridPlan(p, ids, options) {
+  function gridPlan(
+    p: SheetProject,
+    ids: Ids,
+    options: { rows: unknown; columns: unknown; gapX: unknown; gapY: unknown }
+  ) {
     const sources = selection(p, ids),
       b = DM.union(sources),
       rows = DM.number(options.rows, 1, 100, 'Rows'),
@@ -42,7 +55,7 @@
       );
     return { sources, bounds: b, rows, columns, gapX, gapY, width, height, added };
   }
-  function grid(p, ids, options) {
+  function grid(p: SheetProject, ids: Ids, options: Parameters<typeof gridPlan>[2]): Copies {
     const plan = gridPlan(p, ids, options),
       out = DM.clone(p),
       selected = plan.sources.map(i => i.id);
@@ -64,7 +77,7 @@
   }
   // The box decals align to: the selection itself, the whole page, or the printable area inside
   // the margins. Aligning to the page or margins works for a single decal too.
-  function alignBox(p, list, to) {
+  function alignBox(p: SheetProject, list: SheetItem[], to: string): Box {
     const s = DM.size(p),
       m = p.margin;
     if (to === 'page') return { x: 0, y: 0, w: s.w, h: s.h };
@@ -72,7 +85,13 @@
     if (to !== 'selection') throw Error('Invalid alignment target.');
     return DM.union(list);
   }
-  function align(p, ids, axis, edge, to = 'selection') {
+  function align(
+    p: SheetProject,
+    ids: Ids,
+    axis: LayoutAxis,
+    edge: LayoutEdge,
+    to: LayoutAlignTo = 'selection'
+  ): SheetProject {
     if (!['x', 'y'].includes(axis) || !['start', 'center', 'end'].includes(edge))
       throw Error('Invalid alignment.');
     const out = DM.clone(p),
@@ -87,7 +106,7 @@
     }
     return out;
   }
-  function distribute(p, ids, axis) {
+  function distribute(p: SheetProject, ids: Ids, axis: LayoutAxis): SheetProject {
     if (!['x', 'y'].includes(axis)) throw Error('Invalid distribution.');
     const out = DM.clone(p),
       list = selection(out, ids, 3, true).sort((a, b) => DM.bounds(a)[axis] - DM.bounds(b)[axis]),
@@ -108,7 +127,7 @@
   }
   // Exact spacing: the first decal (left-most or top-most) stays; the others follow it in order,
   // each the given gap after the previous one, measured between their outlines.
-  function space(p, ids, axis, gapValue) {
+  function space(p: SheetProject, ids: Ids, axis: LayoutAxis, gapValue: unknown): SheetProject {
     if (!['x', 'y'].includes(axis)) throw Error('Invalid spacing direction.');
     const gap = DM.number(gapValue, 0, 200, 'Spacing'),
       out = DM.clone(p),
@@ -127,20 +146,25 @@
     return out;
   }
   // The most columns and rows of the selection that fit between it and the margins.
-  function maxGrid(p, ids, gapXValue, gapYValue) {
+  function maxGrid(
+    p: SheetProject,
+    ids: Ids,
+    gapXValue: unknown,
+    gapYValue: unknown
+  ): { columns: number; rows: number } {
     const sources = selection(p, ids),
       b = DM.union(sources),
       s = DM.size(p),
       m = p.margin,
       gapX = DM.number(gapXValue, 0, 100, 'Horizontal gap'),
       gapY = DM.number(gapYValue, 0, 100, 'Vertical gap'),
-      fit = (room, cell, gap) =>
+      fit = (room: number, cell: number, gap: number) =>
         Math.max(1, Math.min(100, Math.floor((room + gap + 0.00001) / (cell + gap))));
     return { columns: fit(s.w - m - b.x, b.w, gapX), rows: fit(s.h - m - b.y, b.h, gapY) };
   }
   // Fill the free space of the selection's page with copies of the selection, keeping the
   // cutting gap from everything already there. Copies keep the selection's internal layout.
-  function fill(p, ids, limit = 400) {
+  function fill(p: SheetProject, ids: Ids, limit = 400): Copies & { copies: number } {
     const out = DM.clone(p),
       sources = selection(out, ids),
       page = sources[0].page,
@@ -151,7 +175,7 @@
       others = out.items
         .filter(i => i.page === page)
         .map(i => DM.item('rect', { ...DM.bounds(i), rotation: 0 })),
-      added = [];
+      added: string[] = [];
     let row = 0;
     while (out.items.length + sources.length <= 2000 && added.length < limit * sources.length) {
       const spot = DM.freeSpot(block, out, others, row);
@@ -175,7 +199,16 @@
   // Auto-arrange with choices: which decals move (this page, all pages or the selection), in which
   // order, and whether a decal and its mirrored copy stay side by side. Locked decals and decals
   // outside the scope stay where they are. Nothing is resized.
-  function pack(p, options = {}) {
+  function pack(
+    p: SheetProject,
+    options: {
+      scope?: LayoutScope;
+      order?: LayoutOrder;
+      page?: number;
+      ids?: Ids;
+      pairs?: boolean;
+    } = {}
+  ): { project: SheetProject; moved: number; pages: number } {
     const scope = options.scope || 'all',
       order = options.order || 'largest',
       current = options.page || 0;
@@ -186,7 +219,7 @@
       m = out.margin,
       g = out.gap,
       wanted = new Set(options.ids || []);
-    const moves = i =>
+    const moves = (i: SheetItem) =>
       !i.locked &&
       (scope === 'all' || (scope === 'page' ? i.page === current : wanted.has(i.id) && i.page === current));
     let movable = out.items.filter(moves);
@@ -221,9 +254,9 @@
     // placement only looks at the obstacles in its own row. Same positions as trying every
     // candidate against every obstacle, far fewer checks (300 decals: seconds → milliseconds).
     const movingSet = new Set(movable),
-      sheets = new Map(),
+      sheets = new Map<number, { obstacles: Box[]; xs: number[]; ys: number[] }>(),
       pages = scope === 'all' ? Array.from({ length: 50 }, (_, n) => n) : [current];
-    const insert = (list, v) => {
+    const insert = (list: number[], v: number) => {
       let lo = 0,
         hi = list.length;
       while (lo < hi) {
@@ -233,11 +266,11 @@
       }
       list.splice(lo, 0, v);
     };
-    const sheet = n => {
+    const sheet = (n: number) => {
       if (!sheets.has(n)) sheets.set(n, { obstacles: [], xs: [m], ys: [m] });
       return sheets.get(n);
     };
-    const add = (n, o) => {
+    const add = (n: number, o: Box) => {
       const at = sheet(n);
       at.obstacles.push(o);
       insert(at.xs, o.x + o.w + g);
@@ -289,7 +322,7 @@
     return { project: out, moved: movable.length, pages: out.pages };
   }
   // How much of a page's printable area is still free, from 0 to 1.
-  function freeShare(p, page) {
+  function freeShare(p: SheetProject, page: number): number {
     const s = DM.size(p),
       m = p.margin,
       printable = (s.w - 2 * m) * (s.h - 2 * m),
@@ -299,7 +332,7 @@
     return Math.max(0, Math.min(1, 1 - used / printable));
   }
   // Print-check fixes. Into the margins: the decal moves just far enough to sit inside them.
-  function intoMargins(p, id) {
+  function intoMargins(p: SheetProject, id: string): SheetProject {
     const out = DM.clone(p),
       i = out.items.find(x => x.id === id);
     if (!i) throw Error('This decal is no longer on the sheet.');
@@ -314,7 +347,7 @@
     return out;
   }
   // Too close to cut: the decal moves to free space on its page, keeping the cutting gap.
-  function toFreeSpot(p, id) {
+  function toFreeSpot(p: SheetProject, id: string): SheetProject {
     const out = DM.clone(p),
       i = out.items.find(x => x.id === id);
     if (!i) throw Error('This decal is no longer on the sheet.');
@@ -330,7 +363,7 @@
     i.y = spot.y;
     return out;
   }
-  function mirror(p, ids, axis) {
+  function mirror(p: SheetProject, ids: Ids, axis: LayoutAxis): SheetProject {
     if (!['x', 'y'].includes(axis)) throw Error('Invalid mirror direction.');
     const out = DM.clone(p),
       list = selection(out, ids, 1, true),
@@ -341,7 +374,7 @@
     }
     return out;
   }
-  function movePage(p, ids, target) {
+  function movePage(p: SheetProject, ids: Ids, target: unknown): SheetProject {
     const out = DM.clone(p),
       list = selection(out, ids, 1, true),
       page = DM.number(target, 0, 49, 'Page');
@@ -355,7 +388,10 @@
   // Left/right pair: copies of the selection mirrored horizontally (layout included), for the
   // other side of the car. Text keeps reading correctly: a text decal is copied unflipped and
   // text inside groups is flipped back within its own box. Copies go to free space.
-  function mirroredPair(p, ids) {
+  function mirroredPair(
+    p: SheetProject,
+    ids: Ids
+  ): { project: SheetProject; ids: string[]; placed: boolean } {
     const out = DM.clone(p),
       list = selection(out, ids, 1);
     if (out.items.length + list.length > 2000) throw Error('A project supports up to 2,000 decals.');
@@ -364,7 +400,7 @@
       right = Math.max(...boxes.map(b => b.x + b.w)),
       top = Math.min(...boxes.map(b => b.y)),
       bottom = Math.max(...boxes.map(b => b.y + b.h));
-    const readable = i => {
+    const readable = (i: SheetItem) => {
       if (i.kind === 'text') i.flipX = !i.flipX;
       if (i.kind === 'group' || i.kind === 'slice') i.children.forEach(readable);
     };
@@ -416,4 +452,5 @@
     movePage,
     mirroredPair
   };
-});
+})(typeof module === 'object' ? require('./model.js') : DM);
+if (typeof module === 'object') module.exports = Layout;

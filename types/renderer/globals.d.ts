@@ -3,10 +3,10 @@
 // files themselves: the UMD ones (`root.X = api`) through their module.exports, the others are
 // top-level `var`s that TypeScript already sees.
 
-// DM comes from renderer/model.ts, a script that declares it itself.
+// DM and Layout come from renderer/model.ts and layout.ts, scripts that declare them themselves.
 /** CommonJS, for the files the desktop side and tests also require. */
 declare var module: any;
-declare var Layout: typeof import('../../renderer/layout.js');
+declare function require(id: string): any;
 declare var Creation: typeof import('../../renderer/creation.js');
 declare var Cutlines: typeof import('../../renderer/cutlines.js');
 declare var CutterExport: typeof import('../../renderer/cutter-export.js');
