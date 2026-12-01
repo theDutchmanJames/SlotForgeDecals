@@ -1,14 +1,18 @@
-# SlotForge Decals 0.5.0
+# SlotForge Decals 0.5.1
 
-Decals is now built in TypeScript, checked as strictly as SlotForge Livery and Circuit. It works and looks the same as 0.4.0, with two small fixes.
+Apple Silicon Macs (M1 or newer) get their own download again. The app is the same as 0.5.0; this release fixes the build and its tests.
 
 ## What's new
 
-- **Clearer cutter export:** a picture too large for the computer's memory now says so and suggests closing other apps, instead of a confusing error.
-- **Example sheet:** its starter decals always come out in the same order.
-- **Under the hood:** the whole app is now TypeScript with strict checks, so mistakes are caught before a release.
+- **Apple Silicon Macs:** a download for M1 and newer Macs again, missing from 0.4.0 and 0.5.0.
+- **From 0.5.0:** a clearer message when a cutter picture is too large for memory, and the example sheet's decals always in the same order.
 
-## Under the hood
+## Fixes in 0.5.1
+
+- The Apple Silicon build's test of the car fit check failed because macOS shrank the test window to its small screen; the test now resizes the window and checks it worked, and keeps a screenshot if it fails.
+- The macOS, Linux and EPS converter build scripts, and Start SlotForge Decals.cmd for running from the source, called the build scripts by their old names.
+
+## Under the hood (from 0.5.0)
 
 - Every part of Decals moved from JavaScript to TypeScript 7 (7.0.2): the screens, the data model, the background workers, the desktop side, the tests and the build scripts.
 - Full strict mode everywhere, plus the four extra checks used in SlotForge Livery: unused names, unused parameters, missing returns and switch fall-through.
@@ -18,7 +22,7 @@ Decals is now built in TypeScript, checked as strictly as SlotForge Livery and C
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.5.0 open in 0.4.0 and the other way round. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.5.1 open in 0.5.0 and 0.4.0, and the other way round. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
