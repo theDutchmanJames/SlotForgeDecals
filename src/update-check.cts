@@ -96,11 +96,11 @@ function repository(homepage: unknown): string {
   return `${m[1]}/${m[2]}`;
 }
 
-function pageUrl(repo: string | null, tag: string): string {
+function pageUrl(repo: string, tag: string): string {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
-function fileUrl(repo: string | null, tag: string, name: string): string {
+function fileUrl(repo: string, tag: string, name: string): string {
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
@@ -505,6 +505,8 @@ class UpdateCheck {
   /** The release page: built from the repository and the validated version tag only. */
   releaseUrl(): string {
     if (!this.status().latest) throw fault('There is no newer version to download.');
+    // A release saved earlier, with no usable repository now: no address to send anyone to.
+    if (!this.repo) throw fault(this.unavailable!, 'NO_REPOSITORY');
     return pageUrl(this.repo, this.state.latest!.tag);
   }
 
@@ -525,7 +527,9 @@ class UpdateCheck {
     if (!file)
       throw fault(`There is no download for this copy of ${this.app} in the newest release.`, 'NO_FILE');
     if (!this.downloads) throw fault(`${this.app} does not know where to save downloads.`, 'NO_FOLDER');
+    if (!this.repo) throw fault(this.unavailable!, 'NO_REPOSITORY');
     const latest = s.latest!,
+      repo = this.repo,
       downloads = this.downloads,
       target = path.join(downloads, file.name);
     const part = target + '.part';
@@ -548,7 +552,7 @@ class UpdateCheck {
       watch();
       let response: Response;
       try {
-        response = await this.fetch(fileUrl(this.repo, this.state.latest!.tag, file.name), {
+        response = await this.fetch(fileUrl(repo, this.state.latest!.tag, file.name), {
           headers: { 'User-Agent': this.agent },
           signal: controller.signal
         });
