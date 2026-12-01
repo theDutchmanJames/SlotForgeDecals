@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 root="$PWD"
 if [[ "$(uname -s)" == Darwin ]]; then export MACOSX_DEPLOYMENT_TARGET=15.0; fi
-node scripts/download-converter-source.cjs
+node scripts/download-converter-source.cts
 mkdir -p vendor/build vendor/ghostscript/bin vendor/ghostscript/doc
 build_dir="$(mktemp -d "$root/vendor/build/gs.XXXXXX")"
 tar -xf vendor/sources/ghostscript-10.08.0.tar.xz -C "$build_dir"

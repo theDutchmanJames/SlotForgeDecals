@@ -11,7 +11,7 @@ release-assets/
 design-preview/
 .DS_Store
 
-# Built from renderer/*.ts and src/*.cts by npm run build (scripts/build-ts.cjs)
+# Built from renderer/*.ts and src/*.cts by npm run build (scripts/build-ts.cts)
 renderer/model.js
 renderer/layout.js
 renderer/creation.js
