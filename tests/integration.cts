@@ -25,11 +25,16 @@ async function main() {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.stack || e.message));
   try {
+    // The car's Top button only shows when the canvas is wider than 720 px. On the Apple Silicon
+    // release runner a resize made before the app was ready, or taller than its small screen,
+    // left the window at 1100 px wide: resize once the app is ready and wait for the width.
+    await page.waitForFunction(() => window.Studio?.ready);
     await app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows()[0];
-      w.setSize(1500, 950);
+      w.setSize(1500, 900);
       w.showInactive();
     });
+    await page.waitForFunction(() => innerWidth >= 1400, null, { timeout: 10000 });
     await page.locator('#workshop [data-ws="blank"]').click();
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="18mm" height="10mm" viewBox="0 0 180 100"><defs><linearGradient id="grad"><stop stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient><clipPath id="clip"><rect width="180" height="100" rx="20"/></clipPath></defs><style>.logo{fill:url(#grad)}</style><rect class="logo" width="180" height="100" clip-path="url(#clip)"/></svg>';
