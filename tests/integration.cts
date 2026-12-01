@@ -28,13 +28,17 @@ async function main() {
     // The car's Top button only shows when the canvas is wider than 720 px. On the Apple Silicon
     // release runner a resize made before the app was ready, or taller than its small screen,
     // left the window at 1100 px wide: resize once the app is ready and wait for the width.
+    // macOS can also shrink the window back to its small screen later, so the car step resizes again.
+    const wide = async () => {
+      await app.evaluate(({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows()[0];
+        w.setSize(1500, 900);
+        w.showInactive();
+      });
+      await page.waitForFunction(() => innerWidth >= 1400, null, { timeout: 10000 });
+    };
     await page.waitForFunction(() => window.Studio?.ready);
-    await app.evaluate(({ BrowserWindow }) => {
-      const w = BrowserWindow.getAllWindows()[0];
-      w.setSize(1500, 900);
-      w.showInactive();
-    });
-    await page.waitForFunction(() => innerWidth >= 1400, null, { timeout: 10000 });
+    await wide();
     await page.locator('#workshop [data-ws="blank"]').click();
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="18mm" height="10mm" viewBox="0 0 180 100"><defs><linearGradient id="grad"><stop stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient><clipPath id="clip"><rect width="180" height="100" rx="20"/></clipPath></defs><style>.logo{fill:url(#grad)}</style><rect class="logo" width="180" height="100" clip-path="url(#clip)"/></svg>';
@@ -98,6 +102,9 @@ async function main() {
     await page.locator('#place-import').click();
     await page.waitForFunction(() => Studio.project.items.length === 3);
     assert.ok(await page.evaluate(() => DM.warnings(Studio.project).some(w => w.type === 'resolution')));
+    const width = await page.evaluate(() => innerWidth);
+    if (width < 1400) console.log(`The window had shrunk to ${width} px wide; resizing it again.`);
+    await wide();
     await page.locator('#car-top').click();
     assert.equal(await page.evaluate(() => Studio.project.preview.view), 'top');
     const decal = page.locator('#car-stage [data-car-decal]');
