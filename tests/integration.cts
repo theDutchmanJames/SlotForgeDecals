@@ -219,6 +219,35 @@ async function main() {
         2
       )
     );
+  } catch (e) {
+    // Keep what the window looked like: release runners only hand back screenshots.
+    await page.screenshot({ path: path.join(run, 'failure.png') }).catch(() => {});
+    const layout = await page
+      .evaluate(() => {
+        const box = (s: string) => {
+          const el = document.querySelector(s);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(el).display };
+        };
+        return {
+          window: [innerWidth, innerHeight],
+          // The first hidden element from the car's Top button upwards, if any.
+          hiddenAt: (() => {
+            for (let el: Element | null = document.querySelector('#car-top'); el; el = el.parentElement)
+              if (getComputedStyle(el).display === 'none' || (el as HTMLElement).hidden)
+                return el.id || el.className;
+            return null;
+          })(),
+          openDialogs: [...document.querySelectorAll('dialog[open]')].map(d => d.id),
+          editor: box('.editor-panel'),
+          fitCheck: box('#car-folder'),
+          fitCheckClass: document.querySelector('#car-folder')?.className
+        };
+      })
+      .catch(() => null);
+    console.error('Layout at failure: ' + JSON.stringify(layout));
+    throw e;
   } finally {
     await app.close();
   }
