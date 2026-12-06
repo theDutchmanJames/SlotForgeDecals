@@ -22,6 +22,8 @@ interface Settings {
   layoutSection?: string;
   /** The loupe's diameter in pixels (160, 240 or 320) and how much it magnifies the sheet (2–6×). */
   loupeSize?: number;
+  /** Smart guides while dragging (tool rail); on unless turned off. */
+  smartGuides?: boolean;
   loupeZoom?: number;
   /** Import bay: vector files are split into their parts (true or missing) or kept whole. */
   splitParts?: boolean;

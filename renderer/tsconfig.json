@@ -55,6 +55,7 @@
     "settings-page.js",
     "make-tools.js",
     "app.js",
-    "update-ui.js"
+    "update-ui.js",
+    "guides.js"
   ]
 }

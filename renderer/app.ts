@@ -251,6 +251,7 @@ async function start() {
       const v = validateWorkspace(loaded.data);
       project = v.p;
       settings = { ...settings, ...loaded.data.settings };
+      $('#guides').checked = settings.smartGuides !== false;
       await Art.loadFonts(activeFonts());
       if (loaded.recovered) toast('Recovered your last readable backup. The workspace has been preserved.');
     }
@@ -643,7 +644,14 @@ function itemMarkup(i: SheetItem, n: string | number) {
 // While dragging, the screen is updated at most once per frame and only where needed: a move shifts
 // the dragged decals, a resize redraws that one decal, a box selection redraws the selection. The
 // full redraw follows when the drag ends (finishSheetDrag).
-let dragFrame = 0;
+let dragFrame = 0,
+  /** Smart guide lines showing while decals are dragged. */
+  guideLines: ReturnType<typeof Guides.snap>['lines'] = [];
+$('#guides').onchange = (e: Event) => {
+  settings.smartGuides = (e.target as PageElement).checked;
+  revision++;
+  scheduleSave();
+};
 function scheduleDragFrame() {
   dragFrame ||= requestAnimationFrame(() => {
     dragFrame = 0;
@@ -674,6 +682,9 @@ function scheduleDragFrame() {
       $('#cut-preview-layer')?.remove(); // redrawn for the new size when the drag ends
       renderCar();
     } else drawCutPreview();
+    $('#smart-guides')?.remove();
+    if (guideLines.length)
+      $('#paper').insertAdjacentHTML('beforeend', Guides.markup(guideLines, 1 / (zoom || fitScale())));
   });
 }
 // Sheet size on screen, zoom label and rulers. Zooming only needs this: the artwork scales with the
@@ -1218,6 +1229,8 @@ function finishSheetDrag(cancel = false) {
   if (!drag) return;
   const d = drag;
   drag = null;
+  guideLines = [];
+  $('#smart-guides')?.remove();
   cancelAnimationFrame(dragFrame);
   dragFrame = 0;
   if (cancel) {
@@ -1332,13 +1345,32 @@ sheetSurface.onpointermove = e => {
     Object.assign(i!, DM.resizeDimensions(old, w, h, settings.aspectLock !== false));
     i!.x = anchor.x + (i!.w / 2) * c - (i!.h / 2) * s - i!.w / 2;
     i!.y = anchor.y + (i!.w / 2) * s + (i!.h / 2) * c - i!.h / 2;
-  } else
-    for (const old of drag.initial) {
-      if (old.locked) continue;
-      const i = project.items.find(i => i.id === old.id);
-      i!.x = old.x + snap(dx);
-      i!.y = old.y + snap(dy);
+  } else {
+    // Snapped to whole millimetres, then to the smart guides (which win where they apply).
+    let mx = snap(dx),
+      my = snap(dy);
+    guideLines = [];
+    const moving = drag.initial.filter((o: SheetItem) => !o.locked);
+    if (moving.length && !e.altKey && settings.smartGuides !== false) {
+      const ids = new Set(drag.initial.map((o: SheetItem) => o.id)),
+        box = DM.union(moving.map((o: SheetItem) => ({ ...o, x: o.x + mx, y: o.y + my }))),
+        targets = project.items.filter(i => i.page === page && !ids.has(i.id)).map(DM.bounds),
+        g = Guides.snap(
+          box,
+          targets,
+          { ...DM.size(project), margin: project.margin },
+          6 / (zoom || fitScale())
+        );
+      mx += g.dx;
+      my += g.dy;
+      guideLines = g.lines;
     }
+    for (const old of moving) {
+      const i = project.items.find(i => i.id === old.id);
+      i!.x = old.x + mx;
+      i!.y = old.y + my;
+    }
+  }
   scheduleDragFrame();
 };
 sheetSurface.onpointerup = e => {
