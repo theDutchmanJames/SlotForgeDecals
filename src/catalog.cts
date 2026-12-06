@@ -485,8 +485,55 @@ function restoreLegacy(db: DB, file: string, { data, expected }: any) {
     return S.workspaceRead(db);
   });
 }
+// My cars: your own models, one record each (scope 'cars'), so the photos are stored once and stay
+// out of every autosave. The Car page lists them for any sheet.
+function validateCarRecord(value: any) {
+  if (!value?.car) throw Error('Invalid saved car.');
+  return { car: DM.validateCar(value.car) };
+}
+function listCars(db: DB) {
+  return db
+    .prepare(
+      "SELECT document FROM records WHERE scope='cars' ORDER BY json_extract(metadata,'$.sortName'),key"
+    )
+    .all()
+    .map(row => validateCarRecord(S.unpack(db, row.document)).car);
+}
+function saveCar(db: DB, args: any) {
+  return S.transaction(db, () => {
+    const car = DM.validateCar(args),
+      old = db.prepare("SELECT document FROM records WHERE scope='cars' AND key=?").get(car.id);
+    if (old) car.added = validateCarRecord(S.unpack(db, old.document)).car.added;
+    else if (db.prepare("SELECT count(*) n FROM records WHERE scope='cars'").get()!.n >= DM.LIMITS.cars)
+      throw Error(`My cars holds up to ${DM.LIMITS.cars} cars. Delete one before saving another.`);
+    car.updated = new Date().toISOString();
+    car.added = car.added || car.updated;
+    S.put(
+      db,
+      'cars',
+      car.id,
+      { car },
+      { id: car.id, name: car.name, added: car.added, updated: car.updated }
+    );
+    return car;
+  });
+}
+function deleteCar(db: DB, args: any) {
+  return S.transaction(db, () => {
+    const id = String(args?.id || '');
+    if (!db.prepare("DELETE FROM records WHERE scope='cars' AND key=?").run(id).changes)
+      throw Error('This car is no longer in My cars.');
+    return true;
+  });
+}
 function execute(db: DB, method: string, args: any) {
   switch (method) {
+    case 'cars':
+      return listCars(db);
+    case 'car-save':
+      return saveCar(db, args);
+    case 'car-delete':
+      return deleteCar(db, args);
     case 'query':
       return query(db, args);
     case 'read':
@@ -520,6 +567,7 @@ const api = {
   indexes,
   indexMetadata,
   validateDecal,
+  validateCarRecord,
   query,
   readDecal,
   exportLegacy,

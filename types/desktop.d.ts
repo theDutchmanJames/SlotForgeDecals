@@ -9,6 +9,11 @@ export interface DesktopApi {
   importDecals(data: any): Promise<any>;
   deleteDecal(entry: any): Promise<any>;
   libraryShelves(): Promise<any>;
+  /** My cars, sorted by name. */
+  listCars(): Promise<SavedCar[]>;
+  /** Saves a new car or updates one; resolves to the car as stored. */
+  saveCar(car: SavedCar): Promise<SavedCar>;
+  deleteCar(id: string): Promise<boolean>;
   markDecal(args: any): Promise<any>;
   decalUsedOn(id: string): Promise<any>;
   exportLibrary(data: any): Promise<any>;

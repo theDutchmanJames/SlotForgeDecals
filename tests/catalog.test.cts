@@ -164,6 +164,65 @@ test('10,000 decals stay out of startup and autosave payloads, survive backup an
   assert(run('verify'));
 });
 
+test('My cars: saved once, listed by name, renamed, limited, kept by backups and deleted', t => {
+  const { root, run } = fixture(t),
+    src = 'data:image/png;base64,' + Buffer.alloc(2048, 7).toString('base64'),
+    car = (id: string, name: string) => ({
+      id,
+      name,
+      length: 140,
+      width: 62,
+      height: 48,
+      side: { src, width: 1000, height: 400, bounds: { x: 100, y: 0, w: 800, h: 400 } },
+      top: null
+    });
+  assert.deepEqual(run('catalog-cars'), []);
+  const saved = run('catalog-car-save', car('car-b', 'Porsche 917'));
+  run('catalog-car-save', car('car-a', 'Ford GT40'));
+  assert.deepEqual(
+    run('catalog-cars').map((c: SavedCar) => c.name),
+    ['Ford GT40', 'Porsche 917'],
+    'sorted by name'
+  );
+  assert.equal(run('catalog-cars')[1].side.src, src);
+  assert(saved.added && saved.updated);
+  // Renaming keeps when it was first saved.
+  const renamed = run('catalog-car-save', { ...saved, name: 'Gulf 917' });
+  assert.equal(renamed.added, saved.added);
+  assert.equal(run('catalog-cars').length, 2);
+  // My cars stay out of the workspace that autosave sends.
+  run('save', { data: snapshot() });
+  assert(!JSON.stringify(run('load')).includes(src));
+  assert.equal(run('stats').cars, 2);
+  // Checked like everything else that is stored.
+  assert.throws(() => run('catalog-car-save', { ...car('car-c', ''), name: ' ' }), /name/);
+  assert.throws(() => run('catalog-car-save', { ...car('car-c', 'No photo'), side: null }), /photo/);
+  assert.throws(
+    () =>
+      run('catalog-car-save', {
+        ...car('car-c', 'Bad'),
+        side: { src: 'data:text/html,x', width: 1, height: 1 }
+      }),
+    /Invalid car reference/
+  );
+  // A complete backup keeps My cars, and restoring brings a deleted car back.
+  const destination = path.join(root, 'cars.sfdbbackup');
+  run('backup', { destination });
+  run('catalog-car-delete', { id: 'car-a' });
+  assert.deepEqual(
+    run('catalog-cars').map((c: SavedCar) => c.id),
+    ['car-b']
+  );
+  assert.throws(() => run('catalog-car-delete', { id: 'car-a' }), /no longer/);
+  run('restore', { source: destination });
+  assert.equal(run('catalog-cars').length, 2);
+  assert(run('verify'));
+  // Up to 50 cars.
+  for (let n = 0; n < 48; n++) run('catalog-car-save', car('more-' + n, 'Car ' + n));
+  assert.throws(() => run('catalog-car-save', car('one-too-many', 'Car 51')), /up to 50 cars/);
+  run('catalog-car-save', { ...renamed, name: 'Still fine' });
+});
+
 test('a failed v1 split rolls back and its complete backup restores with every original decal', t => {
   const { root, run } = fixture(t),
     font = { family: 'sf-font-kept', data: 'data:font/ttf;base64,AAAA' },

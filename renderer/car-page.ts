@@ -25,8 +25,25 @@ const CarPage = (() => {
       pointer?: number;
     } | null = null,
     measure: { pins: any; width: any; view?: any; src?: any; height?: any } | null = null, // { view, src, width, height, pins: [] }
-    editing = false;
+    editing = false,
+    // My cars, read from the workspace when the page first opens; null until then.
+    cars: SavedCar[] | null = null;
   const root = () => document.getElementById('car-page') as PageElement;
+  // The saved car this sheet shows, if its photos and size are one of My cars.
+  const sameRef = (a: CarReference | null | undefined, b: CarReference | null | undefined) =>
+    (a?.src || null) === (b?.src || null) && JSON.stringify(a?.bounds) === JSON.stringify(b?.bounds);
+  function savedCar() {
+    const p = project.preview;
+    if (!p.side && !p.top) return null;
+    return (
+      (cars || []).find(c => sameRef(c.side, p.side) && sameRef(c.top, p.top) && c.length === p.length) ||
+      null
+    );
+  }
+  async function loadCars() {
+    cars = await desktop.listCars();
+    render();
+  }
   const isOpen = () => !!root() && !root().hidden;
   const view = () =>
     ['side', 'top', 'both'].includes(settings.carPageView!) ? settings.carPageView : 'both';
@@ -58,6 +75,7 @@ const CarPage = (() => {
     loadCar(carBody())
       .then(() => render())
       .catch(fail);
+    if (!cars) loadCars().catch(fail);
     render();
   }
   function hide() {
@@ -145,8 +163,9 @@ const CarPage = (() => {
   }
   function stageBar() {
     const body = carBody(),
-      own = project.preview.side || project.preview.top;
-    return `<div class="cp-bar"><button class="cp-car" id="cp-car" title="Change the car, scale or measurements"><img src="${E(project.preview.side?.src || carImage(body, 'side'))}" alt=""><span><b>${own ? 'Your own car' : E(DM.CAR_BODIES[body].label)}</b><small>1:${project.scale} · ${fmt(project.preview.length)} mm long</small></span>${icon('chev')}</button><div class="seg" role="group" aria-label="Views">${[
+      own = project.preview.side || project.preview.top,
+      mine = savedCar();
+    return `<div class="cp-bar"><button class="cp-car" id="cp-car" title="Change the car, scale or measurements"><img src="${E(project.preview.side?.src || carImage(body, 'side'))}" alt=""><span><b>${mine ? E(mine.name) : own ? 'Your own car' : E(DM.CAR_BODIES[body].label)}</b><small>1:${project.scale} · ${fmt(project.preview.length)} mm long</small></span>${icon('chev')}</button><div class="seg" role="group" aria-label="Views">${[
       ['both', 'Side + top'],
       ['side', 'Side'],
       ['top', 'Top']
@@ -177,6 +196,7 @@ const CarPage = (() => {
             `<button class="cp-body" data-cp-body="${k}" aria-pressed="${!own && k === body}"><img src="${E(carImage(k, 'side'))}" alt=""><b>${E(c.label)}</b><small>real car ${c.length.toLocaleString()} mm</small></button>`
         )
         .join('')}</div>
+      ${myCars(own)}
       <div class="cp-grow"><section class="cp-panel cp-drawing"><h3>Your model’s size</h3><p class="muted">Type over the measurements, or pick a scale and the size follows the real car.</p>
         <div class="cp-draw" style="width:${width + 130}px;height:${imgH + 70}px"><div style="width:${width}px">${side ? viewMarkup('side', width, true) : ''}</div>
           <label class="cp-dim h" style="width:${width}px;top:${imgH + 22}px"><input id="cp-length" type="number" min="5" max="1000" step=".1" value="${fmt(project.preview.length)}" aria-label="Length, nose to tail (mm)"><span>mm long</span></label>
@@ -192,6 +212,64 @@ const CarPage = (() => {
           <div class="field"><span class="cp-label">Your own model</span><div class="cp-line"><button data-cp-photo="side">${icon('up')}Side photo…</button><button data-cp-photo="top">${icon('up')}Top photo…</button></div><p class="cp-note">A photo straight from the side works best. You then pin its nose and tail and type how long your model is.</p>${own ? '<button id="cp-included">Use the included car again</button>' : ''}</div>
           <p class="cp-error" id="cp-garage-error" role="alert"></p></section></div></div>`;
   }
+  // My cars: your own models saved once, for any sheet. The sheet keeps its own copy of the car it
+  // uses, so a shared sheet or a deleted car changes nothing on it.
+  function myCars(own: boolean) {
+    const mine = savedCar(),
+      list = cars || [];
+    const cards = list
+      .map(c => {
+        const ref = c.side || c.top!;
+        return `<div class="cp-mycar" data-cp-mycar-card="${E(c.id)}"><button class="cp-body" data-cp-mycar="${E(c.id)}" aria-pressed="${mine?.id === c.id}"><img src="${E(ref.src)}" alt=""><b>${E(c.name)}</b><small>model ${fmt(c.length)} mm${c.side && c.top ? '' : c.side ? ' · side only' : ' · top only'}</small></button><span class="cp-mycar-tools"><button class="ghost" data-cp-car-rename="${E(c.id)}" title="Rename ${E(c.name)}">Rename</button><button class="ghost icon-only danger" data-cp-car-delete="${E(c.id)}" title="Delete ${E(c.name)} from My cars" aria-label="Delete ${E(c.name)} from My cars">${icon('trash')}</button></span></div>`;
+      })
+      .join('');
+    const save =
+      own && !mine
+        ? `<button id="cp-save-car" ${list.length >= DM.LIMITS.cars ? 'disabled' : ''}>${icon('save')}Save this car to My cars</button>`
+        : '';
+    const hint = !cars
+      ? 'Loading My cars…'
+      : list.length
+        ? 'Click a car to use it on this sheet.'
+        : 'Load photos of your own model below. Once it is measured, save it here to use it on any sheet.';
+    return `<section class="cp-mycars" id="cp-mycars"><div class="cp-mycars-head"><h3>My cars</h3><span class="muted">${hint}</span><span class="spacer"></span>${save}</div>${cards ? `<div class="cp-bodies">${cards}</div>` : ''}</section>`;
+  }
+  function useSavedCar(car: SavedCar) {
+    mutate(() => {
+      const p = project.preview;
+      p.side = DM.clone(car.side);
+      p.top = DM.clone(car.top);
+      p.length = car.length;
+      p.width = car.width;
+      p.height = car.height;
+      if (!car[p.view as 'side' | 'top']) p.view = car.side ? 'side' : 'top';
+    });
+    toast(`${car.name} is the car on this sheet.`);
+  }
+  // Saves the sheet's own car under a name you choose.
+  function saveDialog() {
+    const p = project.preview;
+    if (!p.side && !p.top) return;
+    // The notice's button can still be clicked after the car was saved from Your car.
+    const already = savedCar();
+    if (already) return toast(`${already.name} is already in My cars.`);
+    nameDialog('Save to My cars', 'My car', async name => {
+      const car = await desktop.saveCar({
+        id: DM.uid(),
+        name,
+        length: p.length,
+        width: p.width,
+        height: p.height,
+        side: DM.clone(p.side || null),
+        top: DM.clone(p.top || null),
+        added: '',
+        updated: ''
+      });
+      await loadCars();
+      toast(`${car.name} is in My cars. Use it on any sheet from Your car.`);
+    });
+  }
+
   // Measure a photo: pin the nose and the tail, type the model's length.
   function measureMarkup() {
     const m = measure,
@@ -510,6 +588,39 @@ const CarPage = (() => {
       revealDecal();
       return window.render(); // the editor's render, not this page's
     }
+    const saved = (id: string | undefined) => (cars || []).find(c => c.id === id);
+    if (b.dataset.cpMycar) {
+      const car = saved(b.dataset.cpMycar);
+      return car && run(() => useSavedCar(car));
+    }
+    if (b.id === 'cp-save-car') return saveDialog();
+    if (b.dataset.cpCarRename) {
+      const car = saved(b.dataset.cpCarRename);
+      if (!car) return;
+      return nameDialog('Rename car', car.name, async name => {
+        await desktop.saveCar({ ...car, name });
+        await loadCars();
+      });
+    }
+    if (b.dataset.cpCarDelete) {
+      const car = saved(b.dataset.cpCarDelete);
+      if (!car) return;
+      return confirmDialog(
+        `Delete ${car.name}?`,
+        '',
+        async () => {
+          await desktop.deleteCar(car.id);
+          await loadCars();
+          toast(`${car.name} is no longer in My cars.`);
+        },
+        'Delete car',
+        'danger',
+        {
+          will: [`${car.name} and its photos leave My cars.`],
+          safe: ['Sheets that use this car keep it: each sheet has its own copy.']
+        }
+      );
+    }
     if (b.dataset.cpBody)
       return run(async () => {
         if (project.preview.side || project.preview.top)
@@ -564,7 +675,11 @@ const CarPage = (() => {
         measure = null;
         mode = 'garage';
         render();
-        toast('Your car is set. Decals on it show at their real size.');
+        toast(
+          'Your car is set. Decals on it show at their real size.',
+          false,
+          savedCar() ? {} : { action: { label: 'Save to My cars', run: saveDialog } }
+        );
       });
   });
   document.addEventListener('input', e => {

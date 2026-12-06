@@ -60,6 +60,28 @@ interface CutSettings {
   pdfLines: boolean;
 }
 
+/** A photo of your own model for one view; bounds is the part from nose to tail, in pixels. */
+interface CarReference {
+  src: string;
+  width: number;
+  height: number;
+  bounds?: { x: number; y: number; w: number; h: number };
+}
+
+/** My cars: your own model, saved once to use on any sheet (DM.validateCar checks one). */
+interface SavedCar {
+  id: string;
+  name: string;
+  /** The model's measurements in mm: nose to tail, seen from above, and from the side. */
+  length: number;
+  width: number;
+  height: number;
+  side: CarReference | null;
+  top: CarReference | null;
+  added: string;
+  updated: string;
+}
+
 /** A sheet of decals (DM.project makes one; DM.validateProject checks one read from a file). */
 interface SheetProject {
   id: string;

@@ -446,6 +446,10 @@ function validateRecord(row: SqlRow, value: any) {
     require('./catalog.cjs').validateDecal(value);
     return;
   }
+  if (row.scope === 'cars') {
+    require('./catalog.cjs').validateCarRecord(value);
+    return;
+  }
   if (row.scope === 'catalog-fonts') {
     DM.validateLibrary([], value.fonts);
     return;
@@ -680,6 +684,7 @@ function stats(db: DB, file: string) {
     assets: db.prepare('SELECT count(*) n FROM assets').get()!.n,
     assetBytes: db.prepare('SELECT coalesce(sum(length(value)),0) n FROM assets').get()!.n,
     decals: db.prepare("SELECT count(*) n FROM records WHERE scope='decals'").get()!.n,
+    cars: db.prepare("SELECT count(*) n FROM records WHERE scope='cars'").get()!.n,
     sheets: db
       .prepare("SELECT count(DISTINCT json_extract(metadata,'$.id')) n FROM records WHERE scope='projects'")
       .get()!.n,

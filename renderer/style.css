@@ -7072,6 +7072,42 @@ body.carpage-mode .wb-split {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+/* My cars: your own saved models, below the included ones. */
+.cp-mycars {
+  display: grid;
+  gap: 10px;
+}
+.cp-mycars-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cp-mycars-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.cp-mycar {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.cp-mycar .cp-body {
+  width: 100%;
+}
+.cp-mycar-tools {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.cp-mycar-tools button {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.cp-mycar-tools .icon-only {
+  width: 26px;
+  padding: 0;
+}
 .cp-grow {
   display: flex;
   align-items: stretch;

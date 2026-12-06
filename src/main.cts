@@ -156,7 +156,10 @@ else {
       ['decal-delete', 'delete'],
       ['library-shelves', 'shelves'],
       ['decal-mark', 'mark'],
-      ['decal-used-on', 'used-on']
+      ['decal-used-on', 'used-on'],
+      ['cars-list', 'cars'],
+      ['car-save', 'car-save'],
+      ['car-delete', 'car-delete']
     ])
       handle(channel, args => workspace.catalog(method, args));
     handle('workspace-restore', data => workspace.restoreLegacy(data));

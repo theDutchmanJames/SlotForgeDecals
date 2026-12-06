@@ -733,24 +733,7 @@ var DM = (() => {
     p.preview = { ...project().preview, ...p.preview };
     for (const k of ['length', 'width', 'height'])
       p.preview[k] = number(p.preview[k], 5, 1000, 'Model dimension');
-    for (const k of ['side', 'top'])
-      if (p.preview[k] && (!isImageURL(p.preview[k].src) || p.preview[k].src.length > 28e6))
-        throw Error('Invalid car reference.');
-    for (const view of ['side', 'top']) {
-      const ref = p.preview[view];
-      if (!ref) continue;
-      ref.width = number(ref.width, 1, 20000);
-      ref.height = number(ref.height, 1, 20000);
-      if (ref.bounds) {
-        const b = ref.bounds;
-        ref.bounds = {
-          x: number(b.x, 0, ref.width),
-          y: number(b.y, 0, ref.height),
-          w: number(b.w, 0.1, ref.width),
-          h: number(b.h, 0.1, ref.height)
-        };
-      }
-    }
+    for (const view of ['side', 'top']) p.preview[view] = carReference(p.preview[view]);
     p.preview.view = p.preview.view === 'top' ? 'top' : 'side';
     p.preview.body = Object.hasOwn(CAR_BODIES, p.preview.body) ? p.preview.body : 'gt';
     p.spotName = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(p.spotName) ? p.spotName : 'RDG_WHITE';
@@ -771,7 +754,51 @@ var DM = (() => {
   }
   const cutMode = (i: SheetItem, p: SheetProject): CutSettings['mode'] =>
     i.cutMode || cutSettings(p.cut).mode;
-  const LIMITS = { library: 10000, pack: 500, fonts: 30 };
+  // A photo of your own model for one view: the picture, its pixel size, and the part from nose to
+  // tail (bounds). null when that view uses the included car.
+  function carReference(ref: any) {
+    if (!ref) return null;
+    if (!isImageURL(ref.src) || ref.src.length > 28e6) throw Error('Invalid car reference.');
+    const out: CarReference = {
+      src: ref.src,
+      width: number(ref.width, 1, 20000),
+      height: number(ref.height, 1, 20000)
+    };
+    if (ref.bounds) {
+      const b = ref.bounds;
+      out.bounds = {
+        x: number(b.x, 0, out.width),
+        y: number(b.y, 0, out.height),
+        w: number(b.w, 0.1, out.width),
+        h: number(b.h, 0.1, out.height)
+      };
+    }
+    return out;
+  }
+  // My cars: your own model saved once (its photos and measurements), to use on any sheet.
+  function validateCar(raw: any): SavedCar {
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !/^[\w-]{1,80}$/.test(raw.id))
+      throw Error('Invalid saved car.');
+    const name = String(raw.name || '')
+      .trim()
+      .slice(0, 80);
+    if (!name) throw Error('Give the car a name.');
+    const side = carReference(raw.side),
+      top = carReference(raw.top);
+    if (!side && !top) throw Error('A saved car needs a side or a top photo.');
+    return {
+      id: raw.id,
+      name,
+      length: number(raw.length, 5, 1000, 'Model length'),
+      width: number(raw.width, 5, 1000, 'Model width'),
+      height: number(raw.height, 5, 1000, 'Model height'),
+      side,
+      top,
+      added: typeof raw.added === 'string' ? raw.added.slice(0, 40) : '',
+      updated: typeof raw.updated === 'string' ? raw.updated.slice(0, 40) : ''
+    };
+  }
+  const LIMITS = { library: 10000, pack: 500, fonts: 30, cars: 50 };
   function fontsFor(items: SheetItem[], fonts: SheetFont[]): SheetFont[] {
     const families = new Set(),
       svgs: string[] = [];
@@ -888,6 +915,7 @@ var DM = (() => {
     validateProject,
     validateWorkspace,
     validateLibrary,
+    validateCar,
     fontsFor,
     LIMITS,
     pack,

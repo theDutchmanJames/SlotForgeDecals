@@ -187,6 +187,41 @@ async function main() {
     );
     assert(Math.abs(own.height - 70) < 0.5, 'the picture is 400 px high: 70 mm at 800 px = 140 mm');
     assert.match((await page.locator('#cp-car').textContent())!, /Your own car/);
+
+    // My cars: save the measured car once, then use it again after picking an included car.
+    assert.match((await page.locator('#cp-mycars').textContent())!, /save it here/);
+    await page.locator('#cp-save-car').click();
+    await page.locator('#name-input').fill('Gulf GT40');
+    await page.locator('#name-submit').click();
+    await page.locator('[data-cp-mycar]').waitFor();
+    assert.equal(await page.locator('[data-cp-mycar]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#cp-save-car').count(), 0, 'a saved car is not offered again');
+    assert.match((await page.locator('#cp-car').textContent())!, /Gulf GT40/);
+    await page.screenshot({ path: path.join(run, 'my-cars.png') });
+    await page.locator('#cp-included').click();
+    await page.waitForFunction(() => Studio.project.preview.length === 150);
+    assert.equal((await preview()).side, null);
+    assert.equal(await page.locator('[data-cp-mycar]').getAttribute('aria-pressed'), 'false');
+    await page.locator('[data-cp-mycar]').click();
+    await page.waitForFunction(() => Studio.project.preview.length === 140);
+    const reused = await preview();
+    assert(Math.abs(reused.side.bounds.w - 800) < 3 && Math.abs(reused.height - 70) < 0.5);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => Studio.project.preview.length === 150);
+    await page.keyboard.press('Control+y');
+    await page.waitForFunction(() => Studio.project.preview.length === 140);
+    // Rename, then delete: the sheet keeps its own copy of the car.
+    await page.locator('[data-cp-car-rename]').click();
+    await page.locator('#name-input').fill('Gulf GT40 Mk I');
+    await page.locator('#name-submit').click();
+    await page.waitForFunction(() =>
+      document.querySelector('[data-cp-mycar]')?.textContent?.includes('Mk I')
+    );
+    await page.locator('[data-cp-car-delete]').click();
+    await page.locator('#dialog .primary, #dialog .danger').last().click();
+    await page.waitForFunction(() => !document.querySelector('[data-cp-mycar]'));
+    assert(await page.locator('#cp-save-car').isVisible(), 'the sheet still has the car, to save again');
+    assert.equal((await preview()).length, 140);
     await page.locator('#cp-included').click();
     await page.waitForFunction(() => Studio.project.preview.length === 150);
     assert.equal((await preview()).side, null);
@@ -202,7 +237,7 @@ async function main() {
       JSON.stringify({
         run,
         checks:
-          'list and badges, place, drag from the list, move/undo/Esc, corner resize, take off, locks, bodies, measurements, measure a photo'
+          'list and badges, place, drag from the list, move/undo/Esc, corner resize, take off, locks, bodies, measurements, measure a photo, My cars (save, use, undo, rename, delete)'
       })
     );
   } finally {
