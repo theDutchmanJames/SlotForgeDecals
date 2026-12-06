@@ -366,14 +366,52 @@ var Layout = ((DM: DMApi) => {
     i.y = spot.y;
     return out;
   }
-  function mirror(p: SheetProject, ids: Ids, axis: LayoutAxis): SheetProject {
+  // Mirroring and readability. A decal set to Keep readable is never flipped; inside a mirrored
+  // group it only moves to its mirrored place (it is flipped back within its own box). A picture
+  // with kept parts is mirrored by new pixels instead of a flip (MirrorParts.bake): the window
+  // prepares those for the pictures toBake() lists and passes them in, by decal id.
+  type MirrorBakes = Map<string, Partial<SheetItem>>;
+  const hasParts = (i: SheetItem) => i.kind === 'image' && !!i.keepParts?.length && !i.keepReadable;
+  function baked(i: SheetItem, bakes: MirrorBakes, id = i.id) {
+    const b = bakes.get(id);
+    if (!b) throw Error('The picture with readable parts was not prepared for mirroring.');
+    Object.assign(i, DM.clone(b));
+  }
+  // A piece of a flipped group or slice that must still read correctly. Text counts too for
+  // "Other side" (copies), as it always did.
+  function unflip(i: SheetItem, key: 'flipX' | 'flipY', bakes: MirrorBakes, text: boolean) {
+    if (i.keepReadable || (text && i.kind === 'text')) i[key] = !i[key];
+    else if (key === 'flipX' && hasParts(i)) {
+      baked(i, bakes);
+      i.flipX = !i.flipX;
+    } else if (i.kind === 'group' || i.kind === 'slice')
+      i.children!.forEach(c => unflip(c, key, bakes, text));
+  }
+  /** The pictures (also inside groups) that mirroring these decals left to right changes pixel by pixel. */
+  function toBake(p: SheetProject, ids: Ids, axis: LayoutAxis = 'x'): SheetItem[] {
+    if (axis !== 'x') return [];
+    const out: SheetItem[] = [];
+    const walk = (i: SheetItem) => {
+      if (i.keepReadable) return;
+      if (hasParts(i)) out.push(i);
+      else if (i.kind === 'group' || i.kind === 'slice') i.children!.forEach(walk);
+    };
+    selection(p, ids, 1).forEach(walk);
+    return out;
+  }
+  function mirror(p: SheetProject, ids: Ids, axis: LayoutAxis, bakes: MirrorBakes = new Map()): SheetProject {
     if (!['x', 'y'].includes(axis)) throw Error('Invalid mirror direction.');
     const out = DM.clone(p),
       list = selection(out, ids, 1, true),
       key = axis === 'x' ? 'flipX' : 'flipY';
     for (const i of list) {
-      i[key] = !i[key];
-      i.rotation = -(i.rotation || 0);
+      if (i.keepReadable) continue;
+      if (key === 'flipX' && hasParts(i)) baked(i, bakes);
+      else {
+        i[key] = !i[key];
+        if (i.kind === 'group' || i.kind === 'slice') i.children!.forEach(c => unflip(c, key, bakes, false));
+      }
+      i.rotation = -(i.rotation || 0) || 0;
     }
     return out;
   }
@@ -389,11 +427,13 @@ var Layout = ((DM: DMApi) => {
     return out;
   }
   // Left/right pair: copies of the selection mirrored horizontally (layout included), for the
-  // other side of the car. Text keeps reading correctly: a text decal is copied unflipped and
-  // text inside groups is flipped back within its own box. Copies go to free space.
+  // other side of the car. Text and decals set to Keep readable keep reading correctly: copied
+  // unflipped, or inside groups flipped back within their own box; pictures with readable parts
+  // get their mirrored pixels (bakes). Copies go to free space.
   function mirroredPair(
     p: SheetProject,
-    ids: Ids
+    ids: Ids,
+    bakes: MirrorBakes = new Map()
   ): { project: SheetProject; ids: string[]; placed: boolean } {
     const out = DM.clone(p),
       list = selection(out, ids, 1);
@@ -403,10 +443,6 @@ var Layout = ((DM: DMApi) => {
       right = Math.max(...boxes.map(b => b.x + b.w)),
       top = Math.min(...boxes.map(b => b.y)),
       bottom = Math.max(...boxes.map(b => b.y + b.h));
-    const readable = (i: SheetItem) => {
-      if (i.kind === 'text') i.flipX = !i.flipX;
-      if (i.kind === 'group' || i.kind === 'slice') i.children!.forEach(readable);
-    };
     const copies = list.map(source => {
       const c = DM.clone(source);
       c.id = DM.uid();
@@ -414,11 +450,16 @@ var Layout = ((DM: DMApi) => {
       delete c.carPositions;
       c.name = String(source.name || 'Decal').slice(0, 148) + ' (mirrored)';
       c.x = left + right - (source.x + source.w);
-      if (c.kind !== 'text') {
-        c.flipX = !c.flipX;
-        c.rotation = -(c.rotation || 0);
-        if (c.kind === 'group' || c.kind === 'slice') c.children!.forEach(readable);
-      } else c.rotation = -(c.rotation || 0);
+      c.rotation = -(c.rotation || 0) || 0;
+      // The bakes are by the original's id: the copy gets its own id after them.
+      if (c.kind === 'text' || c.keepReadable) return c;
+      if (hasParts(c)) {
+        baked(c, bakes, source.id);
+        return c;
+      }
+      c.flipX = !c.flipX;
+      if (c.kind === 'group' || c.kind === 'slice')
+        c.children!.forEach(ch => unflip(ch, 'flipX', bakes, true));
       return c;
     });
     // Find room for the whole mirrored set, keeping its internal layout.
@@ -452,6 +493,7 @@ var Layout = ((DM: DMApi) => {
     intoMargins,
     toFreeSpot,
     mirror,
+    toBake,
     movePage,
     mirroredPair
   };

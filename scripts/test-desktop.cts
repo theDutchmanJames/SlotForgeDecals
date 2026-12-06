@@ -40,7 +40,8 @@ const suites = [
   'coverage-gaps',
   'undo-fuzz',
   'crash-desktop',
-  'update-check'
+  'update-check',
+  'mirror-parts'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

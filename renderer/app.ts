@@ -800,8 +800,16 @@ function renderInspector() {
       'mirror-pair',
       'mirror',
       'Add mirrored copy (other side)',
-      'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable; lettering inside imported logos is mirrored too."'
+      'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Text and decals set to Keep readable stay readable; so do a picture’s readable parts."'
     ),
+    i.kind === 'image' &&
+      !i.keepReadable &&
+      tile(
+        'keep-parts',
+        'mirror',
+        i.keepParts ? `Readable parts (${i.keepParts.length})…` : 'Keep parts readable…',
+        `${off} title="Mark lettering or a badge in this picture that must not be mirrored"`
+      ),
     tile('save-decal', 'star', 'Save decal to library')
   ].filter(Boolean);
   const fonts = ['Arial', 'Georgia', 'Verdana', 'Courier New', ...activeFonts().map(f => f.family)];
@@ -818,7 +826,7 @@ function renderInspector() {
     }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
     (canPaint ? '' : recolourSection([i])) +
     `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div></section>` +
-    `<section class="ins-sec"><h3>Tools</h3><div class="ins-tiles">${tools.join('')}</div></section>` +
+    `<section class="ins-sec"><h3>Tools</h3><div class="ins-tiles">${tools.join('')}</div><label class="check" title="Mirror and Other side leave this decal unflipped, so lettering stays readable"><input id="keep-readable" type="checkbox" ${i.keepReadable ? 'checked' : ''}>Keep readable when mirrored</label></section>` +
     `<div class="ins-foot"><button data-action="backward" title="Send backward">${icon('dn')}Back</button><button data-action="forward" title="Bring forward">${icon('up')}Forward</button><button data-action="lock">${icon(i.locked ? 'unlock' : 'lock')}${i.locked ? 'Unlock' : 'Lock'}</button><span class="spacer"></span><button class="danger icon-only" data-action="delete" title="Delete from sheet" aria-label="Delete from sheet">${icon('trash')}</button></div>`;
   const change = (fn: (i: SheetItem) => void) => {
     try {
@@ -896,6 +904,11 @@ function renderInspector() {
     $('#ink').title = 'Slices retain the individual ink settings of their original decals.';
   }
   $('#ink').onchange = e => change(i => (i.ink = (e.target as PageElement).value));
+  $('#keep-readable').onchange = e =>
+    change(i => {
+      if ((e.target as PageElement).checked) i.keepReadable = true;
+      else delete i.keepReadable;
+    });
   $('#cut-override').value = i.cutMode || '';
   $('#cut-override').onchange = e =>
     change(i => {
@@ -904,7 +917,7 @@ function renderInspector() {
     });
   if (i.locked) {
     for (const el of $$(
-      '#inspector [data-prop],#decal-name,#text-value,#font-select,#fill,#stroke,#fill2,#no-fill,#ink,#opacity-range,#prop-opacity,#cut-override'
+      '#inspector [data-prop],#decal-name,#text-value,#font-select,#fill,#stroke,#fill2,#no-fill,#ink,#opacity-range,#prop-opacity,#cut-override,#keep-readable'
     ))
       el.disabled = true;
     for (const b of $$('#inspector [data-action]'))
@@ -1343,7 +1356,7 @@ async function importFiles(files: any[]) {
       }
       selected = new Set(ids);
     });
-    if (result.copies === 2) actions['mirror-pair']();
+    if (result.copies === 2) await actions['mirror-pair']();
     if (result.copies === 4) duplicate(3);
   }
 }
@@ -1523,7 +1536,7 @@ const HELP_TOPICS = [
   ],
   [
     'Arrange the sheet',
-    '<p>Under <strong>Sheet &amp; paper</strong>, choose A4, A5, US Letter, Photo 4×6 in or a <strong>custom size</strong> (50–600 mm) for odd decal paper, and the orientation. All pages share that size; changing paper never rescales decals.</p><p>Drag across empty canvas to select decals; Ctrl/Shift-click toggles individual decals. Drag the selection to move it together. Group a finished design and Lock its placement.</p><p>The <strong>Layout</strong> tab in the right panel holds the layout tools. <strong>Align &amp; space</strong> aligns to the selection, the page or the margins, distributes, and sets an exact space between decals (with a note when it is less than the cutting gap). <strong>Repeat</strong> makes rows and columns of copies, shown as ghosts on the sheet first; <strong>Most that fit</strong> fills up to the margins and <strong>Fill the free space</strong> puts copies everywhere they fit. <strong>Pages</strong> shows how full each page is and moves the selection to another page. <strong>Auto-arrange</strong> packs this page, all pages or the selection at original sizes, with a before/after preview; locked decals stay put. Arrange in the tools, and Repeat and Arrange… above the selection, open these sections.</p><p><strong>Add mirrored copy (other side)</strong> makes a horizontally mirrored copy for directional graphics such as arrows, stripes and slanted shapes; editable text stays readable, but lettering inside imported logos is mirrored too. <strong>Recolour…</strong> lists every colour in the selected decals, including inside SVG artwork, and replaces the ones you change — handy for team variants.</p><p>Margins, cutting gap, decal paper and white ink are under <strong>Sheet &amp; paper</strong>. The print notes (status bar and Export menu) flag artwork outside the margins, too little cutting space and low-resolution images.</p>'
+    '<p>Under <strong>Sheet &amp; paper</strong>, choose A4, A5, US Letter, Photo 4×6 in or a <strong>custom size</strong> (50–600 mm) for odd decal paper, and the orientation. All pages share that size; changing paper never rescales decals.</p><p>Drag across empty canvas to select decals; Ctrl/Shift-click toggles individual decals. Drag the selection to move it together. Group a finished design and Lock its placement.</p><p>The <strong>Layout</strong> tab in the right panel holds the layout tools. <strong>Align &amp; space</strong> aligns to the selection, the page or the margins, distributes, and sets an exact space between decals (with a note when it is less than the cutting gap). <strong>Repeat</strong> makes rows and columns of copies, shown as ghosts on the sheet first; <strong>Most that fit</strong> fills up to the margins and <strong>Fill the free space</strong> puts copies everywhere they fit. <strong>Pages</strong> shows how full each page is and moves the selection to another page. <strong>Auto-arrange</strong> packs this page, all pages or the selection at original sizes, with a before/after preview; locked decals stay put. Arrange in the tools, and Repeat and Arrange… above the selection, open these sections.</p><p><strong>Add mirrored copy (other side)</strong> makes a horizontally mirrored copy for directional graphics such as arrows, stripes and slanted shapes; editable text stays readable. Tick <strong>Keep readable when mirrored</strong> in the Decal tab for a logo that must never be flipped: Mirror and Other side then leave it as it is (in a group it still moves to its mirrored place). For a flat picture where lettering sits on artwork that should point the other way, such as a badge on a flag, use <strong>Keep parts readable…</strong>: drag ovals or rectangles over the lettering, and every mirror flips the rest of the picture but keeps those parts as they are. <strong>Recolour…</strong> lists every colour in the selected decals, including inside SVG artwork, and replaces the ones you change — handy for team variants.</p><p>Margins, cutting gap, decal paper and white ink are under <strong>Sheet &amp; paper</strong>. The print notes (status bar and Export menu) flag artwork outside the margins, too little cutting space and low-resolution images.</p>'
   ],
   [
     'Slice area',
@@ -2124,6 +2137,13 @@ function removeOutline() {
   });
   toast('Outline removed; original artwork restored.');
 }
+// The new pixels of the pictures with readable parts that mirroring these decals changes, by id.
+async function mirrorBakes(ids: string[], axis: LayoutAxis = 'x') {
+  const bakes = new Map<string, Partial<SheetItem>>();
+  for (const i of Layout.toBake(project, ids, axis))
+    if (!bakes.has(i.id)) bakes.set(i.id, await MirrorParts.bake(i));
+  return bakes;
+}
 const actions = {
   'draw-path': async () => (await PathTools.ready(), startPathTool()),
   'edit-path': async () => (await PathTools.ready(), startPathTool(current())),
@@ -2181,17 +2201,26 @@ const actions = {
   font: () => $('#font-file').click(),
   'installed-fonts': () => SettingsPage.show('fonts'),
   recolour: recolourDialog,
-  'mirror-pair': () => {
-    const result = Layout.mirroredPair(project, [...selected]);
+  'keep-parts': () => {
+    const i = current();
+    if (i?.kind === 'image' && !i.locked) MirrorPartsUI.show(i);
+  },
+  'mirror-pair': async () => {
+    const ids = [...selected],
+      bakes = await mirrorBakes(ids);
+    const result = Layout.mirroredPair(project, ids, bakes);
     mutate(() => {
       project = result.project;
       selected = new Set(result.ids);
     });
-    // Imported artwork (SVG/bitmap) may contain lettering that cannot be flipped back.
-    const imported = (i: SheetItem) => ['svg', 'image'].includes(i.kind) || (i.children || []).some(imported);
+    // Imported artwork (SVG/bitmap) may contain lettering that cannot be flipped back, unless the
+    // decal is set to Keep readable or its readable parts are marked.
+    const imported = (i: SheetItem): boolean =>
+      !i.keepReadable &&
+      (i.kind === 'svg' || (i.kind === 'image' && !i.keepParts) || (i.children || []).some(imported));
     const warning = project.items.some(i => selected.has(i.id) && imported(i))
-      ? ' Imported logos are mirrored too: check any lettering in them.'
-      : ' Editable text stays readable.';
+      ? ' Imported logos are mirrored too: set Keep readable, or for a picture mark its readable parts.'
+      : ' Text and readable parts stay readable.';
     toast(
       (result.placed
         ? 'Mirrored copy added for the other side.'

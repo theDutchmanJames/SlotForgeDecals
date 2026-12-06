@@ -699,6 +699,12 @@ var DM = (() => {
       i.pixelsW = number(i.pixelsW, 1, 20000);
       i.pixelsH = number(i.pixelsH, 1, 20000);
     }
+    // Mirroring: a decal that is never flipped, and parts of a picture that stay unflipped
+    // (mirror-parts.ts). Parts that no longer fit the picture (it was cropped or replaced) go.
+    if (i.keepReadable !== true) delete i.keepReadable;
+    const parts = i.kind === 'image' ? keepParts(i.keepParts, i.pixelsW, i.pixelsH) : null;
+    if (parts) i.keepParts = parts;
+    else delete i.keepParts;
     return i;
   }
   function validateProject(raw: any): SheetProject {
@@ -756,6 +762,19 @@ var DM = (() => {
   }
   const cutMode = (i: SheetItem, p: SheetProject): CutSettings['mode'] =>
     i.cutMode || cutSettings(p.cut).mode;
+  // The same check as MirrorParts.check (model.ts is read on its own by the desktop side and tests).
+  function keepParts(raw: unknown, width: number, height: number) {
+    if (!Array.isArray(raw) || !raw.length || raw.length > 20) return null;
+    const parts: { shape: 'rect' | 'ellipse'; x: number; y: number; w: number; h: number }[] = [];
+    for (const p of raw) {
+      if (!p || !['rect', 'ellipse'].includes(p.shape)) return null;
+      const { x, y, w, h } = p;
+      if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || w < 1 || h < 1) return null;
+      if (x + w > width || y + h > height) return null;
+      parts.push({ shape: p.shape, x, y, w, h });
+    }
+    return parts;
+  }
   // A photo of your own model for one view: the picture, its pixel size, and the part from nose to
   // tail (bounds). null when that view uses the included car.
   function carReference(ref: any) {

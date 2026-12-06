@@ -14,6 +14,8 @@ design-preview/
 # Built from renderer/*.ts and src/*.cts by npm run build (scripts/build-ts.cts)
 renderer/model.js
 renderer/layout.js
+renderer/mirror-parts.js
+renderer/mirror-parts-ui.js
 renderer/creation.js
 renderer/cutlines.js
 renderer/slice.js

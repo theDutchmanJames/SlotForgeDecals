@@ -7072,6 +7072,95 @@ body.carpage-mode .wb-split {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+/* Keep parts readable: the picture with the marked parts, and the mirrored result. */
+.mp-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.mp-col {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.mp-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mp-stage {
+  position: relative;
+  width: 100%;
+  max-height: 46vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: repeating-conic-gradient(
+      color-mix(in srgb, var(--ink) 8%, transparent) 0 25%,
+      transparent 0 50%
+    )
+    0 0 / 16px 16px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.mp-result {
+  cursor: default;
+}
+.mp-stage img,
+.mp-stage canvas,
+.mp-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mp-mark ellipse,
+.mp-mark rect {
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.mp-mark.draft ellipse,
+.mp-mark.draft rect {
+  stroke-dasharray: 6 4;
+}
+.mp-mark text {
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 700;
+}
+.mp-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.mp-chip button {
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
 /* My cars: your own saved models, below the included ones. */
 .cp-mycars {
   display: grid;

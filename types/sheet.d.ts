@@ -25,6 +25,10 @@ interface SheetItem {
   ink: string;
   /** Where the decal sits on each car view ('side', 'top'), in mm on the car picture. */
   carPositions?: Record<string, { x: number; y: number }>;
+  /** Mirroring leaves this decal unflipped (it still moves to its mirrored place in a group). */
+  keepReadable?: boolean;
+  /** A picture's parts (in its pixels) that stay unflipped when it is mirrored (mirror-parts.ts). */
+  keepParts?: { shape: 'rect' | 'ellipse'; x: number; y: number; w: number; h: number }[];
   /** A group's or slice's decals, laid out in its baseW × baseH frame. */
   children?: SheetItem[];
   /** A polygon's corners, as [x, y] shares of its box (0–1). */

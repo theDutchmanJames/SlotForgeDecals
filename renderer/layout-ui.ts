@@ -394,6 +394,21 @@ const LayoutTab = (() => {
         LayoutAxis,
         LayoutEdge
       ];
+      // Mirroring: pictures with readable parts get new pixels first; Keep readable decals stay as they are.
+      if (operation === 'mirror')
+        return mirrorBakes(ids, axis)
+          .then(bakes => {
+            const readable = project.items.filter(i => ids.includes(i.id) && i.keepReadable).length;
+            act(
+              () => mutate(() => (project = Layout.mirror(project, ids, axis, bakes))),
+              readable === ids.length
+                ? 'Nothing was flipped: these decals are set to Keep readable.'
+                : readable
+                  ? `Mirrored in place; ${readable} set to Keep readable stayed as they are.`
+                  : 'Mirrored in place.'
+            );
+          })
+          .catch(fail);
       return act(
         () =>
           mutate(() => {

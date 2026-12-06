@@ -156,6 +156,108 @@ test('mirrored pairs flip the layout and artwork for the other side but keep tex
     for (const o of orig)
       assert.ok(!(c.x < o.x + o.w && c.x + c.w > o.x && c.y < o.y + o.h && c.y + c.h > o.y));
 });
+test('Keep readable: Mirror and Other side leave such decals unflipped, also inside groups', () => {
+  const p = M.project();
+  const logo = M.item('rect', { name: 'Logo', x: 10, y: 10, w: 20, h: 10, rotation: 10, keepReadable: true });
+  const arrow = M.item('polygon', { name: 'Arrow', x: 40, y: 10, w: 20, h: 10 });
+  const badge = M.item('group', {
+    name: 'Badge',
+    x: 10,
+    y: 30,
+    w: 20,
+    h: 10,
+    baseW: 20,
+    baseH: 10,
+    children: [
+      M.item('rect', { x: 0, y: 0, w: 5, h: 5, keepReadable: true }),
+      M.item('text', { x: 6, y: 0, w: 10, h: 5, text: 'SF' })
+    ]
+  });
+  p.items = [logo, arrow, badge];
+  const ids = [logo.id, arrow.id, badge.id];
+  // Mirror in place: the readable decal stays as it is; a readable piece in a group is flipped back.
+  const flat = L.mirror(p, ids, 'x');
+  const [l, a, g] = ids.map(id => flat.items.find((i: SheetItem) => i.id === id));
+  assert.equal(l.flipX, false);
+  assert.equal(l.rotation, 10, 'not mirrored at all');
+  assert.equal(a.flipX, true);
+  assert.equal(g.flipX, true);
+  assert.equal(g.children[0].flipX, true, 'flipped back inside the mirrored group');
+  assert.equal(g.children[1].flipX, false, 'plain text in place follows the group, as before');
+  assert.deepEqual(L.mirror(flat, ids, 'x'), p, 'mirroring twice gives the original');
+  assert.equal(L.mirror(p, [logo.id], 'y').items[0].flipY, false, 'upside down neither');
+  // Other side: the readable decal is copied unflipped, at its mirrored place.
+  const pair = L.mirroredPair(p, ids);
+  const copy = pair.project.items.find((i: SheetItem) => i.id === pair.ids[0]);
+  assert.equal(copy.flipX, false);
+  assert.equal(pair.project.items.find((i: SheetItem) => i.id === pair.ids[2]).children[0].flipX, true);
+  // Kept by sharing and sheet files; anything but true goes.
+  assert.equal(M.validateItem({ ...logo }).keepReadable, true);
+  assert(!('keepReadable' in M.validateItem({ ...logo, keepReadable: 'yes' })));
+});
+test('a picture with readable parts is mirrored by its prepared pixels, not by a flip', () => {
+  const p = M.project();
+  const src = 'data:image/png;base64,iVBORw0KGgo=';
+  const parts = [{ shape: 'ellipse', x: 10, y: 5, w: 30, h: 20 }];
+  const pic = M.item('image', {
+    name: 'Gulf',
+    x: 10,
+    y: 10,
+    w: 40,
+    h: 20,
+    src,
+    pixelsW: 100,
+    pixelsH: 50,
+    keepParts: parts
+  });
+  const group = M.item('group', {
+    name: 'Flag and badge',
+    x: 10,
+    y: 40,
+    w: 40,
+    h: 20,
+    baseW: 40,
+    baseH: 20,
+    children: [
+      M.item('image', { x: 0, y: 0, w: 40, h: 20, src, pixelsW: 100, pixelsH: 50, keepParts: parts })
+    ]
+  });
+  p.items = [pic, group];
+  const ids = [pic.id, group.id];
+  // Only left-right mirroring changes pixels; a decal set to Keep readable is left alone.
+  assert.deepEqual(
+    L.toBake(p, ids, 'x').map((i: SheetItem) => i.id),
+    [pic.id, group.children![0].id]
+  );
+  assert.deepEqual(L.toBake(p, ids, 'y'), []);
+  assert.deepEqual(L.toBake({ ...p, items: [{ ...pic, keepReadable: true }] }, [pic.id]), []);
+  assert.throws(() => L.mirror(p, ids, 'x'), /not prepared/);
+  const done = 'data:image/png;base64,AAAA',
+    moved = [{ ...parts[0], x: 60 }];
+  const bakes = new Map(L.toBake(p, ids).map((i: SheetItem) => [i.id, { src: done, keepParts: moved }]));
+  const flat = L.mirror(p, ids, 'x', bakes);
+  assert.equal(flat.items[0].src, done);
+  assert.equal(flat.items[0].flipX, false, 'the new pixels are the mirror');
+  assert.deepEqual(flat.items[0].keepParts, moved);
+  assert.equal(flat.items[1].flipX, true);
+  assert.equal(flat.items[1].children[0].flipX, true, 'flipped back inside the mirrored group');
+  assert.equal(flat.items[1].children[0].src, done);
+  const pair = L.mirroredPair(p, [pic.id], bakes);
+  const copy = pair.project.items.find((i: SheetItem) => i.id === pair.ids[0]);
+  assert.equal(copy.src, done);
+  assert.equal(copy.flipX, false);
+  assert.equal(p.items[0].src, src, 'the original keeps its picture');
+  // Parts must fit the picture; parts that no longer do (a new crop) are dropped.
+  assert.deepEqual(M.validateItem({ ...pic }).keepParts, parts);
+  for (const bad of [
+    [{ ...parts[0], x: 80 }],
+    [{ ...parts[0], shape: 'star' }],
+    [{ ...parts[0], w: 1.5 }],
+    []
+  ])
+    assert(!('keepParts' in M.validateItem({ ...pic, keepParts: bad })));
+  assert(!('keepParts' in M.validateItem(M.item('rect', { keepParts: parts }))), 'pictures only');
+});
 test('align to the page or margins, exact spacing and the largest grid that fits', () => {
   const p = M.project();
   p.margin = 8;
