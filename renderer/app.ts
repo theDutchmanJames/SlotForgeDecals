@@ -172,8 +172,168 @@ function showDialog(title: string, subtitle: string, body: string, buttons = '',
   d.classList.remove('msg', 'msg-decide', 'msg-progress', 'msg-trouble');
   $('#dialog-content').innerHTML =
     `<div class="dialog-head"><div><h2>${E(title)}</h2><p>${E(subtitle || '')}</p></div><button data-action="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">${body}<p id="dialog-error" class="dialog-error" role="alert"></p></div>${buttons ? `<div class="dialog-foot">${buttons}</div>` : ''}`;
+  // A window that Help explains gets the "? Help" pill in its head.
+  const topic = dialogHelp();
+  if (topic)
+    $('#dialog-content .dialog-head > [data-action="close"]').insertAdjacentHTML(
+      'beforebegin',
+      `<button type="button" class="help-pill" data-help-pill="${topic}" title="Help for this window (F1)"><span class="q">?</span>Help<kbd>F1</kbd></button>`
+    );
   if (!d.open) d.showModal();
 }
+
+// ---- Help (help.ts, help-articles.ts): the window, the F1 drawer, and what it explains
+/** The Help article for the open window, or ''. */
+function dialogHelp(): string {
+  const d = document.getElementById('dialog-content');
+  if (!d) return '';
+  const has = (sel: string) => !!d.querySelector(sel);
+  if (has('.bay')) {
+    const step = d.querySelector<HTMLElement>('.bay-step.on')?.dataset.bayStep;
+    return (
+      ({ clean: 'clean-up', trace: 'trace', size: 'size' } as Record<string, string>)[step || ''] || 'import'
+    );
+  }
+  return (
+    (
+      [
+        ['#warp-preview', 'warp'],
+        ['#outline-width', 'outlines'],
+        ['#mp-stage', 'mirror-parts'],
+        ['#group-elements', 'groups'],
+        ['#new-scale', 'scale'],
+        ['#custom-w', 'sheet-paper'],
+        ['.shape-config', 'shapes'],
+        ['#slice-canvas, #slice-export', 'slice']
+      ] as [string, string][]
+    ).find(([sel]) => has(sel))?.[1] || ''
+  );
+}
+/** The Help article for what is in use: the open window, page, tool, tab or selection. */
+function helpHere(): string {
+  if ($('#dialog').open) return dialogHelp() || 'editor';
+  const mode = (c: string) => document.body.classList.contains(c);
+  if (mode('carpage-mode')) return 'car-page';
+  if (mode('printpage-mode'))
+    return (
+      (
+        {
+          check: 'check-sheet',
+          proof: 'test-print',
+          print: 'decal-paper',
+          cut: 'cutter',
+          share: 'share-sheets'
+        } as Record<string, string>
+      )[PrintPage.step] || 'print-share'
+    );
+  if (mode('shelf-mode')) return 'decal-library';
+  if (mode('workshop-mode')) return 'workshop';
+  if (mode('settingspage-mode')) return SettingsPage.tab === 'fonts' ? 'fonts' : 'settings';
+  const tool = CanvasTools.active?.kind;
+  if (tool === 'path') return 'paths';
+  if (tool === 'combine') return 'merge';
+  const flyout = $('.tool-rail [data-flyout][aria-pressed="true"]')?.dataset.flyout;
+  if (flyout)
+    return (
+      ({ text: 'text', number: 'numbers', shape: 'shapes' } as Record<string, string>)[flyout] || 'editor'
+    );
+  if ($('#vector-lens') && !$('#vector-lens').hidden) return 'vector-edit';
+  const right = $('.wb-right [data-right-tab][aria-selected="true"]')?.dataset.rightTab;
+  if (right === 'layout') {
+    const sec = $('#layout-tab [data-layout-open][aria-expanded="true"]')?.dataset.layoutOpen;
+    return (
+      ({ align: 'align', repeat: 'repeat', pages: 'pages', pack: 'auto-arrange' } as Record<string, string>)[
+        sec || ''
+      ] || 'align'
+    );
+  }
+  if (right === 'sheet') return 'sheet-paper';
+  const list = items(),
+    i = current();
+  if (list.length > 1) return 'selecting';
+  if (!i) return 'editor';
+  if (i.warp) return 'warp';
+  if (i.kind === 'text') return 'text';
+  if (i.keepParts) return 'mirror-parts';
+  if (i.kind === 'group' && i.shapeOptions) return 'shapes';
+  if (i.kind === 'group') return 'groups';
+  if (i.kind === 'path') return 'paths';
+  return 'decal-tab';
+}
+/** A first step that Help's start page ticks off: saved a test print or a print PDF. */
+function helpStepDone(step: 'proof' | 'pdf') {
+  if (settings.helpDone?.[step]) return;
+  settings.helpDone = { ...settings.helpDone, [step]: true };
+  revision++;
+  scheduleSave();
+}
+/** Help's "Open …" buttons. */
+function openHelpTool(tool: string) {
+  const [kind, arg] = tool.split(':');
+  Promise.resolve()
+    .then(() => {
+      if (kind === 'make') return (actions.editor(), MakeTools.show(arg));
+      if (kind === 'layout') return (actions.editor(), LayoutTab.show(arg));
+      if (kind === 'print') return PrintPage.show(arg);
+      if (kind === 'sp') return SettingsPage.show(arg);
+      if (kind === 'tab') return (actions.editor(), showTab('right', arg));
+      return actions[tool as keyof typeof actions]();
+    })
+    .catch(fail);
+}
+Help.configure({
+  openTool: openHelpTool,
+  // The drawer sits under the top bar and right of the tool rail (on full pages: the left edge).
+  changed: () => {
+    const top = document.querySelector('.wb-top')?.getBoundingClientRect().bottom || 0,
+      rail = document.querySelector('.tool-rail')?.getBoundingClientRect(),
+      status = document.querySelector('.wb-status')?.getBoundingClientRect();
+    document.body.style.setProperty('--help-top', Math.round(top) + 'px');
+    document.body.style.setProperty('--help-left', (rail?.width ? Math.round(rail.right) : 0) + 'px');
+    document.body.style.setProperty(
+      '--help-bottom',
+      status?.height ? Math.round(innerHeight - status.top) + 'px' : '0px'
+    );
+  },
+  done: () => [
+    project.items.length > 0,
+    project.items.some(i => Object.keys(i.carPositions || {}).length > 0),
+    project.items.length > 0 && DM.warnings(project).length === 0,
+    !!settings.helpDone?.proof,
+    !!settings.helpDone?.pdf
+  ]
+});
+// F1: the Help drawer for what is in use (over a window: the Help window), F1 again closes it. Esc
+// closes the drawer first. While the drawer is open it follows what you do.
+document.addEventListener(
+  'keydown',
+  e => {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      if (Help.windowOpen) return;
+      const id = helpHere();
+      if ($('#dialog').open) Help.open(id, id);
+      else Help.toggleDrawer(id);
+    } else if (e.key === 'Escape' && Help.drawerOpen && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      Help.closeDrawer();
+    }
+  },
+  true
+);
+for (const type of ['click', 'keyup'])
+  document.addEventListener(type, () => {
+    if (Help.drawerOpen) requestAnimationFrame(() => Help.follow(helpHere()));
+  });
+document.addEventListener('click', e => {
+  const pill = (e.target as PageElement).closest('[data-help-pill]');
+  if (!pill) return;
+  const id = pill.dataset.helpPill === 'here' ? helpHere() : pill.dataset.helpPill!;
+  // Over a window, Help opens on top of it; otherwise the drawer, with the sheet still in view.
+  if ($('#dialog').open) Help.open(id, id);
+  else Help.toggleDrawer(id);
+});
 // Page Note: what a window is, a few words more, and where you use it.
 function closeDialog() {
   $('#dialog').close();
@@ -1669,10 +1829,12 @@ async function exportPDF(proof = false, confirmed = false) {
       masks,
       spotName: snapshot.spotName
     });
-    if (file)
+    if (file) {
       toast(
         proof ? 'Sizing proof saved. Print at Actual size / 100%.' : 'PDF saved. Print at Actual size / 100%.'
       );
+      helpStepDone(proof ? 'proof' : 'pdf');
+    }
   } finally {
     busy = false;
   }
@@ -1705,56 +1867,6 @@ function updateRail() {
 }
 // Help topics: the full text behind the Help tab of the Settings page (settings-page.js), which
 // shows them as chips with short how-tos and searches them.
-const HELP_TOPICS = [
-  [
-    'Getting started',
-    '<p>The usual workflow: <strong>import or create</strong> artwork, set its <strong>printed size</strong> in millimetres, check it in the <strong>Fit check</strong>, <strong>arrange</strong> the sheet, print a plain-paper <strong>sizing proof</strong>, then <strong>Export PDF</strong> for your decal paper.</p><p>Everything is saved locally and automatically. <strong>Save to Sheets</strong> (Ctrl+S) also keeps a copy among your sheets.</p><p>Decals opens on the <strong>Workshop</strong>: continue the open sheet, start a new one (blank on the paper you pick, from an image, a shared file or the example), or pick any saved sheet. Settings → When Decals opens can open straight into the editor instead.</p>'
-  ],
-  [
-    'The editor',
-    '<p>The <strong>top bar</strong> shows the sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. <strong>Export PDF</strong> is on the right; its arrow lists the cutter file, the sizing proof, sharing the sheet and the print notes.</p><p>The <strong>tools</strong> are down the left edge: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. Snap at the bottom rounds moves to whole millimetres.</p><p>The <strong>left panel</strong> has three tabs: your decal <strong>Library</strong>, the <strong>Layers</strong> of this page (top first, with a lock for each) and the <strong>Pages</strong>. A group folds open with its arrow to show its parts: click a part to edit it in the group, or hide it, keep it readable when mirrored, or delete it. Vector files (SVG, PDF, EPS) are split into their parts when imported, so a logo’s lettering, badge and background are parts of their own; untick <strong>Split into parts</strong> in the Import bay to keep a file whole. The <strong>right panel</strong> has <strong>Decal</strong> for the selection and <strong>Sheet &amp; paper</strong> for paper size, scale, margins, white ink and cut lines.</p><p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <strong>Fit check</strong> in the corner shows the selection on the car; hide it with its arrow.</p><p><strong>Ctrl+K</strong> finds any tool, decal on the sheet or setting by name.</p><p><strong>Notices</strong> appear above the status bar: after deleting decals, recolouring or repeating, their <strong>Undo</strong> button takes that change back. Questions before something big show what will happen and what stays safe; Esc changes nothing. If something goes wrong, the window says first that your work is safe, then what you can do.</p><p><strong>Smart guides</strong>: while you drag decals, their edges and middles snap to the other decals on the page, the page’s middle and its margins, and a pink line shows what they line up with. Equal gaps snap too, beside two decals or half-way between them, shown with marked lines. <strong>Guides</strong> under Snap on the tool rail turns them off; hold Alt to move freely.</p>'
-  ],
-  [
-    'Import & prepare artwork',
-    '<p>Import PNG, JPEG, WebP, SVG, EPS or PDF artwork with Import an Image, by dropping a file on the sheet, or by pasting (Ctrl+V) a copied image, screenshot or SVG code. New artwork is placed in free space on the page.</p><p>Every import opens the <strong>import bay</strong>, with its steps down the left; every step but the last is optional. <strong>Choose pages</strong> shows each page of a PDF or EPS: each chosen page becomes its own decal, cropped to its artwork unless you keep the whole page. <strong>Clean up</strong> (bitmaps) crops by dragging on the picture and makes the background see-through: choose Pick background and click it, or accept the plain background Decals found. Drag the line under the picture to compare it with the original. <strong>Image or vector</strong> keeps the bitmap or traces it as a logo or with fine detail; replace traced colours or click unwanted shapes away. <strong>Size &amp; place</strong> shows the decal on your car while you set its millimetres, with quick sizes such as Door number or Bonnet, the file’s own size, a size from another scale, and one, two (both sides) or four copies.</p><p>Later, select a decal and choose <strong>Crop &amp; remove background</strong> or <strong>Trace image to vector</strong> to open the same window at that step; apply to the decal or add a copy. The original image is kept for restoration. SVG filters and external resources need preparation in another editor.</p><p><strong>Edit Vector Artwork</strong> removes unwanted shapes, such as white backgrounds, from imported vectors while keeping the original for restoring.</p>'
-  ],
-  [
-    'Text, shapes & paths',
-    '<p>New artwork is made on the sheet. <strong>Text</strong>, <strong>Number</strong> and <strong>Shape</strong> on the tool rail open a small flyout next to it: pick a style, then click the sheet where it should go, drag to draw it at the size you want (a label shows the millimetres; Shift keeps proportions), or press <strong>Enter</strong> to add it in free space. Esc stops.</p><p><strong>Text</strong> styles include plain, bold, sponsor, outlined, arched and number lettering. After placing it you type straight on the sheet, with a small bar above it for the font, bold, italic, bend, letter spacing and colour; Enter or Done finishes. Double-click text on the sheet to type in it again. <strong>Installed font…</strong> in the Decal tab opens the Fonts tab of Settings, with your text in every font on this computer; <strong>Import font</strong> adds a font file. Chosen fonts are embedded in the sheet.</p><p>The <strong>Shape</strong> flyout has rectangles, circles, triangles, lines and double stripes, plus diamonds, stars, polygons, arrows, chevrons, trapezoids, shields, checkerboards and 1–12 racing stripes. <strong>Adjust Shape / Pattern</strong> in the Decal tab changes a placed shape or pattern. The <strong>Number</strong> flyout makes roundels, ovals and plates, one decal or a pair for each number. Fill in <strong>More numbers</strong> (for example 1-30, 44, 51) for every car in the field at once: <strong>Place on the sheet</strong> lays them in rows from where you click, <strong>Add in free space</strong> fills free space and adds pages as needed.</p><p><strong>Recolour</strong> is in the Decal tab: it lists every colour in the selected decals, including inside SVG artwork. Click one, then a new colour; the change applies at once and Ctrl+Z undoes it.</p><p><strong>Path Tool</strong> draws lines or closed shapes; edit points and curve handles afterwards. <strong>Merge &amp; Cut</strong> combines filled native shapes on the canvas: union, cut, intersection or excluded overlap. Results remain editable paths; imports and text cannot be combined.</p><p>Colour fields offer an eyedropper and quick swatches of your recent colours and the colours on the sheet. <strong>Add silhouette outline</strong> creates an adjustable vector border around imported artwork. Select a group and choose <strong>Edit group</strong> to change its parts; Apply changes commits them together.</p><p><strong>Fades</strong>: under Colour in the Decal tab, <strong>Fade</strong> runs a shape’s or text’s fill into a second colour in any direction (0° is left to right, 90° top to bottom) and <strong>Radial</strong> fades out from the middle. The slider sets where the colours meet; <strong>Fade into nothing</strong> fades it out. White ink under a fade stays solid.</p><p><strong>Second outline</strong> adds another outline around the first, in its own colour, as on racing numbers: white, then black. Both stay inside the decal’s size and grow with it.</p><p><strong>Styles</strong>: <strong>Save this look as a style</strong> keeps a shape’s or text’s colours, fade, outlines and opacity, and for text its typeface. Select other decals and click the style to give them the same look; groups pass it to their shapes and text, pictures keep their own look. Styles are there on every sheet.</p><p><strong>Warp</strong> (Tools in the Decal tab) bends a decal along an arc, narrows one end in perspective, slants or waves it, with a live preview. The warped decal prints as a sharp 600 dpi picture and keeps its original: <strong>Adjust warp</strong> changes it, <strong>Remove warp</strong> brings the original back to edit its colours or text.</p>'
-  ],
-  [
-    'Size & car preview',
-    '<p>Width and height are the <strong>printed dimensions</strong> in millimetres. The link between them keeps proportions. <strong>Model scale</strong> under Sheet &amp; paper changes the scale for the sheet or selected artwork.</p><p>The <strong>Fit check</strong> in the corner of the sheet shows every selected decal on the car at its printed size; drag one over the car to test placement without moving it on the sheet.</p><p>The <strong>Car</strong> page in the top bar shows the whole livery on the side and top views at once. Every decal of the sheet is listed with where it sits: drag one onto the car or press <strong>Place</strong>. On the car, drag a decal to move it and a corner to resize it (that is its printed size on the sheet too); Esc cancels and Ctrl+Z undoes. <strong>Take off</strong> or Delete removes it from the car only.</p><p><strong>Your car</strong> (the car button on the Car page, or the gear in the Fit check) picks one of nine cars (modern and classic GT, touring saloon, rally hatchback, Group C prototype, classic and modern formula car, modern endurance prototype, stock car), sized from the real car’s length at your scale. Type your model’s length and height on the drawing. For your own model, load a straight-on photo, click its nose and tail, and type how long it is. <strong>Save this car to My cars</strong> keeps it, photos and size, for every sheet: it then sits below the included cars, ready to click, rename or delete. Change a saved car on a sheet (another photo, new measurements) and <strong>Update</strong> puts the change into My cars, or <strong>Save as a new car</strong> keeps both. Each sheet keeps its own copy of the car it uses. The car is illustrative, not a wrap calculation: confirm the fit with a paper proof.</p>'
-  ],
-  [
-    'Arrange the sheet',
-    '<p>Under <strong>Sheet &amp; paper</strong>, choose A4, A5, US Letter, Photo 4×6 in or a <strong>custom size</strong> (50–600 mm) for odd decal paper, and the orientation. All pages share that size; changing paper never rescales decals.</p><p>Drag across empty canvas to select decals; Ctrl/Shift-click toggles individual decals. Drag the selection to move it together. Group a finished design and Lock its placement.</p><p>The <strong>Layout</strong> tab in the right panel holds the layout tools. <strong>Align &amp; space</strong> aligns to the selection, the page or the margins, distributes, and sets an exact space between decals (with a note when it is less than the cutting gap). <strong>Repeat</strong> makes rows and columns of copies, shown as ghosts on the sheet first; <strong>Most that fit</strong> fills up to the margins and <strong>Fill the free space</strong> puts copies everywhere they fit. <strong>Pages</strong> shows how full each page is and moves the selection to another page. <strong>Auto-arrange</strong> packs this page, all pages or the selection at original sizes, with a before/after preview; locked decals stay put. Arrange in the tools, and Repeat and Arrange… above the selection, open these sections.</p><p><strong>Add mirrored copy (other side)</strong> makes a horizontally mirrored copy for directional graphics such as arrows, stripes and slanted shapes; editable text stays readable. Tick <strong>Keep readable when mirrored</strong> in the Decal tab for a logo that must never be flipped: Mirror and Other side then leave it as it is (in a group it still moves to its mirrored place). For a flat picture where lettering sits on artwork that should point the other way, such as a badge on a flag, use <strong>Keep parts readable…</strong>: drag ovals or rectangles over the lettering, and every mirror flips the rest of the picture but keeps those parts as they are. <strong>Recolour…</strong> lists every colour in the selected decals, including inside SVG artwork, and replaces the ones you change — handy for team variants.</p><p>Margins, cutting gap, decal paper and white ink are under <strong>Sheet &amp; paper</strong>. The print notes (status bar and Export menu) flag artwork outside the margins, too little cutting space and low-resolution images.</p>'
-  ],
-  [
-    'Slice area',
-    '<p>Use <strong>Slice</strong> in the tools to draw a rectangle or enter its position and size in millimetres. Clip at its boundary or expand to include whole decals.</p><p>Save a transparent slice to your library, print only that area on the original paper size, or export a cropped PDF. The original sheet stays unchanged. Saved slices move and resize as one decal; edit the original artwork before making a new slice.</p>'
-  ],
-  [
-    'Libraries & sharing',
-    '<p><strong>Save decal to library</strong> keeps a reusable design with a name and tags. Copies on sheets stay independent.</p><p><strong>Decal Library</strong> in the top bar is a page of its own. On the left are your shelves: All decals, <strong>Favourites</strong> (the star on a card), <strong>Recently used</strong>, a shelf for every tag, and vector, image and group decals. Click a decal for its details: rename it, add or remove tags (press Enter), set the creator, see its size at 1:24, 1:32 and 1:43 and next to your car, and which saved sheets hold a copy. <strong>Add to sheet</strong> (or a double-click) places it and returns to the editor. <strong>True size</strong> shows the collection at its printed size. <strong>Select</strong> (or Ctrl-click) picks several to tag, add, export or delete together; drag cards onto a tag shelf to tag them. Drop an .sfdecal pack on the page to import it; <strong>Export…</strong> shares saved decals as a pack. The ⋯ on a decal in the editor’s Library tab opens its details there.</p><p>The <strong>Workshop</strong> holds every saved sheet. Click one to see it large with <strong>Open</strong>, <strong>Rename</strong>, <strong>Duplicate</strong>, <strong>Share…</strong>, <strong>Pin</strong> and <strong>Delete</strong>, and its <strong>History</strong>: every earlier save opens as a separate copy. Shift- or Ctrl-click several sheets to share them as one file. <strong>Recover a sheet…</strong> brings back deleted sheets and automatic snapshots. New sheet (the arrow next to the sheet name) saves the outgoing work and starts another. Export selected sheets as one editable .sfsheet; Choose pages… includes only the pages you want. Import Sheet(s) adds independent copies while your current work stays open. Versions and Recover a sheet open earlier work as separate copies.</p><p>Back up everything with <strong>Settings → Backups → Back up now</strong>.</p>'
-  ],
-  [
-    'Print & white ink',
-    '<p><strong>Print &amp; share</strong> in the top bar goes step by step, with the printed page in view. <strong>Check the sheet</strong> numbers every problem on the page with a fix (Move inside the margin, Move to free space, Turn on white ink, Trace to vector); Ctrl+Z undoes a fix. <strong>Test print</strong> saves a plain-paper proof: print it at <strong>Actual size / 100%</strong> with Fit to page off and measure the bar. <strong>Print on decal paper</strong> sets clear or white paper, white ink and printed cut lines, then saves the PDF. <strong>Cut out</strong> saves the PDF with cut lines, or a package for Silhouette, Cricut or ScanNCut. <strong>Share &amp; back up</strong> sends sheets and decals, brings files in, and makes the complete backup.</p><div class="notice"><strong>White ink:</strong> enable the printer option, set its required spot name, and choose Colour + white backing or White ink only on a decal. Export uses an alpha-thresholded 600 PPI white mask. Confirm ink order and spot recognition with your print shop; this has not been validated on physical printers. RGB artwork is preserved; PDF/X and colour-proof certification are not provided.</div>'
-  ],
-  [
-    'Print & cut',
-    '<p>Under <strong>Sheet &amp; paper → Cut lines</strong>, choose whether cut lines <strong>follow the decal shape</strong> or form a <strong>rectangle</strong>, and how far they sit around the artwork (offset, default 1 mm). Nearby parts such as letters share one cut line; holes are not cut. Dashed lines on the sheet show the result. Override a single decal with <strong>Cut line</strong> under On the paper in its Decal tab.</p><p><strong>Export for cutter…</strong> saves a folder for Silhouette Studio (including the free Basic edition), Cricut Design Space or Brother ScanNCut, with an INSTRUCTIONS.txt. Each decal becomes a 300 DPI PNG with a white border along its cut line: inkjets print white as no ink, while the cutter software traces the border. Sheet files keep the exact layout: a page PNG with DXF cut lines for Silhouette, or an SVG with print and cut layers. The cutter software adds its own registration marks.</p><p>For cutting <strong>by hand</strong> or scanning with a ScanNCut, enable <strong>Print cut lines in the PDF</strong>. Always test on plain paper first.</p>'
-  ],
-  [
-    'Updates',
-    '<p>About 5 seconds after it starts, Decals asks GitHub once for the newest published release. Nothing about you or your sheets is sent. When a newer version exists, a window shows it with what is new and the file for your copy of Decals.</p><p><strong>Download</strong> saves that file in your Downloads folder and checks it against the release; <strong>Show in folder</strong> then shows where it is. <strong>Skip this version</strong> hides the window until an even newer version appears; closing it hides it until Decals starts again.</p><p>Decals never opens or installs what it downloads. Close Decals, then install the new version as before; your sheets and decals stay in Documents/SlotForge Decals. <strong>Settings → Updates</strong> shows the versions, has <strong>Check now</strong> and turns the check at start off.</p>'
-  ],
-  [
-    'Keyboard shortcuts',
-    '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>Loupe on or off: a lens under the pointer magnifies the sheet (Esc also turns it off). Its size and magnification are next to the zoom buttons; Alt+mousewheel changes the magnification</dd><dt>Alt-drag</dt><dd>Move without snapping or smart guides</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
-  ]
-];
 function svgAsset(name: string, content: string, w: number, h: number) {
   return DM.item('svg', {
     name,
@@ -2687,7 +2799,7 @@ const actions = {
   checks: () => PrintPage.show('check'),
   settings: () => SettingsPage.show('settings'),
   sharing: () => PrintPage.show('check'),
-  help: () => SettingsPage.show('help'),
+  help: () => Help.open(Help.drawerOpen ? '' : 'home', helpHere()),
   folder: () => desktop.folder(),
   library: () => Shelf.show(),
   duplicate: () => duplicate(),
@@ -2866,7 +2978,7 @@ const Finder = (() => {
   const box = $('#finder'),
     input = $('#finder-input'),
     out = $('#finder-results');
-  let hits: { id?: string; action?: string; label: string; note: string }[] = [],
+  let hits: { id?: string; action?: string; help?: string; label: string; note: string }[] = [],
     active = 0;
   const TOOLS = [
     ['import', 'Import an image', 'Tool · PNG, JPG, SVG, EPS or PDF', 'image picture logo photo'],
@@ -2909,8 +3021,9 @@ const Finder = (() => {
     ['import-pack', 'Import decals', 'Library', 'sfdecal'],
     ['export-pack', 'Export decals', 'Library', 'sfdecal']
   ];
-  function run(hit: { id?: string; action?: string; label: string; note: string }) {
+  function run(hit: { id?: string; action?: string; help?: string; label: string; note: string }) {
     close();
+    if (hit.help) return Help.open(hit.help, helpHere());
     if (hit.id) {
       page = project.items.find(i => i.id === hit.id)?.page ?? page;
       selected = new Set([hit.id]);
@@ -2934,13 +3047,19 @@ const Finder = (() => {
     const tools = TOOLS.filter(([action, label, note, more]) =>
       match(`${label} ${note} ${more} ${action}`)
     ).map(([action, label, note]) => ({ action, label, note }));
-    hits = [...decals, ...tools].slice(0, 12);
+    // Up to three Help articles at the end.
+    const help = words.length
+      ? Help.search(q)
+          .slice(0, 3)
+          .map(t => ({ help: t.id, label: t.title, note: 'Help · ' + t.group.title }))
+      : [];
+    hits = [...[...decals, ...tools].slice(0, 12 - help.length), ...help];
     active = Math.min(active, Math.max(0, hits.length - 1));
     out.innerHTML =
       hits
         .map(
           (h, n) =>
-            `<button role="option" data-hit="${n}" aria-selected="${n === active}">${icon(h.id ? 'layers' : h.note.startsWith('Tool') ? 'pointer' : h.note.startsWith('Print') ? 'pdf' : h.note.startsWith('Sheet') ? 'page' : h.note.startsWith('Window') ? 'expand' : 'star')}<span>${E(h.label)}</span><small>${E(h.note)}</small></button>`
+            `<button role="option" data-hit="${n}" aria-selected="${n === active}">${icon(h.help ? 'help' : h.id ? 'layers' : h.note.startsWith('Tool') ? 'pointer' : h.note.startsWith('Print') ? 'pdf' : h.note.startsWith('Sheet') ? 'page' : h.note.startsWith('Window') ? 'expand' : 'star')}<span>${E(h.label)}</span><small>${E(h.note)}</small></button>`
         )
         .join('') || '<p class="hint">Nothing found. Try another word.</p>';
     for (const b of out.querySelectorAll('[data-hit]')) b.onclick = () => run(hits[+b.dataset.hit!]);

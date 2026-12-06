@@ -73,32 +73,11 @@ async function main() {
     assert(await page.locator('#settings-page [data-alias="restore-backup"]').isVisible());
     await page.screenshot({ path: path.join(run, 'settings.png') });
 
-    // Help: the topics as chips, short how-tos, search answers, the whole topic, and Show me.
+    // Help left the Settings page for a window of its own (tests/help.cts).
+    assert.equal(await page.locator('[data-sp-tab="help"]').count(), 0);
     await page.locator('[data-action="help"]').first().click();
-    assert.equal(await page.locator('[data-sp-tab="help"]').getAttribute('aria-selected'), 'true');
-    assert.equal(await page.locator('[data-sp-topic]').count(), 12);
-    await page.locator('[data-sp-topic="8"]').click();
-    assert.equal(await page.locator('.sp-how').count(), 2);
-    await page.locator('#help-search').fill('white ink');
-    assert.equal(
-      await page.evaluate(() => document.activeElement!.id),
-      'help-search',
-      'typing keeps the field'
-    );
-    assert((await page.locator('.sp-answer').count()) >= 1);
-    assert.match((await page.locator('.sp-hhead h2').textContent())!, /Matching how-tos/);
-    await page.locator('.sp-answer').first().click();
-    assert(await page.locator('#sp-reader .help-topic').isVisible());
+    assert(await page.locator('#help-window').isVisible(), 'the Help button opens Help');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#sp-reader').count(), 0, 'Esc closes the topic');
-    await page.locator('#help-search').fill('');
-    await page.locator('[data-sp-topic="11"]').click();
-    assert(await page.locator('.sp-inline .help-keys').isVisible(), 'shortcuts show in full');
-    await page.locator('[data-sp-topic="8"]').click();
-    await page.screenshot({ path: path.join(run, 'help.png') });
-    await page.locator('.sp-how', { hasText: 'Your first test print' }).locator('[data-sp-show]').click();
-    assert(await page.locator('#print-page').isVisible(), 'Show me goes to the place');
-    assert(await page.locator('#settings-page').isHidden());
 
     // Fonts: your own text, fonts in this sheet (remove the unused one), and using a font.
     await page.locator('nav [data-action="editor"]').click();
@@ -129,7 +108,7 @@ async function main() {
     console.log(
       JSON.stringify({
         run,
-        checks: 'settings cards, help topics/how-tos/search/reader/show me, fonts sample/remove/use'
+        checks: 'settings cards, Help moved to its window, fonts sample/remove/use'
       })
     );
   } finally {

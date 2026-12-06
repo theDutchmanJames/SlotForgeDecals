@@ -2252,10 +2252,7 @@ dialog:has(.vector-view) .dialog-foot {
   font-size: 18px;
 }
 
-.help-topic h3 {
-  font-size: 19px;
-}
-.project-card h3,
+.help-topic h3 .project-card h3,
 .collection-name h3,
 .pdf-artwork-review h3 {
   font-size: 16px;
@@ -2539,33 +2536,18 @@ input.ss-switch:checked::after {
 }
 
 /* Help Reader: one calm column */
-.help-reader > * {
-  max-width: 700px;
-}
-.help-topic {
-  margin: 0 0 30px;
-  padding: 0 0 26px;
-  border-bottom: 1px solid var(--line);
-  font-size: 14.5px;
-  line-height: 1.7;
-}
-.help-topic > h3 {
-  margin: 0 0 12px;
-  font-size: 28px;
-  line-height: 1.05;
-}
-.help-topic > p:first-of-type {
-  padding: 1px 0 1px 14px;
-  border-left: 2px solid var(--accent);
-  font-size: 15.5px;
-}
-.help-topic li + li {
-  margin-top: 6px;
-}
-.help-source {
-  margin-top: 0;
-}
-.help-keys {
+.help-reader
+  > *
+  .help-topic
+  .help-topic
+  > h3
+  .help-topic
+  > p:first-of-type
+  .help-topic
+  li
+  + li
+  .help-source
+  .help-keys {
   font-size: 13.5px;
   line-height: 1.5;
 }
@@ -7977,7 +7959,6 @@ body.settingspage-mode .wb-split {
 }
 .sp-tabs > button.ghost,
 .sp-line button,
-.sp-how button,
 .sp-fonts-top button,
 .sp-fmeta button {
   display: inline-flex;
@@ -8172,60 +8153,19 @@ body.settingspage-mode .wb-split {
   flex-direction: column;
   gap: 8px;
 }
-.sp-help {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 24px;
-  max-width: 1300px;
-}
-.sp-hside {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.sp-hside h4 {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.sp-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-}
-.sp-search.wide {
-  width: 420px;
-}
-.sp-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-  font-size: 14px;
-  outline: 0;
-}
-.sp-answers {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sp-answer {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 0;
-  padding: 9px 12px;
-  text-align: left;
-}
-.sp-answer small {
-  color: var(--muted);
-}
-.sp-chips {
+.sp-help
+  .sp-hside
+  .sp-hside
+  h4
+  .sp-search
+  .sp-search.wide
+  .sp-search
+  input
+  .sp-answers
+  .sp-answer
+  .sp-answer
+  small
+  .sp-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -8247,78 +8187,27 @@ body.settingspage-mode .wb-split {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-.sp-hmain {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.sp-hhead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.sp-hhead h2 {
-  margin: 0;
-  font-size: 24px;
-}
-.sp-hows {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-}
-.sp-how {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-}
-.sp-how header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sp-how h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.sp-how ol {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-}
-.sp-how .sp-line {
-  margin-top: auto;
-}
-.sp-reader {
-  padding: 18px 20px;
-  border: 1px solid var(--accent);
-  border-radius: 14px;
-  background: var(--panel);
-}
-.sp-reader header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.sp-reader h2 {
-  margin: 0;
-  font-size: 22px;
-}
-.sp-inline {
-  padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-}
-.sp-fonts-top {
+.sp-hmain
+  .sp-hhead
+  .sp-hhead
+  h2
+  .sp-hows
+  .sp-how
+  .sp-how
+  header
+  .sp-how
+  h3
+  .sp-how
+  ol
+  .sp-how
+  .sp-line
+  .sp-reader
+  .sp-reader
+  header
+  .sp-reader
+  h2
+  .sp-inline
+  .sp-fonts-top {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -8773,4 +8662,670 @@ body:has(#vector-lens) .notices {
 }
 .warp-controls .field[hidden] {
   display: none;
+}
+
+/* Search fields on the Settings page (Fonts) */
+.sp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.sp-search.wide {
+  width: 420px;
+}
+.sp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  outline: 0;
+}
+
+/* ---- Help & Guides and the Help drawer (help.ts), as in SlotForge Anvil and Frame (src/help.css
+   there), with their few tokens mapped onto Decals' own. */
+.help-dialog,
+.help-drawer,
+.help-pill {
+  --good: var(--ui-success);
+  --warn: #e9b949;
+  --font-title: 'SF Barlow Condensed', 'Bahnschrift', sans-serif;
+  --font-ui: 'Segoe UI', Arial, sans-serif;
+  --font-mono: var(--font-numbers);
+}
+.help-k {
+  display: block;
+  font: 700 10.5px/1.4 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-muted {
+  color: var(--muted);
+}
+
+/* The "? Help F1" pill: in a window's head and beside the right panel's tabs. */
+.help-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 3px 5px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 500 12px var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.help-pill:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--panel);
+}
+.help-pill .q {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: 700 11px var(--font-ui);
+  display: grid;
+  place-items: center;
+}
+.help-pill kbd,
+.help-dfoot kbd,
+.help-key {
+  font: 600 10px var(--font-mono);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--bg) 50%, var(--panel));
+}
+.wb-right .wb-tabs .help-pill {
+  margin: auto 8px auto auto;
+}
+.dialog-head > .help-pill {
+  align-self: flex-start;
+  margin: 2px 8px 0 auto;
+}
+
+/* ---- the Help window */
+dialog.help-dialog {
+  width: min(1080px, 94vw);
+  max-width: none;
+  height: min(820px, 90dvh);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 30px 80px #0008;
+}
+dialog.help-dialog::backdrop {
+  background: #0009;
+}
+.help-hub {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-top: 3px solid var(--accent);
+}
+.help-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.help-heading {
+  flex: 1 1 250px;
+}
+.help-heading h2 {
+  margin: 2px 0 0;
+  font: italic 700 26px/1.1 var(--font-title);
+  text-transform: uppercase;
+}
+.help-heading p {
+  color: var(--muted);
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+.help-search,
+.help-dsearch {
+  flex: 0 1 340px;
+  display: grid;
+  gap: 6px;
+}
+.help-hub input[type='search'],
+.help-drawer input[type='search'] {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: 14px var(--font-ui);
+}
+.help-hub input[type='search']:focus,
+.help-drawer input[type='search']:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.help-close {
+  align-self: flex-start;
+}
+.help-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+.help-rail {
+  padding: 14px 10px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg));
+  overflow-y: auto;
+}
+.help-reader {
+  padding: 24px 28px 40px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.help-reader > *,
+.help-reader .help-article {
+  max-width: 760px;
+}
+.help-topic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 13px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.help-topic:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+.help-topic[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.help-start {
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.help-herek {
+  margin-left: auto;
+  font: 600 9.5px var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--good);
+}
+.help-group {
+  margin: 2px 0;
+}
+.help-group > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font: 700 10.5px var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-group > summary::-webkit-details-marker {
+  display: none;
+}
+.help-group > summary::before {
+  content: '›';
+  font-size: 14px;
+  transition: transform 0.15s;
+}
+.help-group[open] > summary::before {
+  transform: rotate(90deg);
+}
+.help-group > summary:hover {
+  color: var(--ink);
+}
+.help-group > summary em {
+  margin-left: auto;
+  font: 600 10px var(--font-mono);
+  font-style: normal;
+  letter-spacing: 0;
+}
+.help-group > .help-topic {
+  padding-left: 24px;
+}
+
+/* ---- articles, in the window and in the drawer */
+.help-crumb {
+  font: 700 10.5px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.help-article h3,
+.help-reader > h3,
+.help-home h3,
+.help-dbody > h3 {
+  margin: 0 0 10px;
+  font: italic 700 28px/1.1 var(--font-title);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.help-article h3:focus,
+.help-home h3:focus,
+.help-dbody h3:focus,
+.help-reader > h3:focus {
+  outline: none;
+}
+.help-here {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--good) 16%, transparent);
+  color: var(--good);
+  font: 700 11px var(--font-ui);
+}
+.help-plain {
+  border-left: 3px solid var(--accent);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  margin: 12px 0 16px;
+}
+.help-plain > b {
+  font: 700 10.5px var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-plain p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.help-body {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.help-body p {
+  margin: 0 0 12px;
+}
+.help-body h4 {
+  margin: 20px 0 8px;
+  font: 700 11px var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-body code {
+  font: 12.5px var(--font-mono);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.help-list {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+.help-list li {
+  margin: 0 0 7px;
+}
+.help-howto {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: howto;
+}
+.help-howto li {
+  counter-increment: howto;
+  position: relative;
+  padding: 2px 0 2px 34px;
+  margin-bottom: 10px;
+}
+.help-howto li::before {
+  content: counter(howto);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: 700 12px/22px var(--font-ui);
+  text-align: center;
+}
+.help-tip {
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 50%, var(--panel));
+}
+.help-body mark,
+.help-hit mark {
+  background: color-mix(in srgb, var(--warn) 35%, transparent);
+  color: inherit;
+  border-radius: 3px;
+}
+.help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 6px;
+}
+.help-article > .help-k {
+  margin: 20px 0 8px;
+}
+.help-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.help-chip {
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 11px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12.5px var(--font-ui);
+  cursor: pointer;
+}
+.help-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.help-nextprev {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 22px;
+}
+.help-step {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 13px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.help-step.next {
+  text-align: right;
+}
+.help-step small {
+  font: 700 10px var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-step:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.help-hit {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 13px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.help-hit:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.help-hit small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.help-hit span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.help-keys {
+  font-size: 13.5px;
+}
+
+/* ---- the start page */
+.help-home {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.help-startcard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  background: color-mix(in srgb, var(--bg) 35%, var(--panel));
+}
+.help-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  margin: 4px 0 14px;
+  overflow: hidden;
+}
+.help-progress span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.help-steps {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.help-steps button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+  font: 13px var(--font-ui);
+  cursor: pointer;
+}
+.help-steps button:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.help-steps i {
+  grid-row: span 2;
+  font: 700 10.5px var(--font-ui);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.help-steps small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.help-steps li.done i {
+  color: var(--good);
+}
+.help-steps li.next button {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.help-steps li.next i {
+  color: var(--accent-text);
+}
+.help-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.help-tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: 13px var(--font-ui);
+  cursor: pointer;
+}
+.help-tile:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.help-tile em {
+  font: 600 11px var(--font-mono);
+  font-style: normal;
+  color: var(--muted);
+}
+.help-tile small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---- the drawer: it takes the left panel's place, so the sheet and the Decal tab stay in view */
+.help-drawer {
+  position: fixed;
+  z-index: 40;
+  top: var(--help-top, 56px);
+  bottom: var(--help-bottom, 0px);
+  left: var(--help-left, 60px);
+  width: min(380px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  box-shadow: 18px 0 40px rgb(0 0 0 / 28%);
+}
+.help-drawer[hidden] {
+  display: none;
+}
+body.help-drawer-open .wb-left {
+  width: 380px;
+}
+body.help-drawer-open .wb-left > * {
+  visibility: hidden;
+}
+.help-dhead {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.help-dsearch {
+  flex: 1;
+}
+.help-key {
+  cursor: pointer;
+  min-height: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--ink);
+}
+.help-dbody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 28px;
+}
+.help-dbody .help-article h3 {
+  font-size: 24px;
+}
+.help-dbody .help-body {
+  font-size: 13.5px;
+}
+.help-dfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.help-dopen {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+@media (max-width: 760px) {
+  .help-shell {
+    grid-template-columns: 1fr;
+  }
+  .help-rail {
+    display: none;
+  }
+}
+/* Decals' own element defaults (nav is a flex row, buttons are centred, nowrap and tinted on hover). */
+.help-rail,
+.help-nextprev {
+  height: auto;
+}
+.help-rail {
+  display: block;
+}
+.help-dialog button,
+.help-drawer button {
+  white-space: normal;
+}
+.help-topic {
+  justify-content: flex-start;
+}
+.help-hit,
+.help-step,
+.help-tile,
+.help-steps button {
+  min-height: 0;
+  justify-content: stretch;
+}
+.help-hit:hover,
+.help-step:hover,
+.help-tile:hover,
+.help-chip:hover {
+  background: transparent;
+}
+.help-steps button:hover {
+  background: var(--panel);
 }

@@ -58,6 +58,8 @@ renderer/guides.js
 renderer/decal-styles.js
 renderer/warp.js
 renderer/warp-ui.js
+renderer/help.js
+renderer/help-articles.js
 renderer/update-ui.js
 src/sqlite-client.cjs
 src/storage.cjs

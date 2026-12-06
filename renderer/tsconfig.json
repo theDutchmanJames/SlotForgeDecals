@@ -59,6 +59,8 @@
     "guides.js",
     "decal-styles.js",
     "warp.js",
-    "warp-ui.js"
+    "warp-ui.js",
+    "help.js",
+    "help-articles.js"
   ]
 }

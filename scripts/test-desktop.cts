@@ -47,7 +47,8 @@ const suites = [
   'fills-outlines',
   'guides',
   'styles',
-  'warp'
+  'warp',
+  'help'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

@@ -26,6 +26,8 @@ interface Settings {
   smartGuides?: boolean;
   /** Saved styles (Decal tab), for every sheet. */
   decalStyles?: DecalStyle[];
+  /** First steps Help ticks off that the sheet cannot tell: a test print and a print PDF saved. */
+  helpDone?: { proof?: boolean; pdf?: boolean };
   loupeZoom?: number;
   /** Import bay: vector files are split into their parts (true or missing) or kept whole. */
   splitParts?: boolean;
