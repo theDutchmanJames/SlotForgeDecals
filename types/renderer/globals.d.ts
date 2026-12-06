@@ -24,6 +24,8 @@ interface Settings {
   loupeSize?: number;
   /** Smart guides while dragging (tool rail); on unless turned off. */
   smartGuides?: boolean;
+  /** Saved styles (Decal tab), for every sheet. */
+  decalStyles?: DecalStyle[];
   loupeZoom?: number;
   /** Import bay: vector files are split into their parts (true or missing) or kept whole. */
   splitParts?: boolean;

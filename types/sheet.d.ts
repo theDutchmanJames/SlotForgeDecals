@@ -48,6 +48,19 @@ interface SheetItem {
   [field: string]: any;
 }
 
+/** A saved look for drawn shapes and text (decal-styles.ts). */
+interface DecalStyle {
+  id: string;
+  name: string;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  opacity: number;
+  gradient?: SheetGradient;
+  outline2?: { width: number; color: string };
+  text?: { font: string; bold: boolean; italic: boolean; spacing: number };
+}
+
 interface SheetGradient {
   type: 'linear' | 'radial';
   to: string;

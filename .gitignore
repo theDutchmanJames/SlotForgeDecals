@@ -55,6 +55,7 @@ renderer/make-tools.js
 renderer/app.js
 renderer/loupe.js
 renderer/guides.js
+renderer/decal-styles.js
 renderer/update-ui.js
 src/sqlite-client.cjs
 src/storage.cjs

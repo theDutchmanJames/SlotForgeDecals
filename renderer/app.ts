@@ -789,7 +789,7 @@ function renderInspector() {
     list = items();
   if (!i) {
     $('#inspector').innerHTML = list.length
-      ? `<div class="ins-head"><div class="ins-thumb many">${list.length}</div><div><b class="ins-title">${list.length} decals selected</b><small class="hint">Drag any of them to move them together</small></div></div><section class="ins-sec"><h3>Selection</h3><div class="ins-tiles">${tile('group', 'group', 'Group')}${tile('combine-shapes', 'merge', 'Merge / Cut Shapes')}${tile('arrange-selection', 'arrange', 'Align & arrange…')}${tile('mirror-pair', 'mirror', 'Add mirrored copy (other side)', 'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable; lettering inside imported logos is mirrored too."')}${tile('recolour', 'brush', 'Recolour…')}${tile('save-decal', 'star', 'Save to library')}${alias('grid-copies', 'grid', 'Repeat…')}${alias('move-page', 'move', 'Move to page…')}</div></section>${recolourSection(list)}<div class="ins-foot"><button data-action="duplicate">${icon('copy')}Duplicate</button><span class="spacer"></span><button data-action="delete" class="danger">${icon('trash')}Delete</button></div>`
+      ? `<div class="ins-head"><div class="ins-thumb many">${list.length}</div><div><b class="ins-title">${list.length} decals selected</b><small class="hint">Drag any of them to move them together</small></div></div><section class="ins-sec"><h3>Selection</h3><div class="ins-tiles">${tile('group', 'group', 'Group')}${tile('combine-shapes', 'merge', 'Merge / Cut Shapes')}${tile('arrange-selection', 'arrange', 'Align & arrange…')}${tile('mirror-pair', 'mirror', 'Add mirrored copy (other side)', 'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable; lettering inside imported logos is mirrored too."')}${tile('recolour', 'brush', 'Recolour…')}${tile('save-decal', 'star', 'Save to library')}${alias('grid-copies', 'grid', 'Repeat…')}${alias('move-page', 'move', 'Move to page…')}</div></section>${recolourSection(list)}${stylesSection(list)}<div class="ins-foot"><button data-action="duplicate">${icon('copy')}Duplicate</button><span class="spacer"></span><button data-action="delete" class="danger">${icon('trash')}Delete</button></div>`
       : `<div class="no-selection"><strong>No decal selected</strong><p>Click a decal on the sheet to change it here, or drag on empty paper to select several.</p><div class="ins-tiles">${alias('import', 'image', 'Import an image')}${alias('text', 'text', 'Add text')}${alias('number-template', 'hash', 'Racing numbers')}${alias('shapes', 'shape', 'Shapes & patterns')}</div><p class="hint">Sheet-wide settings such as paper, white ink and cut lines are under Sheet &amp; paper.</p></div>`;
     return;
   }
@@ -865,6 +865,7 @@ function renderInspector() {
         : ''
     }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
     (canPaint ? '' : recolourSection([i])) +
+    stylesSection([i]) +
     `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div></section>` +
     `<section class="ins-sec"><h3>Tools</h3><div class="ins-tiles">${tools.join('')}</div><label class="check" title="Mirror and Other side leave this decal unflipped, so lettering stays readable"><input id="keep-readable" type="checkbox" ${i.keepReadable ? 'checked' : ''}>Keep readable when mirrored</label></section>` +
     `<div class="ins-foot"><button data-action="backward" title="Send backward">${icon('dn')}Back</button><button data-action="forward" title="Bring forward">${icon('up')}Forward</button><button data-action="lock">${icon(i.locked ? 'unlock' : 'lock')}${i.locked ? 'Unlock' : 'Lock'}</button><span class="spacer"></span><button class="danger icon-only" data-action="delete" title="Delete from sheet" aria-label="Delete from sheet">${icon('trash')}</button></div>`;
@@ -2031,6 +2032,93 @@ const RECOLOUR_BASICS = [
   '#f5c400',
   '#7a3db8'
 ];
+// Saved styles (decal-styles.ts): apply one to the selection, save the selected decal's look.
+const styleable = (i: SheetItem): boolean =>
+  DM.PAINTABLE.includes(i.kind) || (i.kind === 'group' && i.children!.some(styleable));
+function stylesSection(list: SheetItem[]) {
+  if (!list.some(styleable)) return '';
+  const styles = DecalStyles.valid(settings.decalStyles),
+    one = list.length === 1 && DM.PAINTABLE.includes(list[0].kind) ? list[0] : null;
+  const chips = styles
+    .map((s, n) => {
+      const sample = DM.item('rect', {
+        w: 28,
+        h: 16,
+        fill: s.fill,
+        stroke: s.stroke,
+        strokeWidth: Math.min(s.strokeWidth, 3),
+        ...(s.gradient ? { gradient: s.gradient } : {}),
+        ...(s.outline2 ? { outline2: { ...s.outline2, width: Math.min(s.outline2.width, 2) } } : {})
+      });
+      return `<span class="style-chip"><button data-style-apply="${E(s.id)}" title="Give the selection this look"><svg viewBox="-1 -1 30 18" aria-hidden="true">${Art.body(sample, 'style-' + n)}</svg><span>${E(s.name)}</span></button><button class="style-x" data-style-delete="${E(s.id)}" title="Delete this style" aria-label="Delete style ${E(s.name)}">×</button></span>`;
+    })
+    .join('');
+  return `<section class="ins-sec" id="styles-sec"><h3>Styles ${styles.length ? '<small>click one to apply</small>' : ''}</h3>${
+    styles.length
+      ? `<div class="style-chips">${chips}</div>`
+      : '<p class="hint">Save the look of a shape or text (colours, fade, outlines, typeface), then give other decals the same look in one click.</p>'
+  }${one ? `<button class="wide" data-style-save>${icon('plus')}Save this look as a style</button>` : ''}</section>`;
+}
+function applyStyle(id: string) {
+  const s = DecalStyles.valid(settings.decalStyles).find(s => s.id === id),
+    list = items();
+  if (!s || !list.length) return;
+  if (list.some(i => i.locked)) throw Error('Unlock the selected decals before giving them a style.');
+  const ids = new Set(list.map(i => i.id));
+  let styled = 0;
+  mutate(() => {
+    for (const live of project.items)
+      if (ids.has(live.id)) {
+        const texts = DecalStyles.apply(live, s);
+        if (!texts) continue;
+        styled++;
+        for (const t of texts) {
+          retainArtworkFonts(t);
+          remeasureText(t);
+        }
+      }
+    if (!styled) throw Error('Styles are for drawn shapes and text; pictures and logos keep their look.');
+  });
+  toast(`Gave ${styled === 1 ? 'the decal' : styled + ' decals'} the style “${s.name}”.`, false, {
+    undo: true
+  });
+}
+function saveStyle() {
+  const i = current();
+  if (!i) return;
+  const styles = DecalStyles.valid(settings.decalStyles);
+  if (styles.length >= DecalStyles.MAX)
+    throw Error(`Up to ${DecalStyles.MAX} styles can be kept. Delete one first.`);
+  nameDialog('Save style', i.kind === 'text' ? `${i.font} style` : `Style ${styles.length + 1}`, name => {
+    if (styles.some(s => s.name.toLowerCase() === name.toLowerCase()))
+      throw Error('A style has that name already.');
+    settings.decalStyles = [...styles, DecalStyles.capture(i, name)!];
+    revision++;
+    scheduleSave();
+    renderInspector();
+    toast(`Saved the style “${name}”.`);
+  });
+}
+document.addEventListener('click', e => {
+  const t = e.target as PageElement,
+    apply = t.closest('[data-style-apply]'),
+    del = t.closest('[data-style-delete]');
+  try {
+    if (apply) applyStyle(apply.dataset.styleApply!);
+    if (t.closest('[data-style-save]')) saveStyle();
+    if (del) {
+      const styles = DecalStyles.valid(settings.decalStyles),
+        gone = styles.find(s => s.id === del.dataset.styleDelete);
+      settings.decalStyles = styles.filter(s => s !== gone);
+      revision++;
+      scheduleSave();
+      renderInspector();
+      if (gone) toast(`Deleted the style “${gone.name}”.`);
+    }
+  } catch (err) {
+    fail(err);
+  }
+});
 function recolourSection(list: any[]) {
   const key = list.map((i: { id: any }) => i.id).join(',');
   if (key !== recolourFor) {

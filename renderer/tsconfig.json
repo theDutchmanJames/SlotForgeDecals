@@ -56,6 +56,7 @@
     "make-tools.js",
     "app.js",
     "update-ui.js",
-    "guides.js"
+    "guides.js",
+    "decal-styles.js"
   ]
 }

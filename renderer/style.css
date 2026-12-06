@@ -8694,3 +8694,56 @@ body:has(#vector-lens) .notices {
 #dialog.msg .recovery-preview {
   margin: 0;
 }
+
+/* Fill style (Decal tab) and saved styles */
+.fill-style {
+  margin-bottom: 8px;
+}
+.style-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.style-chip {
+  position: relative;
+  display: inline-flex;
+}
+.style-chip > button[data-style-apply] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 190px;
+  min-height: 32px;
+  padding: 3px 24px 3px 4px;
+  font-size: 12px;
+}
+.style-chip svg {
+  flex-shrink: 0;
+  width: 34px;
+  height: 21px;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#0000000d 0 25%, #0000 0 50%) 0 0 / 8px 8px;
+}
+.style-chip > button[data-style-apply] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.style-chip .style-x {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  width: 18px;
+  min-height: 18px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+.style-chip .style-x:hover {
+  color: var(--ui-danger, #e5484d);
+}
