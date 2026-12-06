@@ -247,7 +247,7 @@ async function addFromLibrary(id: string, point?: { x: number; y: number }) {
       k = entry.scale / project.scale;
     i.w *= k;
     i.h *= k;
-    i.strokeWidth *= k;
+    DM.scaleOutlines(i, k);
     i.name = entry.name;
     i.libraryId = entry.id;
     i.referenceScale = entry.scale;

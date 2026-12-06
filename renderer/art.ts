@@ -277,46 +277,113 @@ var Art = (function () {
       ? `<g data-mirror="true" transform="translate(${i.flipX ? i.w : 0} ${i.flipY ? i.h : 0}) scale(${i.flipX ? -1 : 1} ${i.flipY ? -1 : 1})">${content}</g>`
       : content;
   }
+  // A fade's colours as SVG stops; while the white plate or a cut shape is drawn it is solid.
+  function gradientStops(i: SheetItem) {
+    const g = i.gradient!,
+      from = i.fill,
+      to = g.to,
+      alpha = solid ? 1 : g.toAlpha,
+      mix = (n: number) =>
+        Math.round((parseInt(from.slice(n, n + 2), 16) + parseInt(to.slice(n, n + 2), 16)) / 2)
+          .toString(16)
+          .padStart(2, '0');
+    return `<stop offset="0" stop-color="${E(from)}"/><stop offset="${g.mid}" stop-color="#${mix(1)}${mix(3)}${mix(5)}" stop-opacity="${(1 + alpha) / 2}"/><stop offset="1" stop-color="${E(to)}" stop-opacity="${alpha}"/>`;
+  }
+  /** The fade's <linearGradient>/<radialGradient> over the box (x, y, w, h) in the shape's own units. */
+  function gradientDef(i: SheetItem, id: string, x: number, y: number, w: number, h: number) {
+    const g = i.gradient!;
+    if (g.type === 'radial')
+      return `<radialGradient id="${E(id)}" cx=".5" cy=".5" r=".5">${gradientStops(i)}</radialGradient>`;
+    const a = (g.angle * Math.PI) / 180,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      half = (Math.abs(w * c) + Math.abs(h * s)) / 2,
+      mx = x + w / 2,
+      my = y + h / 2;
+    return `<linearGradient id="${E(id)}" gradientUnits="userSpaceOnUse" x1="${mx - c * half}" y1="${my - s * half}" x2="${mx + c * half}" y2="${my + s * half}">${gradientStops(i)}</linearGradient>`;
+  }
   function rawBody(i: SheetItem, prefix = 'a', mode = 'all'): string {
+    // The outline (sw) sits inside the box; a second outline (o) goes around it, also inside.
     const sw = i.strokeWidth || 0,
-      fill = E(i.fill || '#111827'),
+      o = i.outline2?.width || 0,
+      edge = sw + 2 * o,
+      faded = !!i.gradient && i.fill !== 'none' && i.kind !== 'stripe',
+      fillId = prefix + '-fill',
+      fill = faded ? `url(#${E(fillId)})` : E(i.fill || '#111827'),
       stroke = E(i.stroke || '#111827'),
       common = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}"`,
-      x = sw / 2,
-      y = sw / 2,
-      w = Math.max(0.01, i.w - sw),
-      h = Math.max(0.01, i.h - sw);
+      x = edge / 2,
+      y = edge / 2,
+      w = Math.max(0.01, i.w - edge),
+      h = Math.max(0.01, i.h - edge);
+    const defs = faded && i.kind !== 'text' ? `<defs>${gradientDef(i, fillId, 0, 0, i.w, i.h)}</defs>` : '';
+    // The second outline: the same outline drawn wider underneath, in its own colour.
+    const under = (markup: string) =>
+      o
+        ? markup
+            .replace(/ fill="[^"]*"/g, ' fill="none"')
+            .replace(/ stroke="[^"]*"/, ` stroke="${E(i.outline2!.color)}"`)
+            .replace(/ stroke-width="[^"]*"/, ` stroke-width="${edge}"`) + markup
+        : markup;
     switch (i.kind) {
       case 'rect':
-        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(i.radius || 0, w / 2, h / 2)}" ${common}/>`;
+        return (
+          defs +
+          under(
+            `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(i.radius || 0, w / 2, h / 2)}" ${common}/>`
+          )
+        );
       case 'ellipse':
-        return `<ellipse cx="${i.w / 2}" cy="${i.h / 2}" rx="${w / 2}" ry="${h / 2}" ${common}/>`;
+        return (
+          defs + under(`<ellipse cx="${i.w / 2}" cy="${i.h / 2}" rx="${w / 2}" ry="${h / 2}" ${common}/>`)
+        );
       case 'path':
-        return [true, false]
-          .map(closed => {
-            const contours = i.pathContours!.filter(c => c.closed === closed);
-            return contours.length
-              ? `<path d="${PathTools.data(contours, p => [x + p[0] * Math.max(0.001, i.w - sw), y + p[1] * Math.max(0.001, i.h - sw)])}" fill="${closed ? fill : 'none'}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`
-              : '';
-          })
-          .join('');
+        return (
+          defs +
+          [true, false]
+            .map(closed => {
+              const contours = i.pathContours!.filter(c => c.closed === closed);
+              return contours.length
+                ? under(
+                    `<path d="${PathTools.data(contours, p => [x + p[0] * w, y + p[1] * h])}" fill="${closed ? fill : 'none'}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`
+                  )
+                : '';
+            })
+            .join('')
+        );
       case 'polygon':
-        return `<polygon points="${i.points!.map(([a, b]) => [x + a * (i.w - 2 * x), y + b * (i.h - 2 * y)].join(',')).join(' ')}" ${common} stroke-linejoin="round"/>`;
+        return (
+          defs +
+          under(
+            `<polygon points="${i.points!.map(([a, b]) => [x + a * w, y + b * h].join(',')).join(' ')}" ${common} stroke-linejoin="round"/>`
+          )
+        );
       case 'triangle':
-        return `<path d="M ${i.w / 2} ${y} L ${i.w - x} ${i.h - y} L ${x} ${i.h - y} Z" ${common} stroke-linejoin="round"/>`;
+        return (
+          defs +
+          under(
+            `<path d="M ${i.w / 2} ${y} L ${i.w - x} ${i.h - y} L ${x} ${i.h - y} Z" ${common} stroke-linejoin="round"/>`
+          )
+        );
       case 'line':
-        return `<rect width="${i.w}" height="${i.h}" fill="${fill}"/>`;
+        return defs + `<rect width="${i.w}" height="${i.h}" fill="${fill}"/>`;
       case 'stripe':
         return `<rect width="${i.w}" height="${i.h * 0.42}" fill="${fill}"/><rect y="${i.h * 0.58}" width="${i.w}" height="${i.h * 0.42}" fill="${E(i.fill2 || '#245cc3')}"/>`;
       case 'text': {
         const b = i.textBounds && (!i.curve || i.textBounds.advance) ? i.textBounds : measuredText(i),
-          id = prefix + '-text-curve';
+          id = prefix + '-text-curve',
+          k = b.h / h;
         const path = i.curve ? Finishing.arc(b.advance, i.curve) : null;
-        const lettering = path ? `<defs><path id="${E(id)}" d="${path}"/></defs>` : '';
+        const lettering =
+          path || faded
+            ? `<defs>${path ? `<path id="${E(id)}" d="${path}"/>` : ''}${faded ? gradientDef(i, fillId, b.x, b.y, b.w, b.h) : ''}</defs>`
+            : '';
         const contents = path
           ? `<textPath href="#${E(id)}" startOffset="50%" text-anchor="middle">${E(i.text || ' ')}</textPath>`
           : E(i.text || ' ');
-        return `<g transform="translate(${x} ${y}) scale(${w / b.w} ${h / b.h}) translate(${-b.x} ${-b.y})">${lettering}<text x="0" y="0" font-family="${E(i.font || 'Arial')}" font-size="100" font-weight="${i.bold ? '700' : '400'}" font-style="${i.italic ? 'italic' : 'normal'}" letter-spacing="${i.spacing || 0}" fill="${fill}" stroke="${stroke}" stroke-width="${(sw * b.h) / h}" stroke-linejoin="round" paint-order="stroke fill">${contents}</text></g>`;
+        const text = (paint: string, colour: string, width: number) =>
+          `<text x="0" y="0" font-family="${E(i.font || 'Arial')}" font-size="100" font-weight="${i.bold ? '700' : '400'}" font-style="${i.italic ? 'italic' : 'normal'}" letter-spacing="${i.spacing || 0}" fill="${paint}" stroke="${colour}" stroke-width="${width * k}" stroke-linejoin="round" paint-order="stroke fill">${contents}</text>`;
+        return `<g transform="translate(${x} ${y}) scale(${w / b.w} ${h / b.h}) translate(${-b.x} ${-b.y})">${lettering}${o ? text('none', E(i.outline2!.color), edge) : ''}${text(fill, stroke, sw)}</g>`;
       }
       case 'svg':
         return `<svg width="${i.w}" height="${i.h}" overflow="hidden">${svgBody(i.svg, prefix)}</svg>`;
@@ -360,7 +427,11 @@ var Art = (function () {
     if (mode === 'colour' && i.ink === 'white-only') return '';
     // Inside a white-only group every part is white-only (grouping moves the ink to the group).
     const white = proofing && (i.ink === 'white-only' || proofWhite);
-    if (white) i = { ...i, fill: '#bf36a8', stroke: '#bf36a8' };
+    if (white) {
+      i = { ...i, fill: '#bf36a8', stroke: '#bf36a8' };
+      delete i.gradient;
+      if (i.outline2) i.outline2 = { ...i.outline2, color: '#bf36a8' };
+    }
     const was = proofWhite;
     proofWhite = white;
     try {

@@ -31,6 +31,14 @@ interface SheetItem {
   keepReadable?: boolean;
   /** A picture's parts (in its pixels) that stay unflipped when it is mirrored (mirror-parts.ts). */
   keepParts?: { shape: 'rect' | 'ellipse'; x: number; y: number; w: number; h: number }[];
+  /**
+   * A fill that fades from `fill` into `to` (drawn shapes and text): along `angle` (degrees, 0 is
+   * left to right) or out from the middle. `toAlpha` 0 fades into nothing; `mid` (0.05–0.95) is
+   * where the two colours meet half-way.
+   */
+  gradient?: SheetGradient;
+  /** A second outline around the first (drawn shapes and text), in mm, inside the decal's box. */
+  outline2?: { width: number; color: string };
   /** A group's or slice's decals, laid out in its baseW × baseH frame. */
   children?: SheetItem[];
   /** A polygon's corners, as [x, y] shares of its box (0–1). */
@@ -38,6 +46,14 @@ interface SheetItem {
   /** A path's contours: points with their handles, as shares of its box. */
   pathContours?: { closed: boolean; nodes: { p: number[]; i: number[]; o: number[] }[] }[];
   [field: string]: any;
+}
+
+interface SheetGradient {
+  type: 'linear' | 'radial';
+  to: string;
+  toAlpha: number;
+  angle: number;
+  mid: number;
 }
 
 /** A rectangle in millimetres on the sheet. */

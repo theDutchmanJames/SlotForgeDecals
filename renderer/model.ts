@@ -191,7 +191,8 @@ var DM = (() => {
     return {
       w: Math.max(0.1, Math.min(1000, i.w * k)),
       h: proportional ? Math.max(0.1, Math.min(1000, i.h * k)) : Math.max(0.1, Math.min(1000, h)),
-      strokeWidth: Math.min(50, stroke * k)
+      strokeWidth: Math.min(50, stroke * k),
+      ...(i.outline2 ? { outline2: { ...i.outline2, width: Math.min(25, i.outline2.width * k) } } : {})
     };
   }
   function union(items: SheetItem[]): Box {
@@ -334,6 +335,7 @@ var DM = (() => {
         flipX: !!i.flipX !== !!g.flipX,
         flipY: !!i.flipY !== !!g.flipY,
         strokeWidth: (i.strokeWidth || 0) * k,
+        ...(i.outline2 ? { outline2: { ...i.outline2, width: i.outline2.width * k } } : {}),
         opacity: (i.opacity ?? 1) * (g.opacity ?? 1),
         page: g.page
       };
@@ -437,6 +439,15 @@ var DM = (() => {
     }
     return out;
   }
+  // Drawn shapes and text: their colours and outlines are set in the Decal tab.
+  const PAINTABLE = ['rect', 'ellipse', 'triangle', 'polygon', 'path', 'line', 'stripe', 'text'];
+  /** The room a decal's outlines take at its edge: the outline plus the second outline on both sides. */
+  const edge = (i: SheetItem) => (i.strokeWidth || 0) + 2 * (i.outline2?.width || 0);
+  /** Outline widths follow a decal that is resized by k. */
+  function scaleOutlines(i: SheetItem, k: number) {
+    i.strokeWidth = Math.min(50, (i.strokeWidth || 0) * k);
+    if (i.outline2) i.outline2 = { ...i.outline2, width: Math.min(25, i.outline2.width * k) };
+  }
   function hasWhite(i: SheetItem): boolean {
     return i.ink !== 'colour' || (['group', 'slice'].includes(i.kind) && i.children!.some(hasWhite));
   }
@@ -510,6 +521,29 @@ var DM = (() => {
     for (const k of ['fill', 'stroke', 'fill2']) {
       if (i[k] !== undefined && !/^(#[a-f\d]{6}|none)$/i.test(i[k])) throw Error('Invalid colour.');
     }
+    const paintable = PAINTABLE.includes(i.kind);
+    if (i.gradient !== undefined) {
+      const g = i.gradient;
+      if (!paintable || i.kind === 'stripe' || !g || typeof g !== 'object')
+        throw Error('Only drawn shapes and text can have a colour fade.');
+      if (!/^#[a-f\d]{6}$/i.test(g.to)) throw Error('Invalid colour.');
+      i.gradient = {
+        type: g.type === 'radial' ? 'radial' : 'linear',
+        to: g.to,
+        toAlpha: number(g.toAlpha ?? 1, 0, 1, 'Fade opacity'),
+        angle: number(g.angle || 0, -360, 360, 'Fade angle'),
+        mid: number(g.mid ?? 0.5, 0.05, 0.95, 'Fade middle')
+      };
+      if (i.fill === 'none') delete i.gradient;
+    }
+    if (i.outline2 !== undefined) {
+      const o = i.outline2;
+      if (!paintable || ['line', 'stripe'].includes(i.kind) || !o || typeof o !== 'object')
+        throw Error('Only drawn shapes and text can have a second outline.');
+      if (!/^#[a-f\d]{6}$/i.test(o.color)) throw Error('Invalid outline colour.');
+      i.outline2 = { width: number(o.width, 0, 25, 'Second outline'), color: o.color };
+      if (!i.outline2.width) delete i.outline2;
+    }
     i.ink = ['colour', 'colour-white', 'white-only'].includes(i.ink) ? i.ink : 'colour';
     // Per-decal cut line override; absent means "use the sheet's cutting setting".
     if (i.cutMode !== undefined && !CUT_MODES.includes(i.cutMode)) delete i.cutMode;
@@ -555,7 +589,7 @@ var DM = (() => {
     }
     if (i.radius !== undefined) i.radius = number(i.radius, 0, 500, 'Corner radius');
     if (i.kind === 'polygon') {
-      if (i.strokeWidth > Math.min(i.w, i.h)) throw Error('Outline thickness must fit inside the shape.');
+      if (edge(i) > Math.min(i.w, i.h)) throw Error('Outline thickness must fit inside the shape.');
       if (!Array.isArray(i.points) || i.points.length < 3 || i.points.length > 64)
         throw Error('Invalid polygon.');
       i.points = i.points.map((p: unknown) => {
@@ -564,7 +598,7 @@ var DM = (() => {
       });
     }
     if (i.kind === 'path') {
-      if (i.strokeWidth > Math.min(i.w, i.h)) throw Error('Line width must fit inside the path bounds.');
+      if (edge(i) > Math.min(i.w, i.h)) throw Error('Line width must fit inside the path bounds.');
       if (!Array.isArray(i.pathContours) || !i.pathContours.length || i.pathContours.length > 200)
         throw Error('Invalid path contours.');
       let count = 0;
@@ -935,6 +969,9 @@ var DM = (() => {
     arrange,
     warnings,
     hasWhite,
+    PAINTABLE,
+    edge,
+    scaleOutlines,
     rasters,
     artworkType,
     validateItem,

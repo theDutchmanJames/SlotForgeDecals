@@ -92,3 +92,46 @@ test('a sheet remembers which saved car it uses; anything else in that place is 
   for (const carId of [42, '', '<b>', 'x'.repeat(81)])
     assert(!('carId' in M.validateProject({ ...p, preview: { ...p.preview, carId } }).preview));
 });
+test('fades and second outlines are checked, kept for drawn shapes and text, and scale with the decal', () => {
+  const r = M.item('rect', { x: 0, y: 0, w: 20, h: 10, fill: '#ff0000' });
+  const g = M.validateItem({ ...r, gradient: { type: 'odd', to: '#0000FF', angle: 45 } }).gradient!;
+  assert.deepEqual(g, { type: 'linear', to: '#0000FF', toAlpha: 1, angle: 45, mid: 0.5 });
+  assert.throws(() => M.validateItem({ ...r, gradient: { type: 'linear', to: 'red' } }), /colour/);
+  assert.throws(() => M.validateItem({ ...r, gradient: { ...g, mid: 2 } }), /Fade middle/);
+  assert(!('gradient' in M.validateItem({ ...r, fill: 'none', gradient: g })), 'no fade without a fill');
+  for (const kind of ['stripe', 'svg', 'image'])
+    assert.throws(() => M.validateItem({ ...M.item(kind, { svg: '<svg/>', src: '' }), gradient: g }));
+  const o = M.validateItem({ ...r, strokeWidth: 1, outline2: { width: 0.5, color: '#ffffff' } });
+  assert.deepEqual(o.outline2, { width: 0.5, color: '#ffffff' });
+  assert.equal(M.edge(o), 2);
+  assert(!('outline2' in M.validateItem({ ...r, outline2: { width: 0, color: '#ffffff' } })));
+  assert.throws(() => M.validateItem({ ...M.item('line', {}), outline2: { width: 1, color: '#ffffff' } }));
+  assert.throws(
+    () =>
+      M.validateItem({
+        ...M.item('polygon', {
+          w: 4,
+          h: 4,
+          points: [
+            [0, 0],
+            [1, 0],
+            [0, 1]
+          ],
+          strokeWidth: 2
+        }),
+        outline2: { width: 1.5, color: '#ffffff' }
+      }),
+    /fit inside/
+  );
+  const big = M.resizeDimensions(o, 40, 20);
+  assert.deepEqual([big.strokeWidth, big.outline2!.width], [2, 1]);
+  const scaled = M.clone(o);
+  M.scaleOutlines(scaled, 3);
+  assert.deepEqual([scaled.strokeWidth, scaled.outline2!.width], [3, 1.5]);
+  const parts = M.ungroup({
+    ...M.group([o, M.item('ellipse', { x: 30, y: 0, w: 10, h: 10 })]),
+    w: 80,
+    h: 20
+  });
+  assert.equal(parts[0].outline2!.width, 1);
+});

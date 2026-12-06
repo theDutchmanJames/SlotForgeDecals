@@ -20,6 +20,8 @@ const ColourKit = (() => {
         const c = normal(i[key]);
         if (c) counts.set(c, (counts.get(c) || 0) + 1);
       }
+      for (const c of [i.gradient?.to, i.outline2?.color].map(normal))
+        if (c) counts.set(c, (counts.get(c) || 0) + 1);
       (i.children || []).forEach(visit);
     };
     items.forEach(visit);
@@ -96,6 +98,8 @@ const ColourKit = (() => {
           if (key === 'stroke' && !(i.strokeWidth > 0)) continue;
           add(normal(i[key]));
         }
+      if (i.gradient) add(normal(i.gradient.to));
+      if (i.outline2) add(normal(i.outline2.color));
       (i.children || []).forEach(visit);
     };
     items.forEach(visit);
@@ -120,6 +124,10 @@ const ColourKit = (() => {
         const c = normal(item[key]);
         if (c && swap(c)) item[key] = swap(c);
       }
+    if (item.gradient && swap(normal(item.gradient.to)!))
+      item.gradient = { ...item.gradient, to: swap(normal(item.gradient.to)!)! };
+    if (item.outline2 && swap(normal(item.outline2.color)!))
+      item.outline2 = { ...item.outline2, color: swap(normal(item.outline2.color)!)! };
     (item.children || []).forEach(child => recolour(child, map));
     return item;
   }

@@ -99,7 +99,9 @@ function startPathTool(source: SheetItem | null = null) {
     strokeWidth: source?.strokeWidth ?? 0.5,
     opacity: source?.opacity ?? 1,
     ink: source?.ink || 'colour',
-    page: toolPage
+    page: toolPage,
+    ...(source?.gradient ? { gradient: source.gradient } : {}),
+    ...(source?.outline2 ? { outline2: source.outline2 } : {})
   };
   const initialContours = JSON.stringify(contours);
   const state = () => DM.clone(contours),

@@ -18,6 +18,7 @@ const CarPage = (() => {
         w: number;
         h: number;
         stroke: number;
+        outline2?: { width: number; color: string };
         pos: any;
         positions: Record<string, { x: number; y: number }> | undefined;
       };
@@ -414,6 +415,7 @@ const CarPage = (() => {
         w: i!.w,
         h: i!.h,
         stroke: i!.strokeWidth,
+        outline2: i!.outline2,
         pos: i!.carPositions![v!],
         positions: i!.carPositions
       }),
@@ -447,7 +449,9 @@ const CarPage = (() => {
         const k = Math.max(w / o!.w, h / o!.h);
         w = o!.w * k;
         h = o!.h * k;
-        i!.strokeWidth = o!.stroke * k;
+        i!.strokeWidth = o!.stroke;
+        i!.outline2 = o!.outline2;
+        DM.scaleOutlines(i!, k);
       }
       i!.w = Math.round(w * 100) / 100;
       i!.h = Math.round(h * 100) / 100;
@@ -491,7 +495,7 @@ const CarPage = (() => {
         k = v / i[key];
       if (settings.aspectLock !== false) {
         i[key === 'w' ? 'h' : 'w'] *= k;
-        i.strokeWidth *= k;
+        DM.scaleOutlines(i, k);
       }
       i[key] = v;
       for (const p of Object.values(i.carPositions || {}) as { x: number; y: number }[]) {

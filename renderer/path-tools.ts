@@ -48,8 +48,8 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
             (['p', 'i', 'o'] as const).map(k => [
               k,
               world(item, [
-                item.strokeWidth / 2 + n[k][0] * Math.max(0.001, item.w - item.strokeWidth),
-                item.strokeWidth / 2 + n[k][1] * Math.max(0.001, item.h - item.strokeWidth)
+                DM.edge(item) / 2 + n[k][0] * Math.max(0.001, item.w - DM.edge(item)),
+                DM.edge(item) / 2 + n[k][1] * Math.max(0.001, item.h - DM.edge(item))
               ])
             ])
           ) as PathNode
@@ -72,7 +72,7 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
       ys = points.map(p => p[1]),
       left = Math.min(...xs),
       top = Math.min(...ys),
-      sw = style.strokeWidth ?? 0.5,
+      sw = (style.strokeWidth ?? 0.5) + 2 * (style.outline2?.width || 0),
       w = Math.max(0.1, Math.max(...xs) - left + sw),
       h = Math.max(0.1, Math.max(...ys) - top + sw);
     const normalized = contours.map(c => ({
@@ -100,7 +100,7 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
         rotation: 0,
         flipX: false,
         flipY: false,
-        strokeWidth: sw,
+        strokeWidth: style.strokeWidth ?? 0.5,
         pathContours: normalized
       })
     );
@@ -190,7 +190,7 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
         'Use unlocked, filled native shapes or closed paths. Ungroup to select individual shapes; imported images, SVGs and text cannot be combined here.'
       );
     let p: any;
-    const sw = i.strokeWidth || 0,
+    const sw = DM.edge(i),
       x = sw / 2,
       w = Math.max(0.001, i.w - sw),
       h = Math.max(0.001, i.h - sw);

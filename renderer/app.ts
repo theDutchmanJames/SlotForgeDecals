@@ -743,6 +743,31 @@ const tile = (action: string, iconName: string, label: string, extra = '') =>
 // Shortcut tiles for actions that already have a button elsewhere (the tool rail).
 const alias = (action: string, iconName: string, label: string) =>
   `<button class="ins-tile" data-alias="${action}">${icon(iconName)}<span>${label}</span></button>`;
+// The Decal tab's fill style (solid, fade, radial fade) and the second outline, for drawn shapes and text.
+function paintControls(i: SheetItem, canOutline: boolean) {
+  const g = i.gradient,
+    style = g ? g.type : 'solid',
+    seg =
+      i.kind === 'stripe' || i.fill === 'none'
+        ? ''
+        : `<div class="seg fill-style" role="group" aria-label="Fill style">${[
+            ['solid', 'Solid'],
+            ['linear', 'Fade'],
+            ['radial', 'Radial']
+          ]
+            .map(
+              ([k, label]) =>
+                `<button data-fill-style="${k}" class="${style === k ? 'active' : ''}" aria-pressed="${style === k}">${label}</button>`
+            )
+            .join('')}</div>`;
+  const fade = g
+    ? `<div class="fields2"><div class="field"><label for="fade-to">Fade to</label><input type="color" id="fade-to" value="${g.to}"></div>${g.type === 'linear' ? `<div class="field"><label for="fade-angle">Direction (°)</label><input id="fade-angle" type="number" min="-360" max="360" step="15" value="${g.angle}"></div>` : ''}</div><label class="check"><input id="fade-clear" type="checkbox" ${g.toAlpha === 0 ? 'checked' : ''}>Fade into nothing</label><div class="field"><label for="fade-mid">Where the colours meet</label><input id="fade-mid" type="range" min="5" max="95" step="1" value="${Math.round(g.mid * 100)}"></div>`
+    : '';
+  const second = canOutline
+    ? `<div class="fields2"><div class="field"><label for="outline2-width">Second outline (mm)</label><input id="outline2-width" type="number" min="0" max="25" step="0.1" value="${Number((i.outline2?.width || 0).toFixed(2))}"></div><div class="field"><label for="outline2-color">Second outline colour</label><input type="color" id="outline2-color" value="${i.outline2?.color || '#ffffff'}"></div></div>`
+    : '';
+  return { seg, fade, second };
+}
 function renderInspector() {
   if (CanvasTools.active) {
     showTab('right', 'decal', false);
@@ -758,7 +783,8 @@ function renderInspector() {
     return;
   }
   const canPaint = !['svg', 'image', 'group', 'slice'].includes(i.kind),
-    canOutline = canPaint && !['line', 'stripe'].includes(i.kind);
+    canOutline = canPaint && !['line', 'stripe'].includes(i.kind),
+    paint = canPaint ? paintControls(i, canOutline) : null;
   const raster = DM.rasters(i),
     artworkType = DM.artworkType(i);
   const quality = raster.length
@@ -824,7 +850,7 @@ function renderInspector() {
       : '') +
     `<section class="ins-sec"><h3>Colour</h3>${
       canPaint
-        ? `<div class="fields2"><div class="field"><label for="fill">Fill colour</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div><label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
+        ? `${paint!.seg}<div class="fields2"><div class="field"><label for="fill">${i.gradient ? 'Fade from' : 'Fill colour'}</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div>${paint!.fade}<label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${paint!.second}${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
         : ''
     }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
     (canPaint ? '' : recolourSection([i])) +
@@ -859,7 +885,7 @@ function renderInspector() {
         if ((key === 'w' || key === 'h') && settings.aspectLock !== false) {
           const ratio = value / i[key];
           i[key === 'w' ? 'h' : 'w'] *= ratio;
-          i.strokeWidth *= ratio;
+          DM.scaleOutlines(i, ratio);
         }
         if (key === 'thickness') {
           const oldHeight = i.h;
@@ -873,7 +899,47 @@ function renderInspector() {
     if ($('#' + key)) $('#' + key).onchange = e => change(i => (i[key] = (e.target as PageElement).value));
   if ($('#no-fill'))
     $('#no-fill').onchange = e =>
-      change(i => (i.fill = (e.target as PageElement).checked ? 'none' : '#e5484d'));
+      change(i => {
+        i.fill = (e.target as PageElement).checked ? 'none' : '#e5484d';
+        if (i.fill === 'none') delete i.gradient;
+      });
+  for (const b of $$('[data-fill-style]'))
+    b.onclick = () =>
+      change(i => {
+        const type = b.dataset.fillStyle === 'radial' ? 'radial' : 'linear';
+        if (b.dataset.fillStyle === 'solid') delete i.gradient;
+        else if (i.gradient) i.gradient = { ...i.gradient, type };
+        else {
+          const dark =
+            parseInt(i.fill.slice(1, 3), 16) +
+              parseInt(i.fill.slice(3, 5), 16) +
+              parseInt(i.fill.slice(5, 7), 16) <
+            384;
+          i.gradient = { type, to: dark ? '#ffffff' : '#111827', toAlpha: 1, angle: 0, mid: 0.5 };
+        }
+      });
+  const fade = (fn: (g: SheetGradient) => void) =>
+    change(i => {
+      if (!i.gradient) return;
+      i.gradient = { ...i.gradient };
+      fn(i.gradient);
+    });
+  if ($('#fade-to')) $('#fade-to').onchange = e => fade(g => (g.to = (e.target as PageElement).value));
+  if ($('#fade-clear'))
+    $('#fade-clear').onchange = e => fade(g => (g.toAlpha = (e.target as PageElement).checked ? 0 : 1));
+  if ($('#fade-angle'))
+    $('#fade-angle').onchange = e =>
+      fade(g => (g.angle = DM.number(Number((e.target as PageElement).value), -360, 360, 'Fade angle')));
+  if ($('#fade-mid'))
+    $('#fade-mid').onchange = e => fade(g => (g.mid = Number((e.target as PageElement).value) / 100));
+  const outline2 = () =>
+    change(i => {
+      const width = DM.number(Number($('#outline2-width').value), 0, 25, 'Second outline');
+      if (width) i.outline2 = { width, color: $('#outline2-color').value };
+      else delete i.outline2;
+    });
+  if ($('#outline2-width')) $('#outline2-width').onchange = outline2;
+  if ($('#outline2-color')) $('#outline2-color').onchange = outline2;
   if (i.kind === 'text') {
     $('#text-value').onchange = e =>
       change(i => {
@@ -920,7 +986,7 @@ function renderInspector() {
     });
   if (i.locked) {
     for (const el of $$(
-      '#inspector [data-prop],#decal-name,#text-value,#font-select,#fill,#stroke,#fill2,#no-fill,#ink,#opacity-range,#prop-opacity,#cut-override,#keep-readable'
+      '#inspector [data-prop],#inspector [data-fill-style],#fade-to,#fade-clear,#fade-angle,#fade-mid,#outline2-width,#outline2-color,#decal-name,#text-value,#font-select,#fill,#stroke,#fill2,#no-fill,#ink,#opacity-range,#prop-opacity,#cut-override,#keep-readable'
     ))
       el.disabled = true;
     for (const b of $$('#inspector [data-action]'))
@@ -1508,7 +1574,7 @@ function scaleDialog(value?: number | null) {
           for (const i of selected.size ? items() : project.items) {
             i.w *= factor;
             i.h *= factor;
-            i.strokeWidth *= factor;
+            DM.scaleOutlines(i, factor);
           }
         for (const k of ['length', 'width', 'height']) project.preview[k] *= factor;
         for (const i of project.items)
