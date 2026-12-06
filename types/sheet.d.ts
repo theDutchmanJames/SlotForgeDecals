@@ -39,6 +39,9 @@ interface SheetItem {
   gradient?: SheetGradient;
   /** A second outline around the first (drawn shapes and text), in mm, inside the decal's box. */
   outline2?: { width: number; color: string };
+  /** A warped decal (a picture) keeps the decal it was made from, and how it was warped. */
+  warpSource?: SheetItem;
+  warp?: WarpSettings;
   /** A group's or slice's decals, laid out in its baseW × baseH frame. */
   children?: SheetItem[];
   /** A polygon's corners, as [x, y] shares of its box (0–1). */
@@ -59,6 +62,17 @@ interface DecalStyle {
   gradient?: SheetGradient;
   outline2?: { width: number; color: string };
   text?: { font: string; bold: boolean; italic: boolean; spacing: number };
+}
+
+/** How a warped decal is warped (warp.ts). */
+interface WarpSettings {
+  type: 'bend' | 'taper' | 'slant' | 'wave';
+  /** -100–100 (taper 0–100): how strongly. */
+  amount: number;
+  /** Taper: the end that gets narrower. */
+  edge?: 'right' | 'left' | 'top' | 'bottom';
+  /** Wave: how many waves along the length. */
+  waves?: number;
 }
 
 interface SheetGradient {

@@ -46,7 +46,8 @@ const suites = [
   'split-layers',
   'fills-outlines',
   'guides',
-  'styles'
+  'styles',
+  'warp'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

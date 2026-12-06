@@ -57,6 +57,8 @@
     "app.js",
     "update-ui.js",
     "guides.js",
-    "decal-styles.js"
+    "decal-styles.js",
+    "warp.js",
+    "warp-ui.js"
   ]
 }

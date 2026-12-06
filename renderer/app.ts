@@ -821,6 +821,7 @@ function renderInspector() {
       ),
     i.kind === 'group' && !i.artOutline && tile('edit-group', 'group', 'Edit group', off),
     i.kind === 'image' &&
+      !i.warpSource &&
       tile(
         'prepare-image',
         'slice',
@@ -828,13 +829,21 @@ function renderInspector() {
         off
       ),
     i.kind === 'image' && i.imageSource && tile('restore-prepared', 'undo', 'Restore original image', off),
-    (i.kind === 'image' || i.traceSource) &&
+    ((i.kind === 'image' && !i.warpSource) || i.traceSource) &&
       tile('trace', 'trace', i.traceSource ? 'Refine traced vector' : 'Trace image to vector', off),
     i.traceSource && tile('restore-image', 'undo', 'Restore image', off),
     i.traceSource && tile('export-svg', 'share', 'Export SVG'),
     (i.kind === 'svg' || i.kind === 'image' || i.artOutline) &&
       tile('artwork-outline', 'outline', i.artOutline ? 'Adjust outline' : 'Add silhouette outline', off),
     i.artOutline && tile('remove-outline', 'x', 'Remove outline', off),
+    i.kind !== 'slice' &&
+      tile(
+        'warp',
+        'shape',
+        i.warp ? 'Adjust warp' : 'Warp: bend, perspective…',
+        `${off} title="Bend along an arc, narrow one end in perspective, slant or wave"`
+      ),
+    i.warp && tile('remove-warp', 'undo', 'Remove warp', off),
     tile('recolour', 'brush', 'Recolour…', off),
     tile(
       'mirror-pair',
@@ -844,6 +853,7 @@ function renderInspector() {
     ),
     i.kind === 'image' &&
       !i.keepReadable &&
+      !i.warpSource &&
       tile(
         'keep-parts',
         'mirror',
@@ -1702,15 +1712,15 @@ const HELP_TOPICS = [
   ],
   [
     'The editor',
-    '<p>The <strong>top bar</strong> shows the sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. <strong>Export PDF</strong> is on the right; its arrow lists the cutter file, the sizing proof, sharing the sheet and the print notes.</p><p>The <strong>tools</strong> are down the left edge: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. Snap at the bottom rounds moves to whole millimetres.</p><p>The <strong>left panel</strong> has three tabs: your decal <strong>Library</strong>, the <strong>Layers</strong> of this page (top first, with a lock for each) and the <strong>Pages</strong>. A group folds open with its arrow to show its parts: click a part to edit it in the group, or hide it, keep it readable when mirrored, or delete it. Vector files (SVG, PDF, EPS) are split into their parts when imported, so a logo’s lettering, badge and background are parts of their own; untick <strong>Split into parts</strong> in the Import bay to keep a file whole. The <strong>right panel</strong> has <strong>Decal</strong> for the selection and <strong>Sheet &amp; paper</strong> for paper size, scale, margins, white ink and cut lines.</p><p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <strong>Fit check</strong> in the corner shows the selection on the car; hide it with its arrow.</p><p><strong>Ctrl+K</strong> finds any tool, decal on the sheet or setting by name.</p>'
+    '<p>The <strong>top bar</strong> shows the sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. <strong>Export PDF</strong> is on the right; its arrow lists the cutter file, the sizing proof, sharing the sheet and the print notes.</p><p>The <strong>tools</strong> are down the left edge: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. Snap at the bottom rounds moves to whole millimetres.</p><p>The <strong>left panel</strong> has three tabs: your decal <strong>Library</strong>, the <strong>Layers</strong> of this page (top first, with a lock for each) and the <strong>Pages</strong>. A group folds open with its arrow to show its parts: click a part to edit it in the group, or hide it, keep it readable when mirrored, or delete it. Vector files (SVG, PDF, EPS) are split into their parts when imported, so a logo’s lettering, badge and background are parts of their own; untick <strong>Split into parts</strong> in the Import bay to keep a file whole. The <strong>right panel</strong> has <strong>Decal</strong> for the selection and <strong>Sheet &amp; paper</strong> for paper size, scale, margins, white ink and cut lines.</p><p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <strong>Fit check</strong> in the corner shows the selection on the car; hide it with its arrow.</p><p><strong>Ctrl+K</strong> finds any tool, decal on the sheet or setting by name.</p><p><strong>Notices</strong> appear above the status bar: after deleting decals, recolouring or repeating, their <strong>Undo</strong> button takes that change back. Questions before something big show what will happen and what stays safe; Esc changes nothing. If something goes wrong, the window says first that your work is safe, then what you can do.</p><p><strong>Smart guides</strong>: while you drag decals, their edges and middles snap to the other decals on the page, the page’s middle and its margins, and a pink line shows what they line up with. Equal gaps snap too, beside two decals or half-way between them, shown with marked lines. <strong>Guides</strong> under Snap on the tool rail turns them off; hold Alt to move freely.</p>'
   ],
   [
-    'Import & prepare artwork<p><strong>Notices</strong> appear above the status bar: after deleting decals, recolouring or repeating, their <strong>Undo</strong> button takes that change back. Questions before something big show what will happen and what stays safe; Esc changes nothing. If something goes wrong, the window says first that your work is safe, then what you can do.</p>',
+    'Import & prepare artwork',
     '<p>Import PNG, JPEG, WebP, SVG, EPS or PDF artwork with Import an Image, by dropping a file on the sheet, or by pasting (Ctrl+V) a copied image, screenshot or SVG code. New artwork is placed in free space on the page.</p><p>Every import opens the <strong>import bay</strong>, with its steps down the left; every step but the last is optional. <strong>Choose pages</strong> shows each page of a PDF or EPS: each chosen page becomes its own decal, cropped to its artwork unless you keep the whole page. <strong>Clean up</strong> (bitmaps) crops by dragging on the picture and makes the background see-through: choose Pick background and click it, or accept the plain background Decals found. Drag the line under the picture to compare it with the original. <strong>Image or vector</strong> keeps the bitmap or traces it as a logo or with fine detail; replace traced colours or click unwanted shapes away. <strong>Size &amp; place</strong> shows the decal on your car while you set its millimetres, with quick sizes such as Door number or Bonnet, the file’s own size, a size from another scale, and one, two (both sides) or four copies.</p><p>Later, select a decal and choose <strong>Crop &amp; remove background</strong> or <strong>Trace image to vector</strong> to open the same window at that step; apply to the decal or add a copy. The original image is kept for restoration. SVG filters and external resources need preparation in another editor.</p><p><strong>Edit Vector Artwork</strong> removes unwanted shapes, such as white backgrounds, from imported vectors while keeping the original for restoring.</p>'
   ],
   [
     'Text, shapes & paths',
-    '<p>New artwork is made on the sheet. <strong>Text</strong>, <strong>Number</strong> and <strong>Shape</strong> on the tool rail open a small flyout next to it: pick a style, then click the sheet where it should go, drag to draw it at the size you want (a label shows the millimetres; Shift keeps proportions), or press <strong>Enter</strong> to add it in free space. Esc stops.</p><p><strong>Text</strong> styles include plain, bold, sponsor, outlined, arched and number lettering. After placing it you type straight on the sheet, with a small bar above it for the font, bold, italic, bend, letter spacing and colour; Enter or Done finishes. Double-click text on the sheet to type in it again. <strong>Installed font…</strong> in the Decal tab opens the Fonts tab of Settings, with your text in every font on this computer; <strong>Import font</strong> adds a font file. Chosen fonts are embedded in the sheet.</p><p>The <strong>Shape</strong> flyout has rectangles, circles, triangles, lines and double stripes, plus diamonds, stars, polygons, arrows, chevrons, trapezoids, shields, checkerboards and 1–12 racing stripes. <strong>Adjust Shape / Pattern</strong> in the Decal tab changes a placed shape or pattern. The <strong>Number</strong> flyout makes roundels, ovals and plates, one decal or a pair for each number. Fill in <strong>More numbers</strong> (for example 1-30, 44, 51) for every car in the field at once: <strong>Place on the sheet</strong> lays them in rows from where you click, <strong>Add in free space</strong> fills free space and adds pages as needed.</p><p><strong>Recolour</strong> is in the Decal tab: it lists every colour in the selected decals, including inside SVG artwork. Click one, then a new colour; the change applies at once and Ctrl+Z undoes it.</p><p><strong>Path Tool</strong> draws lines or closed shapes; edit points and curve handles afterwards. <strong>Merge &amp; Cut</strong> combines filled native shapes on the canvas: union, cut, intersection or excluded overlap. Results remain editable paths; imports and text cannot be combined.</p><p>Colour fields offer an eyedropper and quick swatches of your recent colours and the colours on the sheet. <strong>Add silhouette outline</strong> creates an adjustable vector border around imported artwork. Select a group and choose <strong>Edit group</strong> to change its parts; Apply changes commits them together.</p>'
+    '<p>New artwork is made on the sheet. <strong>Text</strong>, <strong>Number</strong> and <strong>Shape</strong> on the tool rail open a small flyout next to it: pick a style, then click the sheet where it should go, drag to draw it at the size you want (a label shows the millimetres; Shift keeps proportions), or press <strong>Enter</strong> to add it in free space. Esc stops.</p><p><strong>Text</strong> styles include plain, bold, sponsor, outlined, arched and number lettering. After placing it you type straight on the sheet, with a small bar above it for the font, bold, italic, bend, letter spacing and colour; Enter or Done finishes. Double-click text on the sheet to type in it again. <strong>Installed font…</strong> in the Decal tab opens the Fonts tab of Settings, with your text in every font on this computer; <strong>Import font</strong> adds a font file. Chosen fonts are embedded in the sheet.</p><p>The <strong>Shape</strong> flyout has rectangles, circles, triangles, lines and double stripes, plus diamonds, stars, polygons, arrows, chevrons, trapezoids, shields, checkerboards and 1–12 racing stripes. <strong>Adjust Shape / Pattern</strong> in the Decal tab changes a placed shape or pattern. The <strong>Number</strong> flyout makes roundels, ovals and plates, one decal or a pair for each number. Fill in <strong>More numbers</strong> (for example 1-30, 44, 51) for every car in the field at once: <strong>Place on the sheet</strong> lays them in rows from where you click, <strong>Add in free space</strong> fills free space and adds pages as needed.</p><p><strong>Recolour</strong> is in the Decal tab: it lists every colour in the selected decals, including inside SVG artwork. Click one, then a new colour; the change applies at once and Ctrl+Z undoes it.</p><p><strong>Path Tool</strong> draws lines or closed shapes; edit points and curve handles afterwards. <strong>Merge &amp; Cut</strong> combines filled native shapes on the canvas: union, cut, intersection or excluded overlap. Results remain editable paths; imports and text cannot be combined.</p><p>Colour fields offer an eyedropper and quick swatches of your recent colours and the colours on the sheet. <strong>Add silhouette outline</strong> creates an adjustable vector border around imported artwork. Select a group and choose <strong>Edit group</strong> to change its parts; Apply changes commits them together.</p><p><strong>Fades</strong>: under Colour in the Decal tab, <strong>Fade</strong> runs a shape’s or text’s fill into a second colour in any direction (0° is left to right, 90° top to bottom) and <strong>Radial</strong> fades out from the middle. The slider sets where the colours meet; <strong>Fade into nothing</strong> fades it out. White ink under a fade stays solid.</p><p><strong>Second outline</strong> adds another outline around the first, in its own colour, as on racing numbers: white, then black. Both stay inside the decal’s size and grow with it.</p><p><strong>Styles</strong>: <strong>Save this look as a style</strong> keeps a shape’s or text’s colours, fade, outlines and opacity, and for text its typeface. Select other decals and click the style to give them the same look; groups pass it to their shapes and text, pictures keep their own look. Styles are there on every sheet.</p><p><strong>Warp</strong> (Tools in the Decal tab) bends a decal along an arc, narrows one end in perspective, slants or waves it, with a live preview. The warped decal prints as a sharp 600 dpi picture and keeps its original: <strong>Adjust warp</strong> changes it, <strong>Remove warp</strong> brings the original back to edit its colours or text.</p>'
   ],
   [
     'Size & car preview',
@@ -1742,7 +1752,7 @@ const HELP_TOPICS = [
   ],
   [
     'Keyboard shortcuts',
-    '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>Loupe on or off: a lens under the pointer magnifies the sheet (Esc also turns it off). Its size and magnification are next to the zoom buttons; Alt+mousewheel changes the magnification</dd><dt>Alt-drag</dt><dd>Move without snapping</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
+    '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>Loupe on or off: a lens under the pointer magnifies the sheet (Esc also turns it off). Its size and magnification are next to the zoom buttons; Alt+mousewheel changes the magnification</dd><dt>Alt-drag</dt><dd>Move without snapping or smart guides</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
   ]
 ];
 function svgAsset(name: string, content: string, w: number, h: number) {
@@ -2401,6 +2411,27 @@ function outlineSelected() {
     toast('Outline applied. The original artwork keeps its size and placement.');
   });
 }
+function warpSelected() {
+  const i = current();
+  if (!i) throw Error('Select one decal to warp.');
+  WarpUI.open(DM.clone(i), result => {
+    mutate(() => {
+      const n = project.items.findIndex(x => x.id === i.id);
+      if (n < 0 || project.items[n].locked) throw Error('The decal is unavailable or locked.');
+      project.items[n] = result;
+    });
+    toast('Warped. Remove warp brings back the original to edit it.', false, { undo: true });
+  });
+}
+function removeWarp() {
+  const i = current();
+  if (!i?.warpSource) throw Error('Select a warped decal.');
+  if (i.locked) throw Error('Unlock this decal first.');
+  mutate(() => {
+    project.items[project.items.indexOf(i)] = Warp.source(i);
+  });
+  toast('Warp removed; the original decal is back.', false, { undo: true });
+}
 function removeOutline() {
   const i = current();
   if (!i?.artOutline) throw Error('Select outlined artwork.');
@@ -2424,6 +2455,8 @@ const actions = {
   slice: () => sliceDialog(),
   'artwork-outline': outlineSelected,
   'remove-outline': removeOutline,
+  warp: warpSelected,
+  'remove-warp': removeWarp,
   'edit-group': () => editGroup(),
   'number-template': () => MakeTools.show('number'),
   'text-tool': () => MakeTools.show('text'),

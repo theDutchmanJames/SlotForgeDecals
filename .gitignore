@@ -56,6 +56,8 @@ renderer/app.js
 renderer/loupe.js
 renderer/guides.js
 renderer/decal-styles.js
+renderer/warp.js
+renderer/warp-ui.js
 renderer/update-ui.js
 src/sqlite-client.cjs
 src/storage.cjs

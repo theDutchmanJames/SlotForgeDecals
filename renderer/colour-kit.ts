@@ -8,6 +8,8 @@ const ColourKit = (() => {
     sheet: () => [],
     remember: () => {}
   };
+  // Only drawn shapes and text use their fill and outline colours (pictures and groups carry unused ones).
+  const PAINTED = ['rect', 'ellipse', 'triangle', 'polygon', 'path', 'line', 'stripe', 'text'];
   const normal = (c: unknown): string | null =>
     typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null;
 
@@ -16,7 +18,7 @@ const ColourKit = (() => {
     const counts = new Map<string, number>();
     const visit = (i: SheetItem) => {
       for (const key of ['fill', 'stroke', 'fill2']) {
-        if (key === 'stroke' && !(i.strokeWidth > 0)) continue;
+        if (!PAINTED.includes(i.kind) || (key === 'stroke' && !(i.strokeWidth > 0))) continue;
         const c = normal(i[key]);
         if (c) counts.set(c, (counts.get(c) || 0) + 1);
       }
@@ -95,7 +97,7 @@ const ColourKit = (() => {
         if (usesDefaultBlack(svg)) add('#000000');
       } else
         for (const key of ['fill', 'stroke', 'fill2']) {
-          if (key === 'stroke' && !(i.strokeWidth > 0)) continue;
+          if (!PAINTED.includes(i.kind) || (key === 'stroke' && !(i.strokeWidth > 0))) continue;
           add(normal(i[key]));
         }
       if (i.gradient) add(normal(i.gradient.to));

@@ -648,6 +648,16 @@ var DM = (() => {
         };
       }
     }
+    if (i.warpSource !== undefined || i.warp !== undefined) {
+      if (i.kind !== 'image' || !i.warpSource || !i.warp) throw Error('Invalid warped decal.');
+      i.warpSource = validateItem(i.warpSource, depth + 1);
+      const w = i.warp,
+        type = ['bend', 'taper', 'slant', 'wave'].includes(w.type) ? w.type : 'bend';
+      i.warp = { type, amount: number(w.amount ?? 0, type === 'taper' ? 0 : -100, 100, 'Warp amount') };
+      if (type === 'taper')
+        i.warp.edge = ['right', 'left', 'top', 'bottom'].includes(w.edge) ? w.edge : 'right';
+      if (type === 'wave') i.warp.waves = number(w.waves ?? 1, 0.5, 4, 'Waves');
+    }
     if (i.vectorSource) {
       if (
         i.kind !== 'svg' ||
