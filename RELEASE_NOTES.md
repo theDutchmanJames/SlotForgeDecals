@@ -1,41 +1,59 @@
-# SlotForge Decals 0.6.0
+# SlotForge Decals 0.7.0
 
-Your own cars saved for every sheet, logos that stay readable when mirrored, a loupe, and vector logos that arrive as separate layers.
+Colour fades and double outlines, smart guides, saved styles, warp, and a new Help & Guides with an F1 drawer.
 
 ## What's new
 
-- **My cars:** save your own model (photos and size) once and use it on any sheet, from Your car on the Car page.
-- **Keep readable when mirrored:** a switch in the Decal tab; Mirror and Other side leave that decal or part unflipped.
-- **Keep parts readable:** for a flat picture, mark the lettering or badge; mirroring flips the rest and keeps those parts.
-- **Loupe:** press Z for a lens that magnifies the sheet under the pointer; size and zoom next to the zoom buttons.
-- **Logos in layers:** SVG, PDF and EPS logos are split into their parts on import; fold a group open in the Layers tab.
-- **Parts in the Layers tab:** hide a part, keep it readable, delete it, or click it to edit it in its group.
+- **Colour fades:** a drawn shape or text can fade into a second colour in any direction, fade out from the middle, or fade into nothing.
+- **Second outline:** a second outline around the first in its own colour, as on racing numbers.
+- **Smart guides:** while you drag, decals line up with the other decals, the page middle and the margins, and equal gaps snap too.
+- **Styles:** save a decal's look once, then give other decals that look in one click.
+- **Warp:** bend, perspective, slant or wave a decal, with a live preview.
+- **Help & Guides:** a searchable Help window with step-by-step guides, and F1 for help on whatever you are using.
 
-## My cars
+## Fades and outlines
 
-- Measure photos of your own model as before, then **Save this car to My cars**. It sits below the nine included cars, ready to click on any sheet, rename or delete.
-- Changed a saved car on a sheet (another photo, new measurements)? **Update** puts the change into My cars, or **Save as a new car** keeps both.
-- Each saved car is stored once in your workspace, so its photos stay out of every autosave. Complete backups keep them. Sheets keep their own copy of the car they use.
+- Under **Colour** in the Decal tab, **Fade** runs the fill into **Fade to** at any angle (0° is left to right, 90° top to bottom). **Radial** fades out from the middle.
+- A slider sets where the two colours meet. **Fade into nothing** fades the fill out.
+- White ink under a fade stays solid.
+- **Second outline** adds an outline around the first, in its own width and colour. Both outlines stay inside the decal's size and grow with it.
 
-## Mirroring that keeps lettering readable
+## Smart guides
 
-- **Keep readable when mirrored** works for any decal, and for each part of a group: it moves to its mirrored place but is not flipped.
-- **Keep parts readable…** is for flat pictures (JPG, PNG): drag ovals or rectangles over the parts to keep, with a live preview of the mirrored result. Everything inside a marked part stays as it is, so it works best for a badge or lettering with its own background around it. Mirroring again gives back the original picture.
+- The edges and middles of what you drag snap to the other decals, the page's middle and its margins. A pink line shows what they line up with.
+- Equal gaps snap too, beside two decals or half-way between them.
+- Turn it off with **Guides** on the tool rail, or hold **Alt** to move freely for a moment.
 
-## Split into parts and foldable layers
+## Styles
 
-- The Import bay's **Split into parts** is on by default and remembered. Each part keeps its colours, gradients and styles, and the logo looks exactly as before.
-- A file stays whole when splitting could change it, and the Import bay says why: one piece, more than 20 pieces, pieces that share shapes or blend into each other, and traced pictures.
-- In the Layers tab, a group's arrow shows its parts, the top one first. Hidden parts are not printed; ungrouping shows them again.
+- Select a shape or text that looks right, then under **Styles** choose **Save this look as a style**.
+- A style keeps the colours, fade, both outlines and the opacity. For text it also keeps the typeface, bold, italic and spacing.
+- Select other decals and click the style. Groups pass it on to their shapes and text. Pictures and logos keep their own look. Ctrl+Z undoes it.
+- Styles are there on every sheet, up to 24 of them. The × deletes one.
+
+## Warp
+
+- Select a decal and choose **Warp** under Tools in the Decal tab. Pick **Bend**, **Perspective** (with its narrower end), **Slant** or **Wave**, and set the amount.
+- The warped decal prints as a sharp 600 dpi picture and keeps its original.
+- **Adjust warp** changes the warp. **Remove warp** brings the original back, so you can change its colours or text and warp it again.
+
+## Help & Guides
+
+- The **?** in the top bar opens Help & Guides. It has search, topics in nine groups that follow the app, and 58 articles that each start with a short summary in plain words.
+- The start page walks through a first decal sheet in five steps, and each step ticks itself off as you go.
+- Many articles end with an **Open** button that takes you straight to that tool, tab or page.
+- **F1** opens a drawer with the article for what you are doing: the page, tool, tab or selected decal. It takes the place of the left panel and follows along as you work. F1 again or Esc closes it.
+- A **? Help** pill beside the Decal, Layout and Sheet tabs, and in windows such as Warp, Outline and the Import bay, opens Help too. Over a window, Help opens on top and you return to the window when you close it.
+- Find (Ctrl+K) also lists matching Help articles.
+- Help is no longer a tab in Settings. The old topics and how-tos are now part of the articles.
 
 ## Fixes
 
-- The update check no longer builds a github.com/null link when it remembers a release but cannot tell where releases are published.
-- Mirroring stores a rotation of 0 as 0.
+- Pictures no longer show an unused fill colour swatch in the Decal tab.
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.6.0 open in 0.5.x and the other way round; there, hidden parts show again and readable parts are mirrored like the rest. An older version cannot make a complete backup while My cars holds a car. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.7.0 open in 0.6.0. There, fades and second outlines are not shown, and warped decals show as their warped picture. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
@@ -48,6 +66,6 @@ The Windows installer installs for your user account only, lets you choose the f
 
 ## Verification and sources
 
-Local verification passed **184 unit tests** and **44 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
+Local verification passed **199 unit tests** and **49 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
 
 Licensed under **AGPL-3.0-or-later**; application source, corresponding Ghostscript and MuPDF sources, revision records and build instructions accompany the release. Bundled components retain their notices in THIRD-PARTY-NOTICES.txt.
