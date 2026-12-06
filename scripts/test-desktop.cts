@@ -41,7 +41,8 @@ const suites = [
   'undo-fuzz',
   'crash-desktop',
   'update-check',
-  'mirror-parts'
+  'mirror-parts',
+  'loupe'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

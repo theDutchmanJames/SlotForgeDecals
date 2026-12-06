@@ -1560,7 +1560,7 @@ const HELP_TOPICS = [
   ],
   [
     'Keyboard shortcuts',
-    '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Alt-drag</dt><dd>Move without snapping</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
+    '<dl class="help-keys"><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>Loupe on or off: a lens under the pointer magnifies the sheet (Esc also turns it off). Its size and magnification are next to the zoom buttons; Alt+mousewheel changes the magnification</dd><dt>Alt-drag</dt><dd>Move without snapping</dd><dt>Escape</dt><dd>Clear the selection or cancel a drag</dd></dl><p class="hint">On a Mac, use Cmd instead of Ctrl.</p>'
   ]
 ];
 function svgAsset(name: string, content: string, w: number, h: number) {
@@ -2465,6 +2465,7 @@ const actions = {
   },
   'zoom-in': () => zoomSheet(1.2),
   'zoom-out': () => zoomSheet(1 / 1.2),
+  loupe: () => Loupe.toggle(),
   fit: () => {
     zoom = 0;
     renderPaper();
@@ -2922,6 +2923,12 @@ document.addEventListener('keydown', e => {
     m: 'combine-shapes'
   };
   if (TOOL_KEYS[tool]) action = TOOL_KEYS[tool];
+  // The loupe: Z turns it on and off, Esc turns it off.
+  if (tool === 'z' || (e.key === 'Escape' && Loupe.active)) {
+    e.preventDefault();
+    Loupe.set(tool === 'z' ? !Loupe.active : false);
+    return;
+  }
   if (tool === 't') {
     e.preventDefault();
     MakeTools.show('text');

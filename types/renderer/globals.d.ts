@@ -20,6 +20,9 @@ interface Settings {
   rightTab?: string;
   /** The open Layout tab section, or 'none'. */
   layoutSection?: string;
+  /** The loupe's diameter in pixels (160, 240 or 320) and how much it magnifies the sheet (2–6×). */
+  loupeSize?: number;
+  loupeZoom?: number;
   aspectLock?: boolean;
   fitCheckOpen?: boolean;
   /** Most recent first, as #rrggbb. */
