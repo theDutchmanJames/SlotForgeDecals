@@ -210,6 +210,33 @@ async function main() {
     await page.waitForFunction(() => Studio.project.preview.length === 150);
     await page.keyboard.press('Control+y');
     await page.waitForFunction(() => Studio.project.preview.length === 140);
+    // Update this car: a top photo added on the sheet goes into the saved car, not a new one.
+    assert.equal(await page.locator('#cp-update-car').count(), 0, 'nothing to update yet');
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 1000;
+      c.height = 500;
+      const x = c.getContext('2d');
+      x!.fillStyle = '#56606b';
+      x!.fillRect(0, 0, 1000, 500);
+      CarPage.measurePhoto('top', c.toDataURL('image/png'), 1000, 500);
+    });
+    await page.locator('#cp-measure-length').fill('140');
+    await page.locator('#cp-measure-whole').click();
+    await page.waitForFunction(() => !!Studio.project.preview.top);
+    assert.match((await page.locator('#cp-update-car').textContent())!, /Update Gulf GT40/);
+    assert.match((await page.locator('#cp-car').textContent())!, /Gulf GT40 \(changed\)/);
+    assert.match((await page.locator('[data-cp-mycar]').textContent())!, /changed on this sheet/);
+    assert(await page.locator('#cp-save-car').isVisible(), 'or keep it apart as a new car');
+    await page.screenshot({ path: path.join(run, 'my-cars-update.png') });
+    await page.locator('#cp-update-car').click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-cp-mycar]')?.getAttribute('aria-pressed') === 'true'
+    );
+    assert.equal(await page.locator('[data-cp-mycar]').count(), 1, 'still one car');
+    assert.equal(await page.locator('#cp-update-car').count(), 0);
+    assert.doesNotMatch((await page.locator('[data-cp-mycar]').textContent())!, /side only/);
+    assert.equal((await preview()).width, 70, 'the top photo: 500 px high, 1000 px = 140 mm');
     // Rename, then delete: the sheet keeps its own copy of the car.
     await page.locator('[data-cp-car-rename]').click();
     await page.locator('#name-input').fill('Gulf GT40 Mk I');
@@ -237,7 +264,7 @@ async function main() {
       JSON.stringify({
         run,
         checks:
-          'list and badges, place, drag from the list, move/undo/Esc, corner resize, take off, locks, bodies, measurements, measure a photo, My cars (save, use, undo, rename, delete)'
+          'list and badges, place, drag from the list, move/undo/Esc, corner resize, take off, locks, bodies, measurements, measure a photo, My cars (save, use, undo, update, rename, delete)'
       })
     );
   } finally {

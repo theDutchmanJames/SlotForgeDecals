@@ -65,3 +65,9 @@ test('invalid project dimensions, pages and duplicate IDs are rejected', () => {
   assert.throws(() => M.validateProject({ ...p, items: [{ ...a, w: NaN }] }));
   assert.throws(() => M.validateProject({ ...p, items: [{ ...a, page: 3 }] }));
 });
+test('a sheet remembers which saved car it uses; anything else in that place is dropped', () => {
+  const p = M.project();
+  assert.equal(M.validateProject({ ...p, preview: { ...p.preview, carId: 'car-1' } }).preview.carId, 'car-1');
+  for (const carId of [42, '', '<b>', 'x'.repeat(81)])
+    assert(!('carId' in M.validateProject({ ...p, preview: { ...p.preview, carId } }).preview));
+});

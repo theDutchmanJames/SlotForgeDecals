@@ -734,6 +734,8 @@ var DM = (() => {
     for (const k of ['length', 'width', 'height'])
       p.preview[k] = number(p.preview[k], 5, 1000, 'Model dimension');
     for (const view of ['side', 'top']) p.preview[view] = carReference(p.preview[view]);
+    // The saved car (My cars) this sheet's own car came from, so it can be updated from here.
+    if (typeof p.preview.carId !== 'string' || !/^[\w-]{1,80}$/.test(p.preview.carId)) delete p.preview.carId;
     p.preview.view = p.preview.view === 'top' ? 'top' : 'side';
     p.preview.body = Object.hasOwn(CAR_BODIES, p.preview.body) ? p.preview.body : 'gt';
     p.spotName = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(p.spotName) ? p.spotName : 'RDG_WHITE';

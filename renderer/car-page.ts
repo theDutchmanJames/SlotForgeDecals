@@ -40,6 +40,8 @@ const CarPage = (() => {
       null
     );
   }
+  // The saved car this sheet's car came from, even when it has been changed here since.
+  const linkedCar = () => (cars || []).find(c => c.id === project.preview.carId) || null;
   async function loadCars() {
     cars = await desktop.listCars();
     render();
@@ -165,7 +167,7 @@ const CarPage = (() => {
     const body = carBody(),
       own = project.preview.side || project.preview.top,
       mine = savedCar();
-    return `<div class="cp-bar"><button class="cp-car" id="cp-car" title="Change the car, scale or measurements"><img src="${E(project.preview.side?.src || carImage(body, 'side'))}" alt=""><span><b>${mine ? E(mine.name) : own ? 'Your own car' : E(DM.CAR_BODIES[body].label)}</b><small>1:${project.scale} · ${fmt(project.preview.length)} mm long</small></span>${icon('chev')}</button><div class="seg" role="group" aria-label="Views">${[
+    return `<div class="cp-bar"><button class="cp-car" id="cp-car" title="Change the car, scale or measurements"><img src="${E(project.preview.side?.src || carImage(body, 'side'))}" alt=""><span><b>${mine ? E(mine.name) : own && linkedCar() ? `${E(linkedCar()!.name)} (changed)` : own ? 'Your own car' : E(DM.CAR_BODIES[body].label)}</b><small>1:${project.scale} · ${fmt(project.preview.length)} mm long</small></span>${icon('chev')}</button><div class="seg" role="group" aria-label="Views">${[
       ['both', 'Side + top'],
       ['side', 'Side'],
       ['top', 'Top']
@@ -216,17 +218,21 @@ const CarPage = (() => {
   // uses, so a shared sheet or a deleted car changes nothing on it.
   function myCars(own: boolean) {
     const mine = savedCar(),
+      linked = own && !mine ? linkedCar() : null,
       list = cars || [];
     const cards = list
       .map(c => {
         const ref = c.side || c.top!;
-        return `<div class="cp-mycar" data-cp-mycar-card="${E(c.id)}"><button class="cp-body" data-cp-mycar="${E(c.id)}" aria-pressed="${mine?.id === c.id}"><img src="${E(ref.src)}" alt=""><b>${E(c.name)}</b><small>model ${fmt(c.length)} mm${c.side && c.top ? '' : c.side ? ' · side only' : ' · top only'}</small></button><span class="cp-mycar-tools"><button class="ghost" data-cp-car-rename="${E(c.id)}" title="Rename ${E(c.name)}">Rename</button><button class="ghost icon-only danger" data-cp-car-delete="${E(c.id)}" title="Delete ${E(c.name)} from My cars" aria-label="Delete ${E(c.name)} from My cars">${icon('trash')}</button></span></div>`;
+        return `<div class="cp-mycar" data-cp-mycar-card="${E(c.id)}"><button class="cp-body" data-cp-mycar="${E(c.id)}" aria-pressed="${mine?.id === c.id}"><img src="${E(ref.src)}" alt=""><b>${E(c.name)}</b><small>${linked?.id === c.id ? 'changed on this sheet' : `model ${fmt(c.length)} mm${c.side && c.top ? '' : c.side ? ' · side only' : ' · top only'}`}</small></button><span class="cp-mycar-tools"><button class="ghost" data-cp-car-rename="${E(c.id)}" title="Rename ${E(c.name)}">Rename</button><button class="ghost icon-only danger" data-cp-car-delete="${E(c.id)}" title="Delete ${E(c.name)} from My cars" aria-label="Delete ${E(c.name)} from My cars">${icon('trash')}</button></span></div>`;
       })
       .join('');
-    const save =
-      own && !mine
-        ? `<button id="cp-save-car" ${list.length >= DM.LIMITS.cars ? 'disabled' : ''}>${icon('save')}Save this car to My cars</button>`
-        : '';
+    // A saved car changed on this sheet (another photo, new measurements) can be updated in place.
+    const full = list.length >= DM.LIMITS.cars ? 'disabled' : '',
+      save = linked
+        ? `<button id="cp-update-car" class="primary">${icon('save')}Update ${E(linked.name)}</button><button id="cp-save-car" ${full}>Save as a new car</button>`
+        : own && !mine
+          ? `<button id="cp-save-car" ${full}>${icon('save')}Save this car to My cars</button>`
+          : '';
     const hint = !cars
       ? 'Loading My cars…'
       : list.length
@@ -242,9 +248,34 @@ const CarPage = (() => {
       p.length = car.length;
       p.width = car.width;
       p.height = car.height;
+      p.carId = car.id;
       if (!car[p.view as 'side' | 'top']) p.view = car.side ? 'side' : 'top';
     });
     toast(`${car.name} is the car on this sheet.`);
+  }
+  // The sheet's car as it is now: photos and measurements, to store in My cars.
+  function sheetCar(): Pick<SavedCar, 'length' | 'width' | 'height' | 'side' | 'top'> {
+    const p = project.preview;
+    return {
+      length: p.length,
+      width: p.width,
+      height: p.height,
+      side: DM.clone(p.side || null),
+      top: DM.clone(p.top || null)
+    };
+  }
+  // Remembers on the sheet which saved car it shows (not an undo step of its own: it follows the car).
+  function link(id: string) {
+    project.preview.carId = id;
+    revision++;
+    scheduleSave();
+  }
+  async function updateCar() {
+    const car = linkedCar();
+    if (!car) return;
+    const stored = await desktop.saveCar({ ...car, ...sheetCar() });
+    await loadCars();
+    toast(`${stored.name} is updated in My cars. Sheets that already use it keep their own copy.`);
   }
   // Saves the sheet's own car under a name you choose.
   function saveDialog() {
@@ -254,17 +285,8 @@ const CarPage = (() => {
     const already = savedCar();
     if (already) return toast(`${already.name} is already in My cars.`);
     nameDialog('Save to My cars', 'My car', async name => {
-      const car = await desktop.saveCar({
-        id: DM.uid(),
-        name,
-        length: p.length,
-        width: p.width,
-        height: p.height,
-        side: DM.clone(p.side || null),
-        top: DM.clone(p.top || null),
-        added: '',
-        updated: ''
-      });
+      const car = await desktop.saveCar({ id: DM.uid(), name, ...sheetCar(), added: '', updated: '' });
+      link(car.id);
       await loadCars();
       toast(`${car.name} is in My cars. Use it on any sheet from Your car.`);
     });
@@ -594,6 +616,7 @@ const CarPage = (() => {
       return car && run(() => useSavedCar(car));
     }
     if (b.id === 'cp-save-car') return saveDialog();
+    if (b.id === 'cp-update-car') return run(updateCar);
     if (b.dataset.cpCarRename) {
       const car = saved(b.dataset.cpCarRename);
       if (!car) return;
@@ -627,6 +650,7 @@ const CarPage = (() => {
           mutate(() => {
             project.preview.side = null;
             project.preview.top = null;
+            delete project.preview.carId;
           });
         await chooseCarBody(b.dataset.cpBody);
       });
@@ -642,6 +666,7 @@ const CarPage = (() => {
         mutate(() => {
           project.preview.side = null;
           project.preview.top = null;
+          delete project.preview.carId;
         });
         await chooseCarBody(carBody());
       });
@@ -678,7 +703,11 @@ const CarPage = (() => {
         toast(
           'Your car is set. Decals on it show at their real size.',
           false,
-          savedCar() ? {} : { action: { label: 'Save to My cars', run: saveDialog } }
+          savedCar()
+            ? {}
+            : linkedCar()
+              ? { action: { label: `Update ${linkedCar()!.name}`, run: () => updateCar().catch(fail) } }
+              : { action: { label: 'Save to My cars', run: saveDialog } }
         );
       });
   });
