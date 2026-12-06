@@ -337,6 +337,7 @@ var DM = (() => {
         opacity: (i.opacity ?? 1) * (g.opacity ?? 1),
         page: g.page
       };
+      delete child.hidden; // a part hidden in the group shows again as a decal of its own
       return g.ink === 'colour' ? child : inheritInk(child, g.ink);
     });
   }
@@ -525,6 +526,9 @@ var DM = (() => {
       i.baseW = number(i.baseW, 0.1, 1000);
       i.baseH = number(i.baseH, 0.1, 1000);
       i.children = i.children.map((c: unknown) => validateItem(c, depth + 1));
+      // Hidden parts (Layers tab); a group keeps at least one part showing.
+      for (const c of i.children) if (c.hidden !== true || i.kind !== 'group') delete c.hidden;
+      if (i.children.every((c: SheetItem) => c.hidden)) delete i.children[0].hidden;
       if (i.kind === 'slice') i.ink = i.children.some(hasWhite) ? 'colour-white' : 'colour';
     }
     if (i.curve !== undefined) {
@@ -702,6 +706,7 @@ var DM = (() => {
     // Mirroring: a decal that is never flipped, and parts of a picture that stay unflipped
     // (mirror-parts.ts). Parts that no longer fit the picture (it was cropped or replaced) go.
     if (i.keepReadable !== true) delete i.keepReadable;
+    if (depth === 0) delete i.hidden; // only parts of a group can be hidden
     const parts = i.kind === 'image' ? keepParts(i.keepParts, i.pixelsW, i.pixelsH) : null;
     if (parts) i.keepParts = parts;
     else delete i.keepParts;

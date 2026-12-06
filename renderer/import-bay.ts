@@ -350,6 +350,16 @@ const ImportBay = (() => {
     await loadCar(carBody()).catch(() => {});
     if (session !== s || s.step !== 'size') return;
     const raster = DM.rasters(first);
+    // Vector files: split into their parts (a group), unless the file is one piece or unsafe to split.
+    const vectors = arts.filter(SvgSplit.splittable),
+      split = vectors.length ? SvgSplit.preview(vectors[0].svg) : null;
+    const splitField = !split
+      ? ''
+      : 'parts' in split
+        ? `<label class="check bay-split" title="Each part becomes a layer you can fold open in the Layers tab"><input id="split-parts" type="checkbox" ${settings.splitParts !== false ? 'checked' : ''}>Split into parts <small>${vectors.length > 1 ? 'where a file has them' : `· ${split.parts} parts`}</small></label>`
+        : vectors.length === 1
+          ? `<p class="hint bay-split">Kept as one decal: ${E(split.reason)}.</p>`
+          : `<label class="check bay-split"><input id="split-parts" type="checkbox" ${settings.splitParts !== false ? 'checked' : ''}>Split into parts <small>where a file has them</small></label>`;
     host.innerHTML = `<div class="bay-stage"><div class="bay-tb"><span class="eyebrow" id="bay-car-label"></span><span class="spacer"></span><div class="seg" role="group" aria-label="Car view"><button data-bay-view="side">Side</button><button data-bay-view="top">Top</button></div></div><div class="bay-view"><div class="bay-car" id="bay-car"></div><div class="bay-ruler"><i></i><span id="bay-ruler"></span><i></i></div></div></div>
 <aside class="bay-side"><h3>How big?</h3><div class="field"><label for="import-width">Printed width</label><div class="bay-big"><button id="bay-minus" aria-label="0.5 mm smaller">${icon('minus')}</button><span class="bay-big-input"><input id="import-width" type="number" min=".1" max="1000" step=".1" value="${s.width.toFixed(2)}"><span>mm</span></span><button id="bay-plus" aria-label="0.5 mm larger">${icon('plus')}</button></div><span id="import-size-info" class="bay-dims"></span></div>
 <div class="field"><label>Or pick where it goes</label><div class="bay-picks" id="bay-picks"></div></div>
@@ -360,7 +370,7 @@ const ImportBay = (() => {
       [4, '4']
     ]
       .map(([n, label]) => `<button data-copies="${n}" aria-pressed="${n === s.copies}">${label}</button>`)
-      .join('')}</div></div></div>
+      .join('')}</div></div></div>${splitField}
 <p id="bay-quality" class="bay-quality"></p>${arts.length > 1 ? `<p class="hint">${arts.length} decals are sized together: each keeps its size relative to the first.</p>` : ''}${s.warning ? `<p class="notice">${E(s.warning)}</p>` : ''}<p class="hint">The model scale becomes the car preview's scale; decals already on the sheet keep their printed sizes.</p><p class="dialog-error bay-error" role="alert"></p></aside>`;
     const q = (sel: string) => host.querySelector(sel) as PageElement;
     const carLength = () => (project.preview.length * project.scale) / s.target!;
@@ -443,6 +453,12 @@ const ImportBay = (() => {
       }
       draw();
     };
+    if (q('#split-parts'))
+      q('#split-parts').onchange = () => {
+        settings.splitParts = q('#split-parts').checked;
+        revision++;
+        scheduleSave();
+      };
     q('#bay-minus').onclick = () => setWidth(half((Number(q('#import-width').value) || 1) - 0.5));
     q('#bay-plus').onclick = () => setWidth(half((Number(q('#import-width').value) || 0) + 0.5));
     q('#import-target').oninput = () => {
@@ -463,11 +479,12 @@ const ImportBay = (() => {
       try {
         const w = DM.number(q('#import-width').value, 0.1, 1000, 'Width'),
           k = w / first.w;
+        const splitting = !!q('#split-parts')?.checked;
         const placed = arts.map(a => {
           const out = DM.clone(a);
           out.w = DM.number(a.w * k, 0.1, 1000, 'Width');
           out.h = DM.number(out.w / (a.w / a.h), 0.1, 1000, 'Height');
-          return out;
+          return (splitting && SvgSplit.toGroup(out)) || out;
         });
         finish({ arts: placed, referenceScale: s.target!, copies: s.copies! });
       } catch (e) {

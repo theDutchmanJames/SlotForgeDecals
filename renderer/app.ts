@@ -4,6 +4,9 @@ const $ = (s: string) => document.querySelector(s) as PageElement,
   $$ = (s: string) => [...document.querySelectorAll(s)] as PageElement[],
   E = DM.esc;
 const icons: Record<string, string> = {
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+  'eye-off':
+    'M3 3l18 18 M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9 M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 5.4-1.6 M9.9 9.9a3 3 0 0 0 4.2 4.2',
   sheet: 'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h5',
   library: 'M3 5h7l2 2h9v13H3z M7 11h10 M7 15h6',
   share: 'M12 16V3 M7 8l5-5 5 5 M4 13v8h16v-8',
@@ -934,6 +937,25 @@ function remeasureText(i: SheetItem) {
   i.textBounds = b;
   i.w = (i.h * b.w) / b.h;
 }
+// Groups folded open in the Layers tab (for this session).
+const openLayers = new Set<string>();
+const layerThumb = (i: SheetItem, prefix: string) => {
+  const b = DM.bounds(i),
+    pad = Math.max(b.w, b.h) * 0.06;
+  return `<span class="layer-thumb"><svg viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}"><g transform="${itemTransform(i)}" opacity="${i.opacity}">${Art.body(i, prefix)}</g></svg></span>`;
+};
+// A group's parts, the top one first: pick one to edit it, hide it, keep it readable, or delete it.
+function partRows(g: SheetItem, n: number) {
+  const off = g.locked ? 'disabled' : '',
+    last = g.children!.filter(c => !c.hidden).length <= 1;
+  return g
+    .children!.map((c, j) => {
+      const key = `${E(g.id)}:${j}`;
+      return `<div class="layer-row layer-part ${c.hidden ? 'is-hidden' : ''}"><button class="layer-main" data-layer-part="${key}" title="Edit ${E(c.name)} in the group" ${off}>${layerThumb(c, `layer${n}p${j}`)}<span class="layer-name">${E(c.name)}<small>${c.hidden ? 'Hidden' : E(DM.artworkType(c))}${c.keepReadable ? ' · stays readable' : ''}</small></span></button><button class="ghost icon-only layer-tool" data-part-hide="${key}" aria-pressed="${!!c.hidden}" title="${c.hidden ? 'Show' : 'Hide'} this part" aria-label="${c.hidden ? 'Show' : 'Hide'} ${E(c.name)}" ${off || (!c.hidden && last ? 'disabled' : '')}>${icon(c.hidden ? 'eye-off' : 'eye')}</button><button class="ghost icon-only layer-tool" data-part-readable="${key}" aria-pressed="${!!c.keepReadable}" title="Keep readable when mirrored" aria-label="Keep ${E(c.name)} readable when mirrored" ${off}>${icon('mirror')}</button><button class="ghost icon-only layer-tool danger" data-part-delete="${key}" title="Delete this part" aria-label="Delete ${E(c.name)}" ${off || (g.children!.length <= 1 ? 'disabled' : '')}>${icon('trash')}</button></div>`;
+    })
+    .reverse()
+    .join('');
+}
 function renderLayers() {
   const onPage = project.items.filter(i => i.page === page);
   $('#layers-count').textContent = String(onPage.length);
@@ -942,12 +964,73 @@ function renderLayers() {
   $('#layers').innerHTML =
     onPage
       .map((i, n) => {
-        const b = DM.bounds(i),
-          pad = Math.max(b.w, b.h) * 0.06;
-        return `<div class="layer-row ${selected.has(i.id) ? 'active' : ''} ${i.locked ? 'locked' : ''}"><button class="layer-main" data-layer="${E(i.id)}" title="${E(i.name)} · Shift-click to add to the selection"><span class="layer-thumb"><svg viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}"><g transform="${itemTransform(i)}" opacity="${i.opacity}">${Art.body(i, 'layer' + n)}</g></svg></span><span class="layer-name">${E(i.name)}<small>${E(DM.artworkType(i))} · ${fmt(i.w)} × ${fmt(i.h)} mm</small></span></button><button class="ghost icon-only layer-lock" data-layer-lock="${E(i.id)}" title="${i.locked ? 'Unlock' : 'Lock'}" aria-label="${i.locked ? 'Unlock' : 'Lock'} ${E(i.name)}" aria-pressed="${i.locked}">${icon(i.locked ? 'lock' : 'unlock')}</button></div>`;
+        const foldable = i.kind === 'group' && !i.artOutline,
+          open = foldable && openLayers.has(i.id);
+        const fold = foldable
+          ? `<button class="ghost icon-only layer-fold" data-layer-fold="${E(i.id)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} its ${i.children!.length} parts" aria-label="${open ? 'Hide' : 'Show'} the parts of ${E(i.name)}">${icon('chev')}</button>`
+          : '<span class="layer-fold-space"></span>';
+        return `<div class="layer-group ${open ? 'open' : ''}"><div class="layer-row ${selected.has(i.id) ? 'active' : ''} ${i.locked ? 'locked' : ''}">${fold}<button class="layer-main" data-layer="${E(i.id)}" title="${E(i.name)} · Shift-click to add to the selection">${layerThumb(i, 'layer' + n)}<span class="layer-name">${E(i.name)}<small>${foldable ? `${i.children!.length} parts` : E(DM.artworkType(i))} · ${fmt(i.w)} × ${fmt(i.h)} mm</small></span></button><button class="ghost icon-only layer-lock" data-layer-lock="${E(i.id)}" title="${i.locked ? 'Unlock' : 'Lock'}" aria-label="${i.locked ? 'Unlock' : 'Lock'} ${E(i.name)}" aria-pressed="${i.locked}">${icon(i.locked ? 'lock' : 'unlock')}</button></div>${open ? `<div class="layer-parts">${partRows(i, n)}</div>` : ''}</div>`;
       })
       .reverse()
       .join('') || '<p class="hint">Decals on this page appear here, the top one first.</p>';
+  const part = (key: string) => {
+    const [id, j] = key.split(':'),
+      g = project.items.find(x => x.id === id);
+    return g?.children?.[Number(j)] ? { g, j: Number(j) } : null;
+  };
+  // Changes to a part are one undo step on the group.
+  const changePart = (key: string, fn: (g: SheetItem, j: number) => void) => {
+    const p = part(key);
+    if (!p) return;
+    try {
+      mutate(() => {
+        if (p.g.locked) throw Error('Unlock this group before editing it.');
+        fn(p.g, p.j);
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  for (const b of $$('#layers [data-layer-fold]'))
+    b.onclick = () => {
+      const id = b.dataset.layerFold!;
+      openLayers.has(id) ? openLayers.delete(id) : openLayers.add(id);
+      renderLayers();
+    };
+  for (const b of $$('#layers [data-layer-part]'))
+    b.onclick = () => {
+      const p = part(b.dataset.layerPart!);
+      if (!p) return;
+      selected = new Set([p.g.id]);
+      render();
+      try {
+        editGroup(p.j);
+      } catch (e) {
+        fail(e);
+      }
+    };
+  for (const b of $$('#layers [data-part-hide]'))
+    b.onclick = () =>
+      changePart(b.dataset.partHide!, (g, j) => {
+        const c = g.children![j];
+        if (c.hidden) delete c.hidden;
+        else if (g.children!.filter(x => !x.hidden).length > 1) c.hidden = true;
+        else throw Error('A group keeps at least one part showing.');
+      });
+  for (const b of $$('#layers [data-part-readable]'))
+    b.onclick = () =>
+      changePart(b.dataset.partReadable!, (g, j) => {
+        const c = g.children![j];
+        if (c.keepReadable) delete c.keepReadable;
+        else c.keepReadable = true;
+      });
+  for (const b of $$('#layers [data-part-delete]'))
+    b.onclick = () =>
+      changePart(b.dataset.partDelete!, (g, j) => {
+        if (g.children!.length <= 1) throw Error('A group keeps at least one part.');
+        g.children!.splice(j, 1);
+        if (g.children!.every(c => c.hidden)) delete g.children![0].hidden;
+      });
   for (const b of $$('#layers [data-layer]'))
     b.onclick = e => {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
@@ -1520,7 +1603,7 @@ const HELP_TOPICS = [
   ],
   [
     'The editor',
-    '<p>The <strong>top bar</strong> shows the sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. <strong>Export PDF</strong> is on the right; its arrow lists the cutter file, the sizing proof, sharing the sheet and the print notes.</p><p>The <strong>tools</strong> are down the left edge: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. Snap at the bottom rounds moves to whole millimetres.</p><p>The <strong>left panel</strong> has three tabs: your decal <strong>Library</strong>, the <strong>Layers</strong> of this page (top first, with a lock for each) and the <strong>Pages</strong>. The <strong>right panel</strong> has <strong>Decal</strong> for the selection and <strong>Sheet &amp; paper</strong> for paper size, scale, margins, white ink and cut lines.</p><p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <strong>Fit check</strong> in the corner shows the selection on the car; hide it with its arrow.</p><p><strong>Ctrl+K</strong> finds any tool, decal on the sheet or setting by name.</p>'
+    '<p>The <strong>top bar</strong> shows the sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. <strong>Export PDF</strong> is on the right; its arrow lists the cutter file, the sizing proof, sharing the sheet and the print notes.</p><p>The <strong>tools</strong> are down the left edge: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. Snap at the bottom rounds moves to whole millimetres.</p><p>The <strong>left panel</strong> has three tabs: your decal <strong>Library</strong>, the <strong>Layers</strong> of this page (top first, with a lock for each) and the <strong>Pages</strong>. A group folds open with its arrow to show its parts: click a part to edit it in the group, or hide it, keep it readable when mirrored, or delete it. Vector files (SVG, PDF, EPS) are split into their parts when imported, so a logo’s lettering, badge and background are parts of their own; untick <strong>Split into parts</strong> in the Import bay to keep a file whole. The <strong>right panel</strong> has <strong>Decal</strong> for the selection and <strong>Sheet &amp; paper</strong> for paper size, scale, margins, white ink and cut lines.</p><p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <strong>Fit check</strong> in the corner shows the selection on the car; hide it with its arrow.</p><p><strong>Ctrl+K</strong> finds any tool, decal on the sheet or setting by name.</p>'
   ],
   [
     'Import & prepare artwork<p><strong>Notices</strong> appear above the status bar: after deleting decals, recolouring or repeating, their <strong>Undo</strong> button takes that change back. Questions before something big show what will happen and what stays safe; Esc changes nothing. If something goes wrong, the window says first that your work is safe, then what you can do.</p>',
@@ -2010,20 +2093,24 @@ function retainArtworkFonts(art: SheetItem) {
     if (families.has(f.family) && !project.fonts.some(x => x.family === f.family))
       project.fonts.push(DM.clone(f));
 }
-function editGroup() {
+function editGroup(index = 0) {
   const source = current();
   if (source?.kind !== 'group') throw Error('Select a grouped decal.');
   if (source.artOutline) throw Error('Use Adjust outline or Remove outline for this decal.');
-  CreationUI.groupDialog(source, edited => {
-    mutate(() => {
-      const n = project.items.findIndex(i => i.id === source.id);
-      if (n < 0) throw Error('This decal is no longer on the sheet.');
-      if (project.items[n].locked) throw Error('Unlock this group before editing.');
-      retainArtworkFonts(edited);
-      project.items[n] = edited;
-    });
-    toast('Group updated. Save to your library to keep a reusable copy.');
-  });
+  CreationUI.groupDialog(
+    source,
+    edited => {
+      mutate(() => {
+        const n = project.items.findIndex(i => i.id === source.id);
+        if (n < 0) throw Error('This decal is no longer on the sheet.');
+        if (project.items[n].locked) throw Error('Unlock this group before editing.');
+        retainArtworkFonts(edited);
+        project.items[n] = edited;
+      });
+      toast('Group updated. Save to your library to keep a reusable copy.');
+    },
+    { index }
+  );
 }
 // Batch of race numbers: every plate (or pair) goes to the first free spot, filling the
 // current page first and adding pages as needed.
@@ -2151,7 +2238,7 @@ const actions = {
   slice: () => sliceDialog(),
   'artwork-outline': outlineSelected,
   'remove-outline': removeOutline,
-  'edit-group': editGroup,
+  'edit-group': () => editGroup(),
   'number-template': () => MakeTools.show('number'),
   'text-tool': () => MakeTools.show('text'),
   'prepare-image': prepareSelected,

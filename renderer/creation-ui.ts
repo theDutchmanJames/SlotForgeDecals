@@ -125,10 +125,15 @@ var CreationUI = (function () {
     };
     update();
   }
-  function groupDialog(source: SheetItem, commit: (group: SheetItem) => void) {
+  /** options.index: the part to select first (a part clicked in the Layers tab). */
+  function groupDialog(
+    source: SheetItem,
+    commit: (group: SheetItem) => void,
+    options: { index?: number } = {}
+  ) {
     const session = Creation.session(source);
     let scope: any[] = [],
-      index = 0;
+      index = Math.max(0, Math.min((source.children?.length || 1) - 1, options.index || 0));
     showDialog(
       'Edit group',
       source.name + ' · Changes apply together when you save.',

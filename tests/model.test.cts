@@ -65,6 +65,27 @@ test('invalid project dimensions, pages and duplicate IDs are rejected', () => {
   assert.throws(() => M.validateProject({ ...p, items: [{ ...a, w: NaN }] }));
   assert.throws(() => M.validateProject({ ...p, items: [{ ...a, page: 3 }] }));
 });
+test('only parts of a group can be hidden, one part always shows, and ungrouping shows them all', () => {
+  const a = M.item('rect', { x: 0, y: 0, w: 10, h: 10 }),
+    b = M.item('ellipse', { x: 12, y: 0, w: 10, h: 10, hidden: true });
+  const g = M.group([a, b]);
+  g.children![1].hidden = true;
+  assert.equal(M.validateItem(g).children![1].hidden, true);
+  assert(!('hidden' in M.validateItem({ ...a, hidden: true })), 'a decal on the sheet is never hidden');
+  const all = M.validateItem({ ...g, children: g.children!.map((c: SheetItem) => ({ ...c, hidden: true })) });
+  assert.deepEqual(
+    all.children!.map((c: SheetItem) => !!c.hidden),
+    [false, true],
+    'the first part shows again'
+  );
+  assert(
+    !(
+      'hidden' in
+      M.validateItem({ ...g, children: [g.children![0], { ...g.children![1], hidden: 'yes' }] }).children![1]
+    )
+  );
+  assert(M.ungroup({ ...g, x: 5, y: 5 }).every((c: SheetItem) => !c.hidden));
+});
 test('a sheet remembers which saved car it uses; anything else in that place is dropped', () => {
   const p = M.project();
   assert.equal(M.validateProject({ ...p, preview: { ...p.preview, carId: 'car-1' } }).preview.carId, 'car-1');

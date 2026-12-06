@@ -25,6 +25,8 @@ interface SheetItem {
   ink: string;
   /** Where the decal sits on each car view ('side', 'top'), in mm on the car picture. */
   carPositions?: Record<string, { x: number; y: number }>;
+  /** A part of a group that is not drawn or printed (hidden from the Layers tab). */
+  hidden?: boolean;
   /** Mirroring leaves this decal unflipped (it still moves to its mirrored place in a group). */
   keepReadable?: boolean;
   /** A picture's parts (in its pixels) that stay unflipped when it is mirrored (mirror-parts.ts). */

@@ -49,6 +49,7 @@ renderer/car-page.js
 renderer/library-shelf.js
 renderer/import-bay.js
 renderer/art.js
+renderer/svg-split.js
 renderer/settings-page.js
 renderer/make-tools.js
 renderer/app.js

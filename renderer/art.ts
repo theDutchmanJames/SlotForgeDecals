@@ -329,7 +329,9 @@ var Art = (function () {
           .join('')}</g></g>`;
       case 'group':
         return `<g transform="scale(${i.w / i.baseW} ${i.h / i.baseH})">${i
-          .children!.filter((c: SheetItem) => mode !== 'white' || i.ink !== 'colour' || DM.hasWhite(c))
+          .children!.filter(
+            (c: SheetItem) => !c.hidden && (mode !== 'white' || i.ink !== 'colour' || DM.hasWhite(c))
+          )
           .map((c: SheetItem, j: number) =>
             element(c, prefix + 'c' + j, mode === 'white' && i.ink !== 'colour' ? 'all' : mode)
           )

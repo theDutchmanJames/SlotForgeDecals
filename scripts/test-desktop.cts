@@ -42,7 +42,8 @@ const suites = [
   'crash-desktop',
   'update-check',
   'mirror-parts',
-  'loupe'
+  'loupe',
+  'split-layers'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

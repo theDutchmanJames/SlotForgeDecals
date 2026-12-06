@@ -23,6 +23,8 @@ interface Settings {
   /** The loupe's diameter in pixels (160, 240 or 320) and how much it magnifies the sheet (2–6×). */
   loupeSize?: number;
   loupeZoom?: number;
+  /** Import bay: vector files are split into their parts (true or missing) or kept whole. */
+  splitParts?: boolean;
   aspectLock?: boolean;
   fitCheckOpen?: boolean;
   /** Most recent first, as #rrggbb. */
