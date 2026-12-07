@@ -574,17 +574,22 @@ function render() {
 // Print notes: the status bar says how many, the Export menu lists them.
 function renderChecks() {
   const warnings = DM.warnings(project),
-    n = warnings.length;
+    n = warnings.length,
+    empty = !project.items.length;
   $('#checks').classList.toggle('warn', !!n);
+  $('#checks').classList.toggle('empty', empty);
   $('#checks').innerHTML =
-    `<span class="dot"></span>${n ? `${n} print ${n === 1 ? 'note' : 'notes'}` : 'Ready to print'}`;
+    `<span class="dot"></span>${n ? `${n} print ${n === 1 ? 'note' : 'notes'}` : empty ? 'Nothing to print yet' : 'Ready to print'}`;
   $('#print-ready').classList.toggle('warn', !!n);
-  $('#print-ready').innerHTML = n
-    ? `<b>${icon('warn')}${n} print ${n === 1 ? 'note' : 'notes'} to look at</b><ul>${warnings
-        .slice(0, 4)
-        .map(w => `<li>${E(w.text)}</li>`)
-        .join('')}${n > 4 ? `<li>…and ${n - 4} more</li>` : ''}</ul>`
-    : `<b>${icon('check')}Ready to print</b><p>No margin, gap or sharpness problems on ${project.pages === 1 ? 'this page' : `these ${project.pages} pages`}.</p>`;
+  $('#print-ready').classList.toggle('empty', empty);
+  $('#print-ready').innerHTML = empty
+    ? `<b>${icon('page')}Nothing to print yet</b><p>Add artwork to the sheet first.</p>`
+    : n
+      ? `<b>${icon('warn')}${n} print ${n === 1 ? 'note' : 'notes'} to look at</b><ul>${warnings
+          .slice(0, 4)
+          .map(w => `<li>${E(w.text)}</li>`)
+          .join('')}${n > 4 ? `<li>…and ${n - 4} more</li>` : ''}</ul>`
+      : `<b>${icon('check')}Ready to print</b><p>No margin, gap or sharpness problems on ${project.pages === 1 ? 'this page' : `these ${project.pages} pages`}.</p>`;
 }
 // Pages: numbered thumbnails under the sheet and cards in the Pages tab.
 function renderPages() {
@@ -673,7 +678,7 @@ function selectionStatus() {
   placeContextBar();
   $('#selection-status').textContent = selected.size
     ? `${selected.size} selected · Drag to move together · Shift-click to add or remove · Arrow keys nudge 1 mm`
-    : `${project.items.filter(i => i.page === page).length} decals on page ${page + 1} · Drag on empty paper to select several · Ctrl+K finds anything`;
+    : `${((n: number) => `${n} ${n === 1 ? 'decal' : 'decals'}`)(project.items.filter(i => i.page === page).length)} on page ${page + 1} · Drag on empty paper to select several · Ctrl+K finds anything`;
 }
 const fmt = (n: number) => String(Number(n.toFixed(1)));
 // The bar with the selection tools floats just above the selected decals (below them near the top).
@@ -3044,9 +3049,11 @@ const Finder = (() => {
       .filter(i => words.length && match(i.name + ' ' + i.kind))
       .slice(0, 6)
       .map(i => ({ id: i.id, label: i.name, note: `On the sheet · page ${i.page + 1}` }));
-    const tools = TOOLS.filter(([action, label, note, more]) =>
-      match(`${label} ${note} ${more} ${action}`)
-    ).map(([action, label, note]) => ({ action, label, note }));
+    // Tools whose name holds the words come first, then the ones found by their other words.
+    const tools = TOOLS.filter(([action, label, note, more]) => match(`${label} ${note} ${more} ${action}`))
+      .map((t, n) => ({ t, n, rank: match(t[1]) ? 0 : 1 }))
+      .sort((a, b) => a.rank - b.rank || a.n - b.n)
+      .map(({ t: [action, label, note] }) => ({ action, label, note }));
     // Up to three Help articles at the end.
     const help = words.length
       ? Help.search(q)
@@ -3320,6 +3327,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && $$('.wb-menu').some(m => !m.hidden)) {
     closeMenus();
+    return;
+  }
+  if (e.key === 'Escape' && MakeTools.isOpen() && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    MakeTools.close();
     return;
   }
   if (

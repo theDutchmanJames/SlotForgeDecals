@@ -533,7 +533,22 @@ const MakeTools = (() => {
     render();
   }
   const isEditing = () => !!editing;
-  return { show, close, editText, finishText, position, isEditing, shapeItem, textItem };
+  const isOpen = () => !!open && !!box() && !box().hidden;
+  // A click anywhere else closes an open flyout. While a picked shape or text waits for the sheet, a click
+  // on the sheet places it and its Add/Cancel panel stays usable; elsewhere the click cancels it.
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (!isOpen()) return;
+      const t = e.target as Element;
+      if (box().contains(t) || t.closest?.('.tool-rail [data-flyout], dialog')) return;
+      if (CanvasTools.active?.kind === 'place' && t.closest?.('#sheet-scroll, #place-controls, #text-bar'))
+        return;
+      close();
+    },
+    true
+  );
+  return { show, close, isOpen, editText, finishText, position, isEditing, shapeItem, textItem };
 })();
 // The sheet is redrawn on every change: keep the typing box over its text.
 window.addEventListener('resize', () => MakeTools.position());

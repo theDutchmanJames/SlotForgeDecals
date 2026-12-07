@@ -3132,6 +3132,12 @@ kbd {
 .wb-ready.warn {
   background: color-mix(in srgb, #edbd6a 11%, transparent);
 }
+.wb-ready.empty {
+  background: none;
+}
+.wb-ready.empty b .icon {
+  color: var(--muted);
+}
 .wb-ready b {
   display: flex;
   align-items: center;
@@ -3987,6 +3993,14 @@ button.small {
 .wb-status .checks.warn {
   background: color-mix(in srgb, #edbd6a 14%, transparent);
   color: #d69a2e;
+}
+.wb-status .checks.empty {
+  background: none;
+  color: var(--muted);
+}
+.wb-status .checks.empty .dot {
+  background: var(--muted);
+  box-shadow: none;
 }
 .wb-status .footer-wordmark {
   width: 96px;
