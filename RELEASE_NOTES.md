@@ -1,59 +1,55 @@
-# SlotForge Decals 0.7.0
+# SlotForge Decals 0.8.0
 
-Colour fades and double outlines, smart guides, saved styles, warp, and a new Help & Guides with an F1 drawer.
+Easier to find your way: everything you do with a decal is in the bar above it, its settings are in three short tabs, every action has one name, and named versions replace Save.
 
 ## What's new
 
-- **Colour fades:** a drawn shape or text can fade into a second colour in any direction, fade out from the middle, or fade into nothing.
-- **Second outline:** a second outline around the first in its own colour, as on racing numbers.
-- **Smart guides:** while you drag, decals line up with the other decals, the page middle and the margins, and equal gaps snap too.
-- **Styles:** save a decal's look once, then give other decals that look in one click.
-- **Warp:** bend, perspective, slant or wave a decal, with a live preview.
-- **Help & Guides:** a searchable Help window with step-by-step guides, and F1 for help on whatever you are using.
+- **The bar above a decal:** Duplicate, Mirrored copy, Repeat, Align, Warp and Recolour as words, the decal's own edit first, and the rest behind "…".
+- **Look, Size and Print:** the Decal tab holds the decal's settings in three short tabs and remembers the one you used.
+- **Named versions:** every change is saved; click the save line under the sheet's name (or press Ctrl+S) to keep a version with a name.
+- **One name per action:** the same words in buttons, menus, Help and Find (Ctrl+K).
+- **Smaller fixes** from a usability review of the whole app.
 
-## Fades and outlines
+## The bar above a decal
 
-- Under **Colour** in the Decal tab, **Fade** runs the fill into **Fade to** at any angle (0° is left to right, 90° top to bottom). **Radial** fades out from the middle.
-- A slider sets where the two colours meet. **Fade into nothing** fades the fill out.
-- White ink under a fade stays solid.
-- **Second outline** adds an outline around the first, in its own width and colour. Both outlines stay inside the decal's size and grow with it.
+- Select decals and the bar above them holds everything you can do with them. It starts with the decal's own edit: **Edit vector**, **Edit points**, **Adjust shape** or **Crop & background**.
+- With several decals selected, **Group** comes first.
+- **"…"** holds the rarer actions: tracing, outlines, readable parts, **Save to library**, **Move to page…**, **Bring forward**, **Send back** and **Lock**. A locked decal shows **Unlock** in the bar.
+- In a narrow window the bar shows only the icons; point at one to see its name.
 
-## Smart guides
+## The Decal tab
 
-- The edges and middles of what you drag snap to the other decals, the page's middle and its margins. A pink line shows what they line up with.
-- Equal gaps snap too, beside two decals or half-way between them.
-- Turn it off with **Guides** on the tool rail, or hold **Alt** to move freely for a moment.
+- **Look:** the text and typeface, colour with fades and outlines, the colours inside a logo, and styles.
+- **Size:** width and height in millimetres, place and rotation.
+- **Print:** the ink, the cut line and **Keep readable when mirrored**.
+- The Tools section and the Back, Forward and Lock buttons at the bottom are gone; they are in the bar.
 
-## Styles
+## Named versions
 
-- Select a shape or text that looks right, then under **Styles** choose **Save this look as a style**.
-- A style keeps the colours, fade, both outlines and the opacity. For text it also keeps the typeface, bold, italic and spacing.
-- Select other decals and click the style. Groups pass it on to their shapes and text. Pictures and logos keep their own look. Ctrl+Z undoes it.
-- Styles are there on every sheet, up to 24 of them. The × deletes one.
+- There is no Save button: the line under the sheet's name says when the sheet was last saved, such as "Saved just now".
+- Click it, or press **Ctrl+S**, to see the sheet's versions. Give this moment a name, such as "Race day", and **Keep** it.
+- **All versions** opens the sheet's history in the Workshop, where each version shows its name and **Open a copy** brings it back without changing the sheet.
 
-## Warp
+## One name per action
 
-- Select a decal and choose **Warp** under Tools in the Decal tab. Pick **Bend**, **Perspective** (with its narrower end), **Slant** or **Wave**, and set the amount.
-- The warped decal prints as a sharp 600 dpi picture and keeps its original.
-- **Adjust warp** changes the warp. **Remove warp** brings the original back, so you can change its colours or text and warp it again.
-
-## Help & Guides
-
-- The **?** in the top bar opens Help & Guides. It has search, topics in nine groups that follow the app, and 58 articles that each start with a short summary in plain words.
-- The start page walks through a first decal sheet in five steps, and each step ticks itself off as you go.
-- Many articles end with an **Open** button that takes you straight to that tool, tab or page.
-- **F1** opens a drawer with the article for what you are doing: the page, tool, tab or selected decal. It takes the place of the left panel and follows along as you work. F1 again or Esc closes it.
-- A **? Help** pill beside the Decal, Layout and Sheet tabs, and in windows such as Warp, Outline and the Import bay, opens Help too. Over a window, Help opens on top and you return to the window when you close it.
-- Find (Ctrl+K) also lists matching Help articles.
-- Help is no longer a tab in Settings. The old topics and how-tos are now part of the articles.
+- The tool rail holds only the tools for making artwork. **Image** is now **Artwork**.
+- Slice is now **Print part of a page**, in the Pages tab and on the Print on decal paper step.
+- The rail's Arrange button is gone. **Align** is in the bar and the Layout tab, and **Auto-arrange** is in the Layout tab.
+- **Mirrored copy** replaces "Other side" and "Add mirrored copies", and **Flip** replaces "Flip top / bottom".
+- **Import a decal pack** and **Export a decal pack** replace "Import decals" and "Export decals".
+- **Open another sheet…** replaces "Open a saved sheet…", and the Workshop is the one place that holds your sheets.
+- Help and Find use the same names, and Help has a new article on the bar above a decal.
 
 ## Fixes
 
-- Pictures no longer show an unused fill colour swatch in the Decal tab.
+- An empty sheet says **Nothing to print yet** instead of "Ready to print", in the status bar, the Export menu and Print & share.
+- The Shapes, Text and Numbers panels close with Esc or a click elsewhere. A picked shape still lands where you click on the sheet.
+- Find (Ctrl+K) lists the tools whose name holds your words first.
+- The status bar says "1 decal on page 1" instead of "1 decals".
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.7.0 open in 0.6.0. There, fades and second outlines are not shown, and warped decals show as their warped picture. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.8.0 open in 0.7.0, where version names are not shown. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
@@ -66,6 +62,6 @@ The Windows installer installs for your user account only, lets you choose the f
 
 ## Verification and sources
 
-Local verification passed **199 unit tests** and **49 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
+Local verification passed **200 unit tests** and **51 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
 
 Licensed under **AGPL-3.0-or-later**; application source, corresponding Ghostscript and MuPDF sources, revision records and build instructions accompany the release. Bundled components retain their notices in THIRD-PARTY-NOTICES.txt.
