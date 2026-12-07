@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redesign: critique and elevation</title>
+<!-- Preview only: made-up decals, nothing is wired up. Two concepts that apply the design critique and the
+     design elevation review of 0.8.0 (see FINDINGS.md). Tokens: 4px base (4/8/12/16/24), radius 8 controls /
+     12 cards, three working type sizes (12/13/15) + display for titles only, red = brand + one primary
+     action, blue = selection, mono = measurements only. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#14181e;--canvas:#0f1216;--panel:#1b2028;--raised:#242a33;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#2b313b;
+  --accent:#e5484d;--ok:#3ecf8e;--sel:#3b8cff;--gold:#f0b429;--cut:#8b94a1;
+  --cond:'SF Barlow Condensed','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--canvas:#e2dfd8;--panel:#fbfaf7;--raised:#efece6;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#dcd8d0;
+  --accent:#c92424;--ok:#1f9a62;--sel:#1f6fd6;--gold:#b7820a;--cut:#9aa1ab;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 var(--ui);overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.disp{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.grow{flex:1}.mono{font-family:var(--mono);font-weight:500;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{display:flex;align-items:center;gap:8px}
+/* switcher */
+.switch{position:relative;z-index:50;display:flex;align-items:center;gap:12px;height:48px;padding:0 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.switch b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.switch p{margin:0 0 0 auto;font-size:12px;color:var(--faint);max-width:520px;line-height:1.3}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap}
+.seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.seg.full{display:flex}.seg.full button{flex:1}
+.stage{position:absolute;inset:48px 0 0}
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);font-size:13px;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink2)}
+.btn.sm{height:28px;padding:0 8px;font-size:12px}
+.btn.icon{width:32px;padding:0}
+.inp{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 70%,var(--panel));color:var(--faint)}
+.tog{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:8px;color:var(--ink2);font-size:12px}
+.tog i{width:26px;height:15px;border-radius:8px;background:var(--line);position:relative}
+.tog i::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--muted)}
+.tog.on i{background:color-mix(in srgb,var(--sel) 70%,transparent)}.tog.on i::after{left:13px;background:#fff}
+/* shell */
+.app{position:absolute;inset:0;display:flex;flex-direction:column}
+.top{height:56px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 16px;flex:none;position:relative}
+.logo{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#fff;font:700 italic 17px var(--cond)}
+.brand{font:700 italic 21px var(--cond)}
+.sheetname{line-height:1.15}
+.sheetname b{display:block;font:700 italic 19px var(--cond);text-transform:uppercase}
+.sheetname small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.sheetname small i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.nav{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:8px}
+.nav span{padding:5px 12px;border-radius:6px;color:var(--muted)}
+.nav span.on{background:color-mix(in srgb,var(--ink) 11%,var(--panel));color:var(--ink);font-weight:600}
+.path{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px}
+.path .st{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 8px;border-radius:8px;color:var(--muted)}
+.path .st em{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);font:600 12px var(--ui);font-style:normal}
+.path .st.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600}
+.path .st.on em{border-color:var(--ink);background:var(--ink);color:var(--panel)}
+.path .st small{font-size:12px;font-weight:400;color:var(--ok);display:flex;align-items:center;gap:4px}
+.path .st small::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.path .arrow{color:var(--faint)}
+.home{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px;color:var(--ink2)}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.body{flex:1;display:flex;min-height:0}
+.rail{width:60px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px;flex:none}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:4px;width:48px;padding:8px 0 4px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:11px}
+.rail button svg{width:19px;height:19px}
+.rail button.on{background:color-mix(in srgb,var(--ink) 11%,transparent);color:var(--ink)}
+.lp{width:248px;background:var(--panel);border-right:1px solid var(--line);flex:none;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);padding:0 16px;align-items:center;flex:none}
+.tabs span{padding:12px 0 10px;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs span small{color:var(--faint);font-size:12px;margin-left:4px}
+.tabs span.on{color:var(--ink);box-shadow:inset 0 -2px var(--ink);font-weight:600}
+.tabs .more{margin-left:auto;color:var(--muted)}
+.lp .in{padding:12px 16px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:hidden}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border-radius:8px;overflow:hidden}
+.card .pic{height:70px;background:#fff;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.card b{display:block;font-size:12px;font-weight:600;margin-top:6px}.card small{color:var(--faint);font-size:12px}
+.lp .foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;align-items:center;gap:8px}
+.cv{flex:1;background:var(--canvas);position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.cv .area{flex:1;position:relative;overflow:hidden}
+.cvfoot{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--panel) 55%,var(--canvas))}
+.cvfoot .thumb{width:22px;height:30px;border:1.5px solid var(--ink);border-radius:3px;background:#fff}
+.cvfoot .vsep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.paper{position:absolute;background:#fff;box-shadow:0 8px 32px #0005}
+.dc{position:absolute;display:grid;place-items:center}
+.dc.cut::after{content:'';position:absolute;inset:-4px;border:1px dashed var(--cut);border-radius:4px;opacity:.55}
+.dc.sel::before{content:'';position:absolute;inset:-6px;border:1.5px solid var(--sel);border-radius:3px;
+  background:linear-gradient(var(--sel),var(--sel)) 0 0/7px 7px no-repeat,linear-gradient(var(--sel),var(--sel)) 100% 0/7px 7px no-repeat,linear-gradient(var(--sel),var(--sel)) 0 100%/7px 7px no-repeat,linear-gradient(var(--sel),var(--sel)) 100% 100%/7px 7px no-repeat}
+.ctx{position:absolute;display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px #0005;font-size:13px;white-space:nowrap;z-index:5}
+.ctx button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--ink2)}
+.ctx button.first{color:var(--ink);font-weight:600}
+.ctx .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.ctx .dim{font-family:var(--mono);font-size:12px;color:var(--muted);padding:0 8px}
+.rp{width:304px;background:var(--panel);border-left:1px solid var(--line);flex:none;display:flex;flex-direction:column;min-height:0}
+.rp .scroll{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.sec{padding:16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.sec .h{display:flex;align-items:center;gap:8px}
+.sec .h small{margin-left:auto;font-size:12px;color:var(--faint)}
+.head{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
+.head .th{width:44px;height:44px;border-radius:8px;background:#fff;display:grid;place-items:center;flex:none}
+.head b{font-size:15px;font-weight:600}.head small{display:block;color:var(--muted);font-size:12px}
+.sw{display:flex;gap:8px;align-items:center}.sw i{width:28px;height:28px;border-radius:8px;border:1px solid var(--line)}
+.slider{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink2) 92%,var(--line) 92%);flex:1}
+.field{display:flex;flex-direction:column;gap:4px}.field label{font-size:12px;color:var(--muted)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dock{margin-top:auto;border-top:1px solid var(--line);padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.dock .carbox{position:relative;height:104px;border-radius:12px;background:color-mix(in srgb,var(--canvas) 70%,var(--panel));overflow:hidden}
+.dock .carbox img{position:absolute;left:8px;right:8px;top:10px;width:calc(100% - 16px)}
+.status{height:30px;display:flex;align-items:center;gap:12px;padding:0 16px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--muted);flex:none}
+.status .ok{color:var(--ok);display:flex;align-items:center;gap:6px}.status .ok::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--ok)}
+/* car */
+.list{display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px}
+.li.on{background:color-mix(in srgb,var(--sel) 14%,transparent)}
+.li .pic{width:36px;height:28px;border-radius:4px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+.li b{font-size:13px;font-weight:600;display:block}.li small{font-size:12px;color:var(--faint)}
+.li .n{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sub{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 56px;font-size:12px;color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:600;background:var(--raised);color:var(--faint)}
+.chip.on{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.carv{position:absolute;left:24px;right:24px}
+.carv img{width:100%;display:block}
+.carv .lbl{margin-bottom:8px}
+.ondecal{position:absolute;display:grid;place-items:center}
+.ondecal.sel{outline:1.5px solid var(--sel);outline-offset:3px;border-radius:50%}
+/* print */
+.steps{width:248px;background:var(--panel);border-right:1px solid var(--line);flex:none;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.step{display:flex;gap:12px;padding:10px 12px;border-radius:8px}
+.step em{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);font:600 12px var(--ui);font-style:normal;flex:none}
+.step b{display:block;font-weight:600}.step small{color:var(--muted);font-size:12px}
+.step.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}.step.on em{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.step.done em{background:color-mix(in srgb,var(--ok) 18%,transparent);border-color:transparent;color:var(--ok)}
+.pagehead{height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line);flex:none;background:var(--bg)}
+.pagehead h1{margin:0;font-size:24px}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
+.chk i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);flex:none}
+.chk i svg{width:12px;height:12px}
+.chk b{font-weight:600;display:block}.chk small{color:var(--muted);font-size:12px}
+/* annotations */
+.mk{position:absolute;z-index:20;display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#1d1a10;font:700 11px var(--ui);box-shadow:0 4px 12px #0006;cursor:default}
+.mk:hover+.tip,.tip.pin{display:block}
+.tip{display:none;position:absolute;z-index:21;width:260px;padding:8px 12px;border-radius:8px;background:var(--gold);color:#1d1a10;font-size:12px;line-height:1.35;box-shadow:0 8px 24px #0005}
+body.nomarks .mk{display:none}
+/* findings */
+.fd{position:absolute;inset:0;overflow:auto;padding:32px 40px}
+.fd h1{font-size:32px;margin:0 0 4px}
+.fd h2{font-size:20px;margin:32px 0 12px}
+.fd>p{color:var(--muted);margin:0 0 8px;max-width:860px}
+.ft{width:100%;max-width:1280px;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ft th{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ft td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.ft tr:last-child td{border-bottom:0}
+.ft td:first-child{font-weight:700;width:52px;color:var(--muted)}
+.sev{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font-weight:700;font-size:12px}
+.sev.s3{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.sev.s2{background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--gold)}
+.sev.s1{background:var(--raised);color:var(--muted)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1280px}
+.optc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.optc h3{margin:0 0 8px;font-size:22px}
+.optc ul{margin:0;padding-left:18px;color:var(--ink2)}.optc li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="switch">
+  <b>Option</b><div class="seg" id="opt"><button data-v="A">A · Calm workbench</button><button data-v="B">B · One path</button></div>
+  <b>Show</b><div class="seg" id="state"><button data-v="findings">Findings</button><button data-v="editor">Editor</button><button data-v="car">Car</button><button data-v="print">Print</button></div>
+  <b>Theme</b><div class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div class="seg" id="marks"><button data-v="on">Notes</button><button data-v="off">Clean</button></div>
+  <p id="blurb"></p>
+</div>
+<div class="stage" id="stage"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="i-sel" viewBox="0 0 24 24"><path d="m5 3 14 8-6 2-3 6z"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></symbol>
+ <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+ <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></symbol>
+ <symbol id="i-shape" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><rect x="11" y="11" width="9" height="9" rx="1"/></symbol>
+ <symbol id="i-path" viewBox="0 0 24 24"><path d="M4 18c4-10 12 2 16-10"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="8" r="1.5"/></symbol>
+ <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+ <symbol id="i-mir" viewBox="0 0 24 24"><path d="M12 3v18M9 6 3 18h6zM15 6l6 12h-6z"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+ <symbol id="i-al" viewBox="0 0 24 24"><path d="M4 3v18M8 6h12v4H8zM8 14h7v4H8z"/></symbol>
+ <symbol id="i-warp" viewBox="0 0 24 24"><path d="M3 8c6-4 12 4 18 0M3 16c6-4 12 4 18 0M3 8v8M21 8v8"/></symbol>
+ <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M12 6l6 6"/></symbol>
+ <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+ <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></symbol>
+ <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13h6M9 17h4"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+ <symbol id="i-car" viewBox="0 0 24 24"><path d="M3 15v-3l2-4h10l4 4h2v3M3 15h18M7 15a2 2 0 1 0 0 .1M17 15a2 2 0 1 0 0 .1"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+ <symbol id="i-snap" viewBox="0 0 24 24"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></symbol>
+ <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+</defs></svg>
+<script>
+const $ = s => document.querySelector(s);
+const ic = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const q = new URLSearchParams(location.search);
+const S = { opt: q.get('opt') || 'A', state: q.get('state') || 'editor', theme: q.get('theme') || 'dark', marks: q.get('marks') || 'on' };
+
+// --- made-up decals (drawn, not images) ---
+const D = {
+  roundel: s => `<svg viewBox="0 0 40 40" width="${s}" height="${s}"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#e01b24" stroke-width="4"/><text x="20" y="27" text-anchor="middle" font-family="Bahnschrift,Arial" font-weight="700" font-size="20" fill="#111">27</text></svg>`,
+  forge: w => `<svg viewBox="0 0 90 34" width="${w}"><text x="45" y="17" text-anchor="middle" font-family="Arial Black,Arial" font-style="italic" font-weight="900" font-size="18" fill="#111">FORGE</text><rect x="6" y="19" width="78" height="3" fill="#e01b24" transform="skewX(-12)"/><text x="45" y="31" text-anchor="middle" font-family="Arial" font-style="italic" font-weight="700" font-size="9" fill="#111">RACING</text></svg>`,
+  dutch: w => `<svg viewBox="0 0 100 30" width="${w}"><text x="4" y="15" font-family="Arial Black,Arial" font-style="italic" font-weight="900" font-size="15" fill="#111">DUTCH</text><rect x="58" y="5" width="34" height="3.5" fill="#ff5a1f"/><rect x="62" y="11" width="30" height="3.5" fill="#ff5a1f"/><text x="4" y="26" font-family="Arial" font-weight="700" font-size="8.5" letter-spacing=".5" fill="#111">MOTORSPORT</text></svg>`,
+  name: w => `<svg viewBox="0 0 80 12" width="${w}"><rect x="1" y="2" width="10" height="2.6" fill="#ae1c28"/><rect x="1" y="4.6" width="10" height="2.6" fill="#fff" stroke="#ddd" stroke-width=".3"/><rect x="1" y="7.2" width="10" height="2.6" fill="#21468b"/><text x="15" y="9.4" font-family="Arial" font-weight="700" font-size="8" fill="#111">J. DE VRIES</text></svg>`,
+  stripe: w => `<svg viewBox="0 0 100 10" width="${w}"><rect y="1" width="100" height="3" fill="#ff5a1f"/><rect y="5.5" width="100" height="3" fill="#21468b"/></svg>`,
+  shield: s => `<svg viewBox="0 0 30 34" width="${s}"><path d="M2 3h26v14c0 8-7 13-13 15C9 30 2 25 2 17z" fill="#222" stroke="#e01b24" stroke-width="2"/><text x="15" y="21" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="11" fill="#fff">SF</text></svg>`
+};
+const theme = () => document.documentElement.dataset.theme;
+const wordmarkDark = () => theme() === 'dark';
+
+// numbered notes: [n, x, y, text, side]
+function marks(list) {
+  return list.map(([n, x, y, t, side = 'r']) => {
+    const tx = side === 'l' ? `left:${x - 270}px` : `left:${x + 28}px`;
+    return `<div class="mk" style="left:${x}px;top:${y}px">${n}</div><div class="tip" style="${tx};top:${y - 4}px"><b>${n}</b> · ${t}</div>`;
+  }).join('');
+}
+
+function topA(on, quiet) {
+  const navs = ['Workshop', 'Editor', 'Car', 'Decal Library', 'Print & share'];
+  return `<div class="top"><div class="logo">D</div><div class="brand">DECALS</div>
+    <div class="sheetname" style="margin-left:12px"><b>Club racing · No. 27</b><small><i></i>Saved just now ${ic('chev')} · A4 · 1:32 · 1 page</small></div>
+    <div class="nav">${navs.map(n => `<span class="${n === on ? 'on' : ''}">${n}</span>`).join('')}</div>
+    <div class="right"><button class="btn ghost icon">${ic('search')}</button><button class="btn ghost icon">${ic('undo')}</button><button class="btn ghost icon">${ic('redo')}</button>
+    <button class="btn ghost icon">${ic('sun')}</button><button class="btn ghost icon">${ic('gear')}</button><button class="btn ghost icon">${ic('help')}</button>
+    <button class="btn ${quiet ? '' : 'primary'}" style="margin-left:8px">${ic('pdf')} Export PDF</button></div></div>`;
+}
+function topB(step, quiet) {
+  const st = [['1', 'Design'], ['2', 'Fit on car'], ['3', 'Print']];
+  return `<div class="top"><div class="logo">D</div>
+    <button class="btn ghost" style="padding:0 8px">${ic('home')} Home</button>
+    <div class="sheetname" style="margin-left:4px;padding-left:12px;border-left:1px solid var(--line)"><b>Club racing · No. 27</b><small><i></i>Saved just now ${ic('chev')} · A4 · 1:32</small></div>
+    <div class="path">${st.map(([n, t], k) => `${k ? `<span class="arrow">${ic('right')}</span>` : ''}<div class="st ${+n === step ? 'on' : ''}"><em>${n}</em>${t}${n === '3' ? '<small>ready</small>' : ''}</div>`).join('')}</div>
+    <div class="right"><button class="btn ghost icon">${ic('search')}</button><button class="btn ghost icon">${ic('undo')}</button><button class="btn ghost icon">${ic('redo')}</button>
+    <button class="btn ghost icon">${ic('sun')}</button><button class="btn ghost icon">${ic('gear')}</button><button class="btn ghost icon">${ic('help')}</button>
+    <button class="btn ${quiet ? '' : 'primary'}" style="margin-left:8px">${ic('pdf')} Export PDF</button></div></div>`;
+}
+function rail() {
+  return `<div class="rail">${[['sel', 'Select'], ['img', 'Artwork'], ['text', 'Text'], ['hash', 'Number'], ['shape', 'Shape'], ['path', 'Path'], ['merge', 'Merge']]
+    .map(([i, t], k) => `<button class="${k ? '' : 'on'}">${ic(i)}${t}</button>`).join('')}</div>`;
+}
+function leftLib(b) {
+  const items = [['name', 'Driver name', '28 × 4'], ['dutch', 'Dutch Motorsport', '38 × 12'], ['forge', 'Forge Racing', '36 × 14'], ['stripe', 'Racing stripe', '65 × 5'], ['roundel', 'Roundel 27', '18 × 18'], ['shield', 'SF Shield', '11 × 11']];
+  const pic = k => k === 'roundel' ? D.roundel(52) : k === 'shield' ? D.shield(40) : D[k](92);
+  return `<div class="lp"><div class="tabs"><span class="on">Library<small>6</small></span><span>Layers<small>22</small></span><span>Pages<small>1</small></span><span class="more">${ic('more')}</span></div>
+    <div class="in"><div class="inp">${ic('search')} Find a decal…</div>
+    <div class="cards">${items.map(([k, n, s]) => `<div class="card"><div class="pic">${pic(k)}</div><b>${n}</b><small class="mono" style="font-size:11px">${s} mm</small></div>`).join('')}</div></div>
+    <div class="foot">${b ? `${ic('ext')} Open the full library` : `Drag onto the sheet, or drop your own PNG, SVG, EPS or PDF`}</div></div>`;
+}
+// The sheet: 4 roundels, 4 forge, 4 dutch, 4 names, 2 stripes, 4 shields
+function paper(x, y, w, sel = true) {
+  const h = Math.round(w * 297 / 210), c = w / 4;
+  let s = '';
+  const put = (k, i, top, html, cls = '') => s += `<div class="dc cut ${cls}" style="left:${c * i + c * 0.16}px;top:${top}px">${html}</div>`;
+  for (let i = 0; i < 4; i++) put('r', i, h * .045, D.roundel(w * .085), i === 0 && sel ? 'sel' : '');
+  for (let i = 0; i < 4; i++) put('f', i, h * .14, D.forge(w * .19));
+  for (let i = 0; i < 4; i++) put('d', i, h * .24, D.dutch(w * .19));
+  for (let i = 0; i < 4; i++) put('n', i, h * .34, D.name(w * .14));
+  s += `<div class="dc cut" style="left:${c * .16}px;top:${h * .5}px">${D.stripe(w * .3)}</div><div class="dc cut" style="left:${c * 2.16}px;top:${h * .5}px">${D.stripe(w * .3)}</div>`;
+  for (let i = 0; i < 4; i++) put('s', i, h * .58, D.shield(w * .05));
+  return `<div class="paper" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${s}</div>`;
+}
+function ctx(x, y, mid) {
+  return `<div class="ctx" style="left:${x}px;top:${y}px;${mid ? 'transform:translateX(-50%)' : ''}"><span class="dim">18 × 18 mm</span><span class="sep"></span>
+   <button class="first">${ic('pen')} Edit group</button><button>${ic('copy')} Duplicate</button><button>${ic('mir')} Mirrored copy</button><button>${ic('grid')} Repeat</button>
+   <button>${ic('al')} Align</button><button>${ic('warp')} Warp</button><button>${ic('brush')} Recolour</button><button>${ic('more')}</button><span class="sep"></span><button>${ic('trash')}</button></div>`;
+}
+function cvfoot(b) {
+  return `<div class="cvfoot"><span class="thumb"></span><button class="btn ghost icon sm">+</button>
+    ${b ? `<span class="vsep"></span><div class="seg"><button>Sheet</button><button class="on">${ic('split')} Sheet + car</button><button>Car</button></div><span class="faint" style="margin-left:8px;white-space:nowrap">1 selected</span>` : ''}
+    <span class="grow"></span><span class="tog on"><i></i>Snap</span><span class="tog"><i></i>Guides</span><span class="vsep"></span>
+    <span class="mono muted">210 × 297 mm</span><button class="btn ghost icon sm">−</button><span class="mono">58%</span><button class="btn ghost icon sm">+</button></div>`;
+}
+function inspector(dock) {
+  return `<div class="rp"><div class="tabs"><span class="on">Decal</span><span>Layout</span><span>Sheet &amp; paper</span></div>
+   <div class="scroll"><div class="head"><div class="th">${D.roundel(36)}</div><div><b>Roundel 27</b><small>Vector · sharp at any size · 4 on this sheet</small></div></div>
+   <div style="padding:12px 16px 0"><div class="seg full"><button class="on">Look</button><button>Size</button><button>Print</button></div></div>
+   <div class="sec"><div class="h"><span class="eyebrow">Colour</span><small>click one to change it</small></div>
+     <div class="sw"><i style="background:#fff"></i><i style="background:#e01b24"></i><i style="background:#111"></i><span class="grow"></span></div>
+     <div class="row"><span class="muted" style="width:56px;font-size:12px">Opacity</span><span class="slider"></span><span class="mono" style="width:44px;text-align:right">100%</span></div></div>
+   <div class="sec"><div class="h"><span class="eyebrow">Styles</span></div>
+     <div class="row"><button class="btn sm">Save this look</button><span class="faint" style="font-size:12px">then give it to others in one click</span></div></div>
+   ${dock ? `<div class="dock"><div class="h row"><span class="eyebrow">On the car</span><span class="grow"></span><div class="seg"><button class="on">Side</button><button>Top</button></div><button class="btn ghost icon sm">${ic('ext')}</button></div>
+     <div class="carbox"><img src="../../../assets/car-side.png" alt=""><div style="position:absolute;left:128px;top:26px">${D.roundel(24)}</div></div>
+     <div class="row" style="font-size:12px"><span class="muted">Modern GT · 1:32</span><span class="grow"></span><span class="mono muted">18 / 140 mm</span></div></div>` : ''}
+   </div></div>`;
+}
+function editor(b) {
+  const W = innerWidth, cvw = W - 60 - 248 - 304;
+  let area;
+  if (!b) area = paper(cvw / 2 - 230, 64, 460) + ctx(cvw / 2, 16, true);
+  else {
+    const half = cvw / 2;
+    area = paper(half / 2 - 200 + 10, 64, 400) + ctx(16, 16) +
+      `<div style="position:absolute;left:${half}px;top:0;bottom:0;width:1px;background:var(--line)"></div>
+       <div class="carv" style="left:${half + 24}px;top:72px"><div class="eyebrow lbl">Side · Modern GT 1:32</div><img src="../../../assets/car-side.png" alt=""><div class="ondecal sel" style="left:${(half - 48) * .41}px;top:${(half - 48) * .2 + 24}px">${D.roundel((half - 48) * .085)}</div></div>
+       <div class="carv" style="left:${half + 24}px;top:${72 + (half - 48) * .42 + 40}px"><div class="eyebrow lbl">From above</div><img src="../../../assets/car-top.png" alt="" style="max-height:${innerHeight - 48 - 56 - 44 - 72 - (half - 48) * .42 - 90}px;object-fit:contain;object-position:left"></div>`;
+  }
+  const n = b
+    ? [[1, 60 + 248 + 30, 140, 'C1 · The selection is blue with handles; cut lines are faint neutral dashes, so one decal stands out among 22.'],
+       [2, 60 + 248 + cvw / 2 + 40, 60, 'C2 · B: the car sits beside the sheet as a split view (Sheet · Sheet + car · Car in the canvas foot). Nothing floats over the sheet.'],
+       [3, W / 2 - 150, 8, 'B · The top bar is the job: Home, then Design → Fit on car → Print. Print shows "ready" (C11); the status bar is gone.'],
+       [4, 60 + 30, innerHeight - 48 - 70, 'C8 · The library scrolls; "Open the full library" leads to tags and true size. Import/Export a decal pack moved to "…".'],
+       [5, W - 304 - 26, 150, 'E1 · Section heads are small sans caps; the display face is kept for the sheet name and page titles.', 'l'],
+       [6, 60 + 248 + cvw - 260, innerHeight - 48 - 50, 'C7 · Snap and Guides sit with zoom, as canvas settings. Hints from the old status bar live here too.', 'l']]
+    : [[1, 60 + 248 + cvw / 2 - 250, 110, 'C1 · The selection is blue with handles; cut lines are faint neutral dashes, so one decal stands out among 22.'],
+       [2, W - 304 - 26, innerHeight - 48 - 30 - 200, 'C2 · Fit check is docked at the foot of the Decal tab: it no longer covers the sheet. ↗ opens the Car page.', 'l'],
+       [3, W / 2 + 200, 8, 'C5 · Red is the brand and Export PDF only. Active tools and tabs are neutral; selection is blue.'],
+       [4, 60 + 30, innerHeight - 48 - 70, 'C8 · The library scrolls; Import/Export a decal pack moved to the panel\'s "…".'],
+       [5, W - 304 - 26, 150, 'C9 + E1 · One Colour group (swatches, then opacity). Section heads are small sans caps, not the display face.', 'l'],
+       [6, 60 + 248 + cvw - 260, innerHeight - 48 - 30 - 50, 'C7 · Snap and Guides moved from the tool rail to the canvas foot, next to zoom.', 'l'],
+       [7, W - 304 + 230, 64, 'C6 · Help left the panel tabs: one Help, in the top bar (F1 still opens the drawer).', 'l']];
+  return `<div class="app">${b ? topB(1) : topA('Editor')}<div class="body">${rail()}${leftLib(b)}
+    <div class="cv"><div class="area">${area}</div>${cvfoot(b)}</div>${inspector(!b)}</div>
+    ${b ? '' : `<div class="status"><span>1 selected · drag to move together · Shift-click to add or remove</span><span class="grow"></span><span class="ok">Ready to print</span><span>Storage: local folder</span></div>`}
+    ${marks(n)}</div>`;
+}
+function car(b) {
+  const W = innerWidth, cvw = W - 248 - 304;
+  const groups = [['roundel', 'Roundel 27', 4, true, '18 × 18'], ['forge', 'Forge Racing', 4, 0, '36 × 14'], ['dutch', 'Dutch Motorsport', 4, 0, '38 × 12'], ['name', 'Driver name', 4, 0, '28 × 4'], ['stripe', 'Racing stripe', 2, 0, '65 × 5'], ['shield', 'SF Shield', 4, 0, '11 × 11']];
+  const pic = k => k === 'roundel' ? D.roundel(24) : k === 'shield' ? D.shield(20) : D[k](34);
+  const list = `<div class="lp"><div class="tabs"><span class="on">On this sheet<small>6 decals · 22 copies</small></span></div><div class="in"><div class="list">${groups.map(([k, n, c, open, mm]) =>
+    `<div class="li ${open ? 'on' : ''}"><span class="pic">${pic(k)}</span><div><b>${n}</b><small class="mono" style="font-size:11px">${mm} mm</small></div><span class="n">×${c}</span>${ic(open ? 'chev' : 'right', 'faint')}</div>` +
+    (open ? [1, 2, 3, 4].map(i => `<div class="sub">Copy ${i}<span class="grow"></span><span class="chip ${i < 3 ? 'on' : ''}">Side</span><span class="chip ${i === 1 ? 'on' : ''}">Top</span></div>`).join('') : '')).join('')}</div></div></div>`;
+  const cw = cvw - 48, sideH = cw * .36;
+  const area = `<div class="carv" style="top:40px"><div class="eyebrow lbl">Left side</div><img src="../../../assets/car-side.png" alt="" style="max-width:${cw}px"><div class="ondecal sel" style="left:${cw * .41}px;top:${sideH * .5 + 24}px">${D.roundel(cw * .07)}</div></div>
+    <div class="carv" style="top:${40 + sideH + 70}px"><div class="eyebrow lbl">From above</div><img src="../../../assets/car-top.png" alt="" style="max-height:${innerHeight - 48 - 56 - 44 - sideH - 150}px;object-fit:contain;object-position:left"></div>`;
+  const right = `<div class="rp"><div class="tabs"><span class="on">On the car</span></div><div class="scroll"><div class="head"><div class="th">${D.roundel(36)}</div><div><b>Roundel 27 · copy 1</b><small>Side and top placed</small></div></div>
+    <div class="sec"><div class="h"><span class="eyebrow">Size</span><small>one decal, one size</small></div><div class="g2"><div class="field"><label>Width</label><div class="inp mono" style="color:var(--ink)">18 mm</div></div><div class="field"><label>Height</label><div class="inp mono" style="color:var(--ink)">18 mm</div></div></div>
+      <div class="row"><span class="muted" style="font-size:12px">Of the car's length</span><span class="slider" style="background:linear-gradient(90deg,var(--ink2) 13%,var(--line) 13%)"></span><span class="mono">13%</span></div></div>
+    <div class="sec"><div class="h"><span class="eyebrow">Where it sits</span></div><div class="row"><span style="width:90px">Side</span><span class="chip on">placed</span><span class="grow"></span><button class="btn sm">Move</button></div><div class="row"><span style="width:90px">From above</span><span class="chip on">placed</span><span class="grow"></span><button class="btn sm">Move</button></div></div>
+    <div class="sec"><button class="btn">${ic('pdf')} Show it on the sheet</button></div></div></div>`;
+  const foot = `<div class="cvfoot"><button class="btn sm" style="gap:8px">${ic('car')} Modern GT · 1:32 · 140 mm ${ic('chev')}</button><div class="seg"><button class="on">Side + top</button><button>Side</button><button>Top</button></div><span class="grow"></span><span class="faint">Drag to move · corners resize · Esc cancels</span></div>`;
+  const n = [[1, 60, 120, 'C3 · Each decal is listed once with ×4; open it to place each copy. 6 rows instead of 22.'],
+    [2, W - 304 - 26, 210, 'C12 · Mono only for measurements; "placed / not placed" are words, shown as chips.', 'l'],
+    [3, b ? W / 2 - 40 : W / 2 + 130, 8, b ? 'B · Step 2 of the path, in the same three-panel frame as Design.' : 'A · The Car page keeps its place in the navigation, with the editor\'s panel style.']];
+  return `<div class="app">${b ? topB(2) : topA('Car')}<div class="body">${list}<div class="cv"><div class="area">${area}</div>${foot}</div>${right}</div>${marks(n)}</div>`;
+}
+function print(b) {
+  const W = innerWidth;
+  const steps = `<div class="steps">${[['1', 'Check the sheet', 'Everything passed', 'on'], ['2', 'Test print', 'Plain paper, check sizes'], ['3', 'Print on decal paper', 'The PDF for your printer'], ['4', 'Cut out', 'By hand or with a machine']]
+    .map(([n, t, s, c = '']) => `<div class="step ${c}"><em>${n}</em><div><b>${t}</b><small>${s}</small></div></div>`).join('')}
+    <div class="step" style="margin-top:12px"><em>${ic('ext')}</em><div><b>Share &amp; back up</b><small>Sheets, decals, everything</small></div></div>
+    <span class="grow"></span><div class="faint mono" style="padding:0 12px;font-size:11px">A4 · portrait · 1:32 · 1 page<br>gap 3 mm · margin 5 mm</div></div>`;
+  const cw = W - 248 - 360;
+  const center = `<div class="cv" style="background:var(--canvas)"><div class="pagehead"><h1 class="disp">Check the sheet</h1><span class="grow"></span><div class="seg"><button class="on">Issues</button><button>Cut lines</button><button>White ink</button></div></div><div class="area">${paper(cw / 2 - 220, 24, 440, false)}</div></div>`;
+  const right = `<div class="rp" style="width:360px"><div style="padding:24px 24px 8px"><div class="eyebrow">Step 1 of 4</div><h1 class="disp" style="margin:4px 0 0;font-size:26px">Ready to print</h1><p class="muted" style="margin:8px 0 0">22 decals checked. Nothing needs fixing.</p></div>
+    <div style="padding:8px 24px">${[['Margins', 'Every decal is 5 mm or more from the edge'], ['Cutting gaps', 'At least 3 mm between decals'], ['Picture sharpness', 'All vector: sharp at any size'], ['White ink', 'Not needed on this sheet']]
+      .map(([t, s]) => `<div class="chk"><i>${ic('check')}</i><div><b>${t}</b><small>${s}</small></div></div>`).join('')}</div>
+    <div style="padding:16px 24px;display:flex;flex-direction:column;gap:8px"><button class="btn primary" style="height:40px">Next: test print ${ic('right')}</button><button class="btn ghost">Skip to Print on decal paper</button></div></div>`;
+  const n = [[1, W - 360 + 10, 330, 'C10 · The way forward is the primary button, under a short list of what passed.', 'l'],
+    [2, 236, 190, 'C5 · Steps show progress in neutral fills and green ticks, not in red. Export PDF steps back to a plain button here: one primary per screen.'],
+    [3, 440, 72, 'E1 · Display face for the page title only; one per screen.']];
+  return `<div class="app">${b ? topB(3, true) : topA('Print & share', true)}<div class="body">${steps}${center}${right}</div>${marks(n)}</div>`;
+}
+const FA = [
+  ['C1', 3, 'Cut lines and the selection are both red dashed outlines; with 22 decals the selected one doesn\'t stand out.', 'Von Restorff · H1', 'Selection blue with handles; cut lines faint neutral dashes.'],
+  ['C2', 3, 'The floating Fit check covers the bottom-right of the sheet.', 'Fitts · H8', 'A: dock it in the Decal tab. B: split view beside the sheet.'],
+  ['C3', 3, 'The Car page lists every copy: 22 rows for 6 decals.', 'Miller · H8', 'Each decal once with ×4; open it for the copies.'],
+  ['C4', 2, 'Settings opened from Print & share keeps "Print & share" highlighted.', 'H1 · where am I?', 'No highlight while Settings or Help is open.'],
+  ['C5', 2, 'Red does five jobs: brand, Export PDF, active tool, step markers, Delete.', 'Von Restorff · H4', 'Red = brand + one primary action. Active is neutral, selection blue.'],
+  ['C6', 2, '"Help F1" sits in the right panel\'s tab row, and the top bar has Help too.', 'H4 · Jakob', 'One Help, in the top bar.'],
+  ['C7', 2, 'Snap and Guides are green toggles at the foot of the making-tools rail.', 'Proximity · Common region', 'Move them to the canvas foot by zoom.'],
+  ['C8', 2, 'The editor\'s library pages through 6 decals with ← 1–6 / 6 →.', 'Excise', 'Let it scroll; Import/Export a decal pack go to "…".'],
+  ['C9', 2, '"Colour" (opacity) and "Colours" (swatches) are two heads one line apart.', 'Similarity · H4', 'One Colour group: swatches, then opacity.'],
+  ['C10', 2, 'On Print & share the way forward is a small grey button in an empty panel.', 'Goal-gradient', 'Make it the primary button under a checklist.'],
+  ['C11', 1, '"Ready to print" shows in three places.', 'H8', 'A: status bar only. B: a badge on the Print step.'],
+  ['C12', 1, 'Monospace is used for words like "not placed".', 'Similarity', 'Mono for measurements only.']];
+const FE = [
+  ['E1', 'The condensed italic face is used at four levels (brand, page titles, section heads, card titles), so nothing stands out.', 'Sheet name and page titles only; section heads as 11 px semibold sans caps, muted.'],
+  ['E2', 'Nine type sizes in one view (10 to 19 px).', 'Three working sizes, 12 / 13 / 15, plus the display size.'],
+  ['E3', 'Spacing drifts: panel padding 12/14/16, gaps 6 to 10.', '4 px base: 4, 8, 12, 16, 24. Panels pad 16, groups gap 12.'],
+  ['E4', 'Panel, raised, line and line2 all show at once.', 'One line colour between panels; only floating things are raised.'],
+  ['E5', 'Radii 7, 8, 9, 10 and 11 px.', '8 px controls, 12 px cards and floating surfaces.'],
+  ['E6', 'Light theme: red on white reads as an error.', 'Deeper red for the primary action only; selection blue in both themes.']];
+function findings() {
+  return `<div class="fd"><h1 class="disp">Redesign · what the reviews found</h1>
+   <p>A design critique (heuristics, UX laws, posture, excise and information architecture) and a design elevation review (type, colour, space and surface) of Decals 0.8.0, from 22 screenshots in an isolated workspace with the example sheet. Severity 1 is cosmetic and 4 means a task can't be done. Switch to Editor, Car or Print to see the two options; hover a yellow number to read the note.</p>
+   <h2 class="eyebrow" style="font-size:12px">Design critique · how it works</h2>
+   <table class="ft"><tr><th></th><th>Finding</th><th>Principle</th><th>Sev</th><th>Fix</th></tr>${FA.map(([n, s, f, p, x]) => `<tr><td>${n}</td><td>${f}</td><td class="muted">${p}</td><td><span class="sev s${s}">${s}</span></td><td>${x}</td></tr>`).join('')}</table>
+   <h2 class="eyebrow" style="font-size:12px">Design elevation · how it feels</h2>
+   <table class="ft"><tr><th></th><th>Finding</th><th>Move</th></tr>${FE.map(([n, f, x]) => `<tr><td>${n}</td><td>${f}</td><td>${x}</td></tr>`).join('')}</table>
+   <h2 class="eyebrow" style="font-size:12px">The two options</h2>
+   <div class="opts"><div class="optc"><h3 class="disp">A · Calm workbench</h3><ul><li>Everything stays where 0.8.0 put it; all twelve fixes and six moves are applied in place.</li><li>Fit check docks at the foot of the Decal tab.</li><li>Little to relearn; fits the "one home for each thing" rule.</li></ul></div>
+   <div class="optc"><h3 class="disp">B · One path</h3><ul><li>The top bar is the job: Home, then ① Design → ② Fit on car → ③ Print, with each step's state.</li><li>The car sits beside the sheet as a split view; the status bar goes.</li><li>The library is the left panel's first tab, with a link to the full library.</li><li>More to relearn, but the order of the work is always visible.</li></ul></div></div></div>`;
+}
+const BLURB = {
+  A: 'Same places as 0.8.0: quieter colour and type, the car docked, the canvas clear.',
+  B: 'The top bar becomes the job: Design → Fit on car → Print, with the car beside the sheet.'
+};
+function draw() {
+  document.documentElement.dataset.theme = S.theme;
+  document.body.classList.toggle('nomarks', S.marks === 'off');
+  for (const k of ['opt', 'state', 'theme', 'marks']) for (const b of document.querySelectorAll(`#${k} button`)) b.classList.toggle('on', b.dataset.v === S[k] || (k === 'marks' && b.dataset.v === S.marks));
+  $('#blurb').textContent = S.state === 'findings' ? 'Twelve critique findings and six elevation moves, with the two options.' : BLURB[S.opt];
+  const b = S.opt === 'B';
+  $('#stage').innerHTML = S.state === 'findings' ? findings() : S.state === 'car' ? car(b) : S.state === 'print' ? print(b) : editor(b);
+  const p = new URLSearchParams(S); history.replaceState(null, '', '?' + p);
+}
+for (const k of ['opt', 'state', 'theme', 'marks']) $('#' + k).addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { S[k] = v; draw(); } });
+addEventListener('resize', draw);
+// ?pin=1 shows every note (for screenshots)
+draw();
+if (q.get('pin')) document.querySelectorAll('.tip').forEach(t => t.classList.add('pin'));
+</script>
+</body>
+</html>
