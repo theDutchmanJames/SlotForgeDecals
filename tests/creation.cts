@@ -143,7 +143,8 @@ async function main() {
     assert.equal(await page.locator('#group-elements button').count(), 1);
     assert.ok(await page.locator('#group-remove').isDisabled());
     await done();
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     await page.locator('[data-action="export-pack"]').first().click();

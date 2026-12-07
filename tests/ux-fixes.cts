@@ -76,10 +76,7 @@ async function main() {
     assert.match((await page.locator('#selection-status').textContent())!, /^1 decal on page 1/);
     await page.keyboard.press('Control+k');
     await page.locator('#finder input').fill('mirror');
-    assert.match(
-      (await page.locator('#finder [data-hit="0"]').textContent())!,
-      /Mirrored copy for the other side/
-    );
+    assert.match((await page.locator('#finder [data-hit="0"]').textContent())!, /^Mirrored copy/);
     await page.screenshot({ path: path.join(run, 'finder.png') });
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, []);

@@ -25,7 +25,7 @@ function sliceDialog(state?: SliceState) {
   }
   const size = DM.size(state.snapshot);
   showDialog(
-    'Slice area',
+    'Print part of a page',
     `Page ${state.page + 1} · ${DM.pageFormat(state.snapshot).label} · Draw a rectangle or enter its size in millimetres.`,
     `<div class="slice-layout"><div class="slice-stage"><svg id="slice-canvas" viewBox="0 0 ${size.w} ${size.h}" role="img" aria-label="Draw a slice on this sheet"><rect width="${size.w}" height="${size.h}" fill="white"/>${Art.sheet(state.snapshot, state.page, false, false, size, true).replace(`width="${size.w}mm" height="${size.h}mm"`, `width="${size.w}" height="${size.h}"`)}<g id="slice-overlay" pointer-events="none"></g></svg></div><section><div class="fields2">${[
       ['x', 'Left'],

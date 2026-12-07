@@ -58,7 +58,7 @@ async function main() {
     });
     const original = await state();
     // The selection toolbar's Repeat opens the Repeat section; ghosts show the copies first.
-    await page.locator('.ctx-bar [data-alias="grid-copies"]').click();
+    await page.locator('#ctx-bar [data-action="grid-copies"]').click();
     assert.equal(await page.locator('[data-layout-open="repeat"]').getAttribute('aria-expanded'), 'true');
     await page.locator('#grid-rows').fill('3');
     await page.locator('#grid-columns').fill('2');

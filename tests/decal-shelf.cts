@@ -175,8 +175,13 @@ async function main() {
     await card('Forge Racing').locator('.sh-pv').dblclick();
     await page.waitForFunction(() => Studio.project.items.length === 1 && !Shelf.isOpen());
     assert(await page.locator('.wb-body').isVisible());
-    await page.locator('#sheet-menu-button').click();
-    await page.locator('#sheet-menu [data-action="save-sheet"]').click();
+    // Ctrl+S keeps a version: the sheet is saved to the Workshop.
+    await page.keyboard.press('Control+s');
+    await page.waitForSelector('#version-name');
+    await page.locator('#version-name').press('Enter');
+    await page.waitForFunction(() =>
+      document.querySelector('#toast')!.textContent.startsWith('Kept as a version')
+    );
     await page.waitForFunction(() => !projectTask);
     await page.locator('nav [data-action="library"]').click();
     await loaded();

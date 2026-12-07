@@ -122,7 +122,7 @@ async function main() {
       forge = (await P()).items.find((i: { name: string }) => i.name === 'Forge Racing');
     await page.evaluate(id => Studio.select([id]), forge.id);
     await page.locator('[data-right-tab="decal"]').click();
-    await page.locator('#inspector [data-action="mirror-pair"]').click();
+    await page.locator('#ctx-bar [data-action="mirror-pair"]').click();
     p = await P();
     const mirrored = p.items.at(-1);
     assert.equal(p.items.length, before + 1);
@@ -132,7 +132,7 @@ async function main() {
     ok('mirrored copy added at', mirrored.x.toFixed(1), mirrored.y.toFixed(1));
 
     // Recolour the mirrored copy in the Decal tab: every colour listed; red → blue in one undo step.
-    await page.locator('#inspector [data-action="recolour"]').click();
+    await page.locator('#ctx-bar [data-action="recolour"]').click();
     const colours = await page
       .locator('[data-recolour-from]')
       .evaluateAll(list => list.map(i => i.dataset.recolourFrom!));

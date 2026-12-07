@@ -77,8 +77,8 @@ async function main() {
     });
 
     // Keep parts readable: draw a rectangle over the badge in the picture.
-    await page.locator('[data-right-tab="decal"]').click();
-    await page.locator('#inspector [data-action="keep-parts"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="keep-parts"]').click();
     await page.locator('#mp-stage').waitFor();
     await page.locator('[data-mp-shape="rect"]').click();
     const stage = (await page.locator('#mp-stage').boundingBox())!;
@@ -105,9 +105,9 @@ async function main() {
       Math.abs(kept[0].x - 20) <= 1 && Math.abs(kept[0].w - 40) <= 1 && Math.abs(kept[0].h - 40) <= 1,
       JSON.stringify(kept)
     );
-    await page.locator('#inspector [data-action="keep-parts"]').waitFor();
+    await page.locator('#ctx-menu [data-action="keep-parts"]').waitFor({ state: 'attached' });
     assert.match(
-      (await page.locator('#inspector [data-action="keep-parts"]').textContent())!,
+      (await page.locator('#ctx-menu [data-action="keep-parts"]').textContent())!,
       /Readable parts \(1\)/
     );
 
@@ -153,9 +153,10 @@ async function main() {
     // Keep readable: Mirror in place leaves the decal as it is, Other side copies it unflipped.
     await page.evaluate(() => Studio.select(['logo']));
     await page.locator('[data-right-tab="decal"]').click();
+    await page.locator('[data-decal-tab="print"]').click();
     await page.locator('#keep-readable').check();
     assert.equal((await byId('logo')).keepReadable, true);
-    assert.equal(await page.locator('#inspector [data-action="keep-parts"]').count(), 0, 'pictures only');
+    assert.equal(await page.locator('#ctx-bar [data-action="keep-parts"]').count(), 0, 'pictures only');
     await page.locator('[data-right-tab="layout"]').click();
     await page.locator('[data-layout-operation="mirror-x"]').click();
     await page.locator('.notice', { hasText: 'Nothing was flipped' }).first().waitFor();
@@ -168,6 +169,7 @@ async function main() {
     // Switched off again, the decal mirrors as usual.
     await page.evaluate(() => Studio.select(['logo']));
     await page.locator('[data-right-tab="decal"]').click();
+    await page.locator('[data-decal-tab="print"]').click();
     await page.locator('#keep-readable').uncheck();
     await page.locator('[data-right-tab="layout"]').click();
     await page.locator('[data-layout-operation="mirror-x"]').click();
@@ -175,8 +177,8 @@ async function main() {
 
     // Removing the readable parts makes mirroring flip the whole picture again.
     await page.evaluate(() => Studio.select(['pic']));
-    await page.locator('[data-right-tab="decal"]').click();
-    await page.locator('#inspector [data-action="keep-parts"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="keep-parts"]').click();
     await page.locator('#mp-remove').click();
     assert.equal((await byId('pic')).keepParts, undefined);
     assert.deepEqual(errors, []);

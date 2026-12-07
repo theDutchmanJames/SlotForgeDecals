@@ -19,6 +19,7 @@ const Workshop = (() => {
     total = 0,
     picked = new Set(),
     side: { kind: any; id?: any } | null = null, // { kind: 'sheet', id } or { kind: 'recover' }
+    wantSide: string | null = null,
     generation = 0,
     observer: IntersectionObserver | null = null;
   const root = () => $('#workshop');
@@ -41,7 +42,7 @@ const Workshop = (() => {
   const qt = (attrs: string, iconName: string, title: string, sub: string, main = false) =>
     `<button class="ws-qt ${main ? 'main' : ''}" ${attrs}><span class="ws-ic">${icon(iconName)}</span><span><b>${title}</b><small>${sub}</small></span></button>`;
 
-  function show(options: { welcome?: boolean; recover?: boolean } = {}) {
+  function show(options: { welcome?: boolean; recover?: boolean; sheet?: string } = {}) {
     try {
       CanvasTools.resolve();
     } catch (e) {
@@ -50,6 +51,8 @@ const Workshop = (() => {
     }
     welcome = !!options.welcome;
     if (options.recover) side = { kind: 'recover' };
+    // A sheet's history opens once the sheets have loaded (from the editor's save line).
+    if (options.sheet) wantSide = options.sheet;
     Shelf.hide();
     CarPage.hide();
     PrintPage.hide();
@@ -73,14 +76,14 @@ const Workshop = (() => {
   function render() {
     if (!isOpen()) return;
     if (welcome) {
-      root().innerHTML = `<div class="ws-main"><div class="ws-wrap ws-welcome"><div><span class="ws-eye">Welcome to SlotForge Decals</span><h1>Your artwork.<br>Your scale.<br>Your decals.</h1><p>Make decal sheets for your slot cars: bring your own logos and numbers, size them in millimetres against the car, and print them on decal paper. Everything stays on this computer.</p><img class="ws-car" src="../assets/car-side.png" alt=""></div><div class="ws-starts">${qt('data-ws="image"', 'image', 'Start from an image or logo', 'PNG, JPG, SVG, EPS or PDF', true)}${qt('data-ws="blank"', 'plus', 'Blank A4 sheet', 'Add text, numbers and shapes')}${qt('data-action="demo"', 'star', 'Example sheet', 'Starter decals to play with')}${qt('data-action="open-sheet-file"', 'down', 'Open a shared sheet', 'An .sfsheet file')}${qt('data-action="help"', 'help', 'How it works', 'Short topics in Help')}</div></div></div>`;
+      root().innerHTML = `<div class="ws-main"><div class="ws-wrap ws-welcome"><div><span class="ws-eye">Welcome to SlotForge Decals</span><h1>Your artwork.<br>Your scale.<br>Your decals.</h1><p>Make decal sheets for your slot cars: bring your own logos and numbers, size them in millimetres against the car, and print them on decal paper. Everything stays on this computer.</p><img class="ws-car" src="../assets/car-side.png" alt=""></div><div class="ws-starts">${qt('data-ws="image"', 'image', 'Start from artwork', 'A logo, number or picture: PNG, JPG, SVG, EPS or PDF', true)}${qt('data-ws="blank"', 'plus', 'Blank A4 sheet', 'Add text, numbers and shapes')}${qt('data-action="demo"', 'star', 'Example sheet', 'Starter decals to play with')}${qt('data-action="open-sheet-file"', 'down', 'Open a shared sheet', 'An .sfsheet file')}${qt('data-action="help"', 'help', 'How it works', 'Short topics in Help')}</div></div></div>`;
       return;
     }
     const p = project,
       pages = Math.min(3, p.pages);
     root().innerHTML = `<div class="ws-main"><div class="ws-wrap">
 <div class="ws-hero"><section class="ws-cont"><div class="ws-txt"><span class="ws-eye">Continue where you left off</span><h1 id="ws-current-name">${E(p.name)}</h1><div class="ws-facts"><div><b>${p.items.length}</b>${p.items.length === 1 ? 'decal' : 'decals'}</div><div><b>${p.pages}</b>${p.pages === 1 ? 'page' : 'pages'}</div><div><b>${E(paperName(p))}</b>${p.paper === 'white' ? 'white paper' : 'clear paper'}</div><div><b>1:${p.scale}</b>model scale</div></div><span class="ws-when">Edited ${E(ago(p.updated))} · saved</span><div class="row"><button class="primary" data-ws="continue">Open in the editor${icon('arrow')}</button><button data-ws="versions-current">${icon('history')}Versions</button><button data-ws="pdf">${icon('pdf')}Export PDF</button></div></div><div class="ws-pages">${Array.from({ length: pages }, (_, n) => `<img data-ws-page="${n}" alt="Page ${n + 1}">`).join('')}</div></section>
-<section class="ws-quick"><h3>Start something new</h3>${qt('data-ws="blank"', 'plus', 'Blank sheet', 'Pick the paper, then start', true)}<div class="ws-papers" role="group" aria-label="Paper for a blank sheet">${PAPERS.map(([id, label, w, h]) => `<button data-ws-paper="${id}" aria-pressed="${id === paper}"><i style="width:${w}px;height:${h}px"></i>${label}</button>`).join('')}</div>${qt('data-ws="image"', 'image', 'From an image or logo', 'PNG, JPG, SVG, EPS or PDF')}${qt('data-action="open-sheet-file"', 'down', 'Open a shared sheet', 'An .sfsheet file from a friend')}${qt('data-action="demo"', 'star', 'Example sheet', 'Starter decals to play with')}</section></div>
+<section class="ws-quick"><h3>Start something new</h3>${qt('data-ws="blank"', 'plus', 'Blank sheet', 'Pick the paper, then start', true)}<div class="ws-papers" role="group" aria-label="Paper for a blank sheet">${PAPERS.map(([id, label, w, h]) => `<button data-ws-paper="${id}" aria-pressed="${id === paper}"><i style="width:${w}px;height:${h}px"></i>${label}</button>`).join('')}</div>${qt('data-ws="image"', 'image', 'Start from artwork', 'PNG, JPG, SVG, EPS or PDF')}${qt('data-action="open-sheet-file"', 'down', 'Open a shared sheet', 'An .sfsheet file from a friend')}${qt('data-action="demo"', 'star', 'Example sheet', 'Starter decals to play with')}</section></div>
 <div class="ws-head"><h2>Your sheets</h2><span class="ws-count" id="ws-count"></span><span class="spacer"></span><div class="ws-chips">${[
       ['all', 'All'],
       ['32', '1:32'],
@@ -137,6 +140,12 @@ const Workshop = (() => {
       total = result.total;
       entries = rows.slice(0, limit);
       drawGrid();
+      if (wantSide) {
+        side = { kind: 'sheet', id: wantSide };
+        wantSide = null;
+        renderSide().catch(fail);
+        drawGrid();
+      }
     } catch (e) {
       fail(e);
     } finally {
@@ -250,21 +259,30 @@ const Workshop = (() => {
       sort: 'updated',
       limit: 40
     });
+    // For the open sheet, its last kept version is not history yet but belongs in the list.
+    const kept = e.current
+      ? (await desktop.queryLibrary({ scope: 'projects', id: e.id, limit: 1 })).entries
+      : [];
     if (!$('#ws-history') || side?.id !== e.id) return;
-    const rows = result.entries.map((h: SheetProject & Record<string, any>) => ({
-      ...sheetRow(h, h),
-      id: h.scope + ':' + h.file
-    }));
+    const rows: Record<string, any>[] = [...kept, ...result.entries].map(
+      (h: SheetProject & Record<string, any>) => ({
+        ...sheetRow(h, h),
+        id: h.scope + ':' + h.file,
+        versionName: typeof h.versionName === 'string' ? h.versionName : ''
+      })
+    );
     $('#ws-history').innerHTML =
-      `<div class="ws-ver now"><i></i><div class="grow"><b>Now</b><small>${E(e.current ? 'Open in the editor' : 'Last saved ' + ago(e.updated))} · ${E(e.meta)}</small></div></div>` +
+      `<div class="ws-ver now"><i></i><div class="grow"><b>Now${e.versionName ? ' · ' + E(e.versionName) : ''}</b><small>${E(e.current ? 'Open in the editor' : 'Last saved ' + ago(e.updated))} · ${E(e.meta)}</small></div></div>` +
       rows
         .map(
-          (h: { updated: any; meta: unknown }, n: any) =>
-            `<div class="ws-ver"><i></i><img data-ws-hthumb="${n}" alt=""><div class="grow"><b>Saved</b><small>${E(ago(h.updated))} · ${E(h.meta)}</small></div><button data-recover-preview="${n}">Open a copy</button></div>`
+          (h: Record<string, any>, n: number) =>
+            `<div class="ws-ver${h.versionName ? ' named' : ''}"><i></i><img data-ws-hthumb="${n}" alt=""><div class="grow"><b>${h.versionName ? E(h.versionName) : 'Saved'}</b><small>${E(ago(h.updated))} · ${E(h.meta)}</small></div><button data-recover-preview="${n}">Open a copy</button></div>`
         )
         .join('') +
-      (rows.length ? '' : '<p class="hint">No earlier versions yet. Each save keeps the one before.</p>');
-    rows.forEach((h: { stamp: any }, n: any) => {
+      (rows.length
+        ? ''
+        : '<p class="hint">No earlier versions yet. Each version you keep, from the save line in the editor, stays here.</p>');
+    rows.forEach((h: Record<string, any>, n: number) => {
       sheetPreview(h)
         .then(src => {
           const img = $(`[data-ws-hthumb="${n}"]`);

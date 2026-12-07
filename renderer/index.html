@@ -68,14 +68,13 @@
  <header class="wb-top">
   <a class="wb-brand" href="#" data-action="editor" aria-label="SlotForge Decals"><img class="brand-icon" src="../assets/icon.png" alt="" width="32" height="32"><span class="brand-wordmark"><img class="wordmark-light" src="../assets/decals-wordmark-light.svg" alt="" width="493" height="90"><img class="wordmark-dark" src="../assets/decals-wordmark-dark.svg" alt="" width="493" height="90"></span></a>
   <div class="wb-sheet">
-   <div class="wb-sheet-text"><button id="project-name" class="project-title" title="Rename sheet" data-action="rename">Untitled sheet</button><div class="wb-sheet-meta"><span id="save-status" class="save-status"><i></i>Opening workspace…</span><span id="sheet-facts"></span></div></div>
-   <div class="wb-pop"><button id="sheet-menu-button" class="ghost icon-only" data-menu="sheet-menu" title="Sheet: rename, save, new, open" aria-label="Sheet menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-chev"/></svg></button>
+   <div class="wb-sheet-text"><button id="project-name" class="project-title" title="Rename sheet" data-action="rename">Untitled sheet</button><div class="wb-sheet-meta"><span class="wb-pop ver-pop"><button id="save-status" class="save-status" data-menu="versions-menu" aria-haspopup="menu" aria-expanded="false" title="Every change is saved. Click for this sheet's versions (Ctrl+S)"><i></i>Opening workspace…</button><div id="versions-menu" class="wb-menu versions-menu" role="menu" hidden></div></span><span id="sheet-facts"></span></div></div>
+   <div class="wb-pop"><button id="sheet-menu-button" class="ghost icon-only" data-menu="sheet-menu" title="Sheet: rename, new, open" aria-label="Sheet menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-chev"/></svg></button>
     <div id="sheet-menu" class="wb-menu" role="menu" hidden>
      <button role="menuitem" data-action="rename"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-text"/></svg><span>Rename sheet…</span></button>
-     <button role="menuitem" data-action="save-sheet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-save"/></svg><span>Save to Sheets<small>Keep a copy in your Sheet Library</small></span><kbd>Ctrl S</kbd></button>
      <hr>
-     <button role="menuitem" data-action="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-plus"/></svg><span>New sheet<small>This sheet is saved to Sheets first</small></span></button>
-     <button role="menuitem" data-action="projects"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-page"/></svg><span>Open a saved sheet…</span></button>
+     <button role="menuitem" data-action="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-plus"/></svg><span>New sheet<small>This one stays in the Workshop</small></span></button>
+     <button role="menuitem" data-action="projects"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-page"/></svg><span>Open another sheet…<small>Your sheets in the Workshop</small></span></button>
     </div>
    </div>
   </div>
@@ -99,15 +98,12 @@
  <main class="wb-body">
   <nav class="tool-rail" aria-label="Tools">
    <button data-action="select" data-tool="select" title="Select and move (V)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-pointer"/></svg><span>Select</span></button>
-   <button data-action="import" title="Import an image: PNG, JPG, SVG, EPS or PDF (I)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-image"/></svg><span>Image</span></button>
+   <button data-action="import" title="Add artwork: PNG, JPG, SVG, EPS or PDF (I)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-image"/></svg><span>Artwork</span></button>
    <button data-flyout="text" data-action="text-tool" aria-pressed="false" title="Text: pick a style, then click on the sheet (T)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-text"/></svg><span>Text</span></button>
    <button data-flyout="number" data-alias="number-template" aria-pressed="false" title="Racing numbers (N)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-hash"/></svg><span>Number</span></button>
    <button data-flyout="shape" data-action="shapes" aria-pressed="false" title="Shapes &amp; stripes: pick one, then drag on the sheet (S)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-shape"/></svg><span>Shape</span></button>
    <button data-action="draw-path" data-tool="path" aria-pressed="false" title="Path tool (P)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-path"/></svg><span>Path</span></button>
    <button data-action="combine-shapes" data-tool="combine" aria-pressed="false" title="Merge &amp; cut shapes (M)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-merge"/></svg><span>Merge</span></button>
-   <hr>
-   <button data-action="slice" title="Save or print a rectangular part of this page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-slice"/></svg><span>Slice</span></button>
-   <button data-action="arrange" title="Arrange: align, repeat, pages and auto-arrange in the Layout tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-grid"/></svg><span>Arrange</span></button>
    <span class="spacer"></span>
    <label class="rail-snap" title="Snap to whole millimetres (hold Alt to move freely)"><input id="snap" type="checkbox" checked><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-magnet"/></svg><span>Snap</span></label>
    <label class="rail-snap" title="Smart guides: line decals up with the others, the page middle and the margins while dragging (hold Alt to move freely)"><input id="guides" type="checkbox" checked><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-arrange"/></svg><span>Guides</span></label>
@@ -121,25 +117,20 @@
     <div id="library-grid" class="library-grid"></div>
     <div class="sidebar-pager"><button id="sidebar-prev" disabled aria-label="Previous decals">←</button><span id="sidebar-page" role="status"></span><button id="sidebar-next" disabled aria-label="Next decals">→</button></div>
     <p class="micro">Click a decal to place it, or drag it onto the sheet. Drop your own PNG, SVG, EPS or PDF anywhere on the sheet.</p>
-    <div class="row"><button class="wide" data-action="import-pack"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-down"/></svg>Import decals</button><button class="wide" data-action="export-pack"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-share"/></svg>Export decals</button></div>
+    <div class="row"><button class="wide" data-action="import-pack" title="Add the decals in a .sfdecal file to your library"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-down"/></svg>Import a decal pack</button></div><div class="row"><button class="wide" data-action="export-pack" title="Save decals from your library as one .sfdecal file"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-share"/></svg>Export a decal pack</button></div>
    </div>
    <div class="wb-pane" data-left-pane="layers" hidden><div class="wb-pane-head"><span class="eyebrow" id="layers-page"></span><span class="spacer"></span><button class="ghost small" data-action="select-page">Select all</button></div><div id="layers" class="layers"></div></div>
-   <div class="wb-pane" data-left-pane="pages" hidden><div id="page-cards" class="page-cards"></div><div class="row"><button class="wide" data-action="add-page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-plus"/></svg>Add page</button><button class="wide" data-alias="move-page" title="Move the selected decals to another page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-move"/></svg>Move selection…</button></div></div>
+   <div class="wb-pane" data-left-pane="pages" hidden><div id="page-cards" class="page-cards"></div><div class="row"><button class="wide" data-action="add-page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-plus"/></svg>Add page</button><button class="wide" data-alias="move-page" title="Move the selected decals to another page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-move"/></svg>Move selection…</button></div><div class="row"><button class="wide" data-action="slice" title="Save or print a rectangular part of this page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-slice"/></svg>Print part of a page…</button></div></div>
   </aside>
   <section class="editor-panel" aria-label="Decal sheet editor">
    <div id="sheet-scroll" class="sheet-scroll" title="Ctrl + mousewheel to zoom"><div id="paper-wrap" class="paper-wrap"><div id="ruler-x" class="ruler-x"></div><div id="ruler-y" class="ruler-y"></div><svg id="paper" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Decal sheet"></svg></div></div>
    <div id="text-bar" class="text-bar" role="toolbar" aria-label="Text" hidden></div><span id="place-dims" class="place-dims" hidden></span>
    <div id="ctx-bar" class="ctx-bar" role="toolbar" aria-label="Selected decals" hidden>
-    <span id="ctx-size" class="ctx-v"></span><span class="ctx-sep"></span>
-    <button class="ghost icon-only" data-action="duplicate" title="Duplicate (Ctrl+D)" aria-label="Duplicate"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-copy"/></svg></button>
-    <button class="ghost" data-action="mirror-pair" title="Mirrored copy for the other side of the car"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-mirror"/></svg><span>Other side</span></button>
-    <button class="ghost" data-alias="grid-copies" title="Repeat in rows and columns"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-grid"/></svg><span>Repeat</span></button>
-    <button class="ghost" data-action="arrange-selection" title="Align, distribute, mirror or move the selected decals"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-arrange"/></svg><span>Arrange…</span></button>
-    <button class="ghost" data-action="group" title="Group (Ctrl+G)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-group"/></svg><span>Group</span></button>
-    <button class="ghost" data-action="ungroup" title="Ungroup"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-group"/></svg><span>Ungroup</span></button>
-    <span class="ctx-sep"></span>
-    <button class="ghost icon-only danger" data-action="delete" title="Delete (Delete)" aria-label="Delete selection"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trash"/></svg></button>
-   </div>
+<span id="ctx-size" class="ctx-v"></span><span class="ctx-sep"></span>
+<span id="ctx-actions" class="ctx-actions"></span>
+<span class="ctx-sep"></span>
+<button class="ghost icon-only danger" data-action="delete" title="Delete (Delete)" aria-label="Delete selection"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trash"/></svg></button>
+</div>
    <section id="car-folder" class="fitcheck">
     <header><button class="fit-title" data-action="fitcheck-toggle" title="Show or hide the fit check" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-car"/></svg><h2>Fit check</h2></button><span class="spacer"></span><div class="seg fit-views"><button id="car-side" data-action="car-side">Side</button><button id="car-top" data-action="car-top">Top</button></div><button class="ghost icon-only fit-views" data-action="expand-car" title="Open the Car page: the whole livery" aria-label="Open the Car page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-expand"/></svg></button><button class="ghost icon-only fit-min" data-action="fitcheck-toggle" title="Hide the fit check" aria-label="Hide the fit check"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-chev"/></svg></button></header>
     <div class="fit-body"><div id="car-stage" class="car-stage"></div>

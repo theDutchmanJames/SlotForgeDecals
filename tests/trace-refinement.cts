@@ -25,8 +25,13 @@ async function main() {
   page.on('pageerror', e => errors.push(e.message));
   const done = () => page.locator('#dialog [data-action="close"]').last().click();
   const ready = () => page.waitForFunction(() => !document.querySelector('#trace-apply')!.disabled);
+  // Actions behind "…" in the bar above the selection.
+  const more = async (action: string) => {
+    await page.locator('#ctx-more').click();
+    await page.locator(`#ctx-menu [data-action="${action}"]`).click();
+  };
   const open = async () => {
-    await page.locator('[data-action="trace"]').click();
+    await more('trace');
     await ready();
   };
   const state = () => page.evaluate(() => JSON.parse(JSON.stringify(Studio.project.items[0])));
@@ -220,7 +225,7 @@ async function main() {
     assert.equal(images, 0);
     assert.equal(green, 2);
     assert.equal(black, 0);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await more('save-decal');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     assert.ok((await page.locator('.lib-type').first().textContent())!.includes('Traced vector'));
@@ -259,7 +264,7 @@ async function main() {
     assert.equal(await paths(), 3);
     assert.equal(await page.locator('[data-trace-hex="#00aa44"]').count(), 1);
     await done();
-    await page.locator('[data-action="restore-image"]').click();
+    await more('restore-image');
     assert.equal((await state()).src, original.src);
     assert.equal(await page.locator('.artwork-badge').textContent(), 'Raster');
     assert.deepEqual(errors, []);

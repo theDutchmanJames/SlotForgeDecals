@@ -95,11 +95,16 @@ async function main() {
               : '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
       );
     await page.waitForFunction(() => Studio.project.fonts.length === 1);
-    await page.locator('#sheet-menu-button').click();
-    await page.locator('#sheet-menu [data-action="save-sheet"]').click();
-    await page.waitForFunction(() => !projectTask);
-    await page.keyboard.press('Control+s');
-    await page.waitForFunction(() => !projectTask);
+    // Ctrl+S opens Keep a version under the sheet name; Enter keeps it in the Workshop.
+    for (let n = 0; n < 2; n++) {
+      await page.keyboard.press('Control+s');
+      await page.locator('#version-name').waitFor();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() =>
+        document.querySelector('#toast')!.textContent.startsWith('Kept as a version')
+      );
+      await page.waitForFunction(() => !projectTask);
+    }
     assert.equal((await fs.readdir(path.join(run, 'exports')).catch(() => [])).length, 0);
     const original = await state();
     // Print & share: the Share & back up step holds sharing, importing and the backup.

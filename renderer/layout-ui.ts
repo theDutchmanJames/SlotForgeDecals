@@ -120,7 +120,7 @@ const LayoutTab = (() => {
           ? `Closer than the sheet’s ${mm(project.gap)} mm cutting gap: hard to cut apart.`
           : `At least the sheet’s ${mm(project.gap)} mm cutting gap: safe to cut.`
       }</p>
-      <div class="field"><span class="lt-label">Other side of the car</span><div class="lt-line"><button data-alias="mirror-pair" ${sel.length ? '' : 'disabled'}>${icon('mirror')}Add mirrored copies</button><button data-layout-operation="mirror-y" ${off(1)}>${icon('mirror')}Flip top / bottom</button></div></div>
+      <div class="field"><span class="lt-label">For the other side of the car</span><div class="lt-line"><button data-alias="mirror-pair" ${sel.length ? '' : 'disabled'}>${icon('mirror')}Mirrored copy</button><button data-layout-operation="mirror-y" ${off(1)}>${icon('mirror')}Flip</button></div></div>
       ${locked ? '<p class="lt-sum warn">Unlock the selected decals to align, space, mirror or move them. Repeat still works.</p>' : ''}
       ${sel.length ? '' : '<p class="lt-empty">Select decals on the sheet to align and space them.</p>'}`;
   }

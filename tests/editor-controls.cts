@@ -36,7 +36,7 @@ async function main() {
   try {
     await attach();
     await page.locator('#workshop [data-ws="blank"]').click();
-    assert.equal(await page.locator('#inspector [data-action="save-decal"]').count(), 0);
+    assert.equal(await page.locator('#ctx-bar [data-action="save-decal"]').count(), 0);
     assert.equal(await page.locator('.library-panel [data-action="import"]').count(), 0);
     await page.locator('#project-name').click();
     await page.locator('#name-input').fill('Club Racing Decals');
@@ -52,7 +52,8 @@ async function main() {
     await page.keyboard.press('Enter');
     await page.evaluate(() => Studio.select(Studio.project.items.map(i => i.id)));
     const before = await page.evaluate(() => JSON.stringify(Studio.project.items));
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     assert.match((await page.locator('.dialog-head p').textContent())!, /2 selected items/);
     await page.locator('#save-decal-name').fill('Paired badge');
     await page.locator('#save-decal-confirm').click();

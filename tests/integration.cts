@@ -115,7 +115,8 @@ async function main() {
     await page.mouse.move(b!.x + b!.width / 2 + 12, b!.y + b!.height / 2 + 5);
     await page.mouse.up();
     assert.ok(await page.evaluate(() => Studio.project.items[2].carPositions!.top));
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-name').fill('Round-trip decal');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);

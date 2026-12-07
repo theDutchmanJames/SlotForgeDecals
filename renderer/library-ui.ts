@@ -143,7 +143,7 @@ const Library = (() => {
                 `<article class="library-card"><div class="library-thumb" tabindex="0" role="button" aria-label="Add ${E(d.name)} to sheet" draggable="true" data-lib="${E(d.id)}"><img data-decal-thumb="${E(d.id)}" alt="${E(d.name)}"></div><span class="lib-name">${E(d.name)}</span><small class="lib-type">${E(d.artworkType)} · 1:${d.scale}</small><button class="lib-menu" data-lib-menu="${E(d.id)}" aria-label="Manage ${E(d.name)}">⋯</button></article>`
             )
             .join('') ||
-          `<div class="empty-library"><strong>${count ? 'No matching decals' : 'Your own decal collection'}</strong>${count ? 'Try another search.' : 'Select artwork and choose “Save decal to library”.'}</div>`;
+          `<div class="empty-library"><strong>${count ? 'No matching decals' : 'Your own decal collection'}</strong>${count ? 'Try another search.' : 'Select a decal and choose “…” → Save to library in the bar above it.'}</div>`;
         $('#sidebar-page').textContent = result.total
           ? `${sidebarOffset + 1}–${Math.min(sidebarOffset + 24, result.total)} / ${result.total}`
           : '0 items';

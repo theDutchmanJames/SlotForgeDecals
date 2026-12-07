@@ -512,7 +512,7 @@ function startPathTool(source: SheetItem | null = null) {
         try {
           (e.target as PageElement).blur?.();
           finish(true);
-          saveEditableProject().catch(fail);
+          Versions.open();
         } catch (err) {
           fail(err);
         }

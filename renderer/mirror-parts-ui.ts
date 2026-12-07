@@ -161,7 +161,7 @@ const MirrorPartsUI = (() => {
             false,
             {
               action: {
-                label: 'Add mirrored copy',
+                label: 'Mirrored copy',
                 run: () => Promise.resolve(actions['mirror-pair']()).catch(fail)
               }
             }

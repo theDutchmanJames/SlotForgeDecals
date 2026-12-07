@@ -26,7 +26,7 @@ async function main() {
   const done = () => page.locator('#dialog [data-action="close"]').last().click();
   const state = () => page.evaluate(() => JSON.parse(JSON.stringify(Studio.project.items)));
   const open = async () => {
-    await page.locator('[data-action="prepare-image"]').click();
+    await page.locator('#ctx-bar [data-action="prepare-image"]').click();
     await page.waitForFunction(() => !document.querySelector('#prep-apply')!.disabled);
   };
   const update = async () => {
@@ -156,7 +156,8 @@ async function main() {
     await page.locator('#prep-update').click();
     await done();
     assert.deepEqual((await state())[0], prepared);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     await page.locator('[data-action="export-pack"]').first().click();
@@ -178,17 +179,21 @@ async function main() {
     await page.waitForFunction(() => window.Studio?.ready);
     await page.evaluate(() => Studio.select([Studio.project.items[0].id]));
     assert.deepEqual((await state())[0], prepared);
-    await page.locator('[data-action="trace"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="trace"]').click();
     await page.waitForFunction(() => !document.querySelector('#trace-apply')!.disabled);
     await page.locator('#trace-apply').click();
     assert.equal((await state())[0].kind, 'svg');
     assert.ok((await state())[0].imageSource);
-    await page.locator('[data-action="restore-image"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="restore-image"]').click();
     assert.equal((await state())[0].kind, 'image');
     assert.ok((await state())[0].imageEdits);
+    await page.locator('#inspector [data-decal-tab="size"]').click();
     await page.locator('#prop-w').fill('48');
     await page.locator('#prop-w').press('Tab');
-    await page.locator('[data-action="restore-prepared"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="restore-prepared"]').click();
     art = (await state())[0];
     assert.equal(art.src, original.src);
     assert.equal(art.w, 80);
@@ -206,9 +211,12 @@ async function main() {
     assert.equal((await state()).length, 2);
     assert.deepEqual((await state())[0], beforeCopy);
     assert.notEqual((await state())[1].id, beforeCopy.id);
-    await page.locator('[data-action="lock"]').click();
-    assert.ok(await page.locator('[data-action="prepare-image"]').isDisabled());
-    assert.ok(await page.locator('[data-action="restore-prepared"]').isDisabled());
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="lock"]').click();
+    // A locked decal offers only Unlock, Duplicate and Save to library: no image preparation.
+    await page.locator('#ctx-bar [data-action="lock"]').waitFor();
+    assert.equal(await page.locator('#ctx-bar [data-action="prepare-image"]').count(), 0);
+    assert.equal(await page.locator('#ctx-bar [data-action="restore-prepared"]').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
       JSON.stringify(

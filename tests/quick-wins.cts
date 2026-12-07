@@ -176,7 +176,9 @@ const path: typeof import('node:path') = require('node:path'),
 
   // 9. Locked decals disable the new controls.
   await page.evaluate(id => Studio.select([id]), text.id);
-  await page.locator('[data-action="lock"]').click();
+  // Lock sits behind "…" in the bar above the selection.
+  await page.locator('#ctx-more').click();
+  await page.locator('#ctx-menu [data-action="lock"]').click();
   for (const sel of [
     '#opacity-range',
     '#prop-opacity',
@@ -188,7 +190,7 @@ const path: typeof import('node:path') = require('node:path'),
 
   // 10. Light theme look.
   await page.locator('[data-action="theme-light"]').click();
-  await page.locator('[data-action="lock"]').click();
+  await page.locator('#ctx-bar [data-action="lock"]').click();
 
   assert.deepEqual(errors, []);
   log('no page errors');

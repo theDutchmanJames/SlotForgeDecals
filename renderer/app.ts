@@ -29,7 +29,9 @@ const icons: Record<string, string> = {
   backup: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
   update: 'M20 11a8 8 0 0 0-14.5-4.5L3 9 M3 4v5h5 M4 13a8 8 0 0 0 14.5 4.5L21 15 M21 20v-5h-5',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.5 15.5L20 20',
-  topic: 'M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3'
+  topic: 'M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h3',
+  warp: 'M3 8c6-4 12 4 18 0 M3 16c6-4 12 4 18 0 M3 8v8 M21 8v8',
+  more: 'M5 12h.01 M12 12h.01 M19 12h.01'
 };
 function icon(name: string): string {
   if (!icons[name] && document.getElementById('ic-' + name))
@@ -153,7 +155,7 @@ async function flush() {
         savedRevision = Math.max(savedRevision, target);
         if (savedRevision === revision) {
           $('#save-status').classList.remove('error', 'saving');
-          $('#save-status').innerHTML = '<i></i>Saved locally';
+          Versions.saved();
         }
       } catch (e) {
         $('#save-status').classList.remove('saving');
@@ -425,7 +427,7 @@ async function start() {
     ready = true;
     applyTheme();
     render();
-    $('#save-status').innerHTML = '<i></i>Saved locally';
+    Versions.saved();
     // The Workshop is the start page: the welcome on the very first start, the sheets afterwards.
     if (!loaded.data) Workshop.show({ welcome: true });
     else if (loaded.startOnWorkshop && settings.startOnWorkshop !== false) Workshop.show();
@@ -647,27 +649,97 @@ for (const b of $$('[data-right-tab]')) b.onclick = () => showTab('right', b.dat
 function renderLibrary() {
   Library.renderSidebar();
 }
-// Toolbar buttons that act on the selection are greyed out until they can do something.
-const SELECTION_TOOLS: Record<string, [string, (list: SheetItem[]) => boolean]> = {
-  'arrange-selection': ['Select one or more decals to arrange them.', list => list.length > 0],
-  group: ['Select two or more decals to group them.', list => list.length > 1],
-  ungroup: ['Select a grouped decal to ungroup it.', list => list.length === 1 && list[0].kind === 'group'],
-  duplicate: ['Select a decal to duplicate it.', list => list.length > 0],
-  delete: ['Select a decal to delete it.', list => list.length > 0],
-  'mirror-pair': ['Select a decal to add a mirrored copy.', list => list.length > 0],
-  'grid-copies': ['Select a decal to repeat it.', list => list.length > 0]
-};
+// The bar above the selection is the one home for everything you do to decals (clarity remake B,
+// docs/ui-reference/clarity-2026-12): the common actions as words, the rarer ones behind "…".
+// The Decal tab holds only settings. [action, icon, label, title]
+type CtxAction = [string, string, string, string?];
+const MIRROR_TIP =
+  'A flipped copy for the other side of the car. Text and decals set to Keep readable stay readable; so do a picture’s readable parts.';
+function contextActions(list: SheetItem[]) {
+  const one = list.length === 1 ? list[0] : null,
+    bar: CtxAction[] = [],
+    more: CtxAction[] = [];
+  if (!list.length) return { bar, more };
+  if (one?.locked) {
+    bar.push(['lock', 'unlock', 'Unlock', 'Unlock this decal to change it']);
+    bar.push(['duplicate', 'copy', 'Duplicate', 'Duplicate (Ctrl+D)']);
+    more.push(['save-decal', 'star', 'Save to library']);
+    return { bar, more };
+  }
+  if (one) {
+    const i = one;
+    if (i.kind === 'svg')
+      bar.push(['edit-vector', 'path', 'Edit vector', 'Edit the shapes and colours inside']);
+    else if (i.kind === 'path') bar.push(['edit-path', 'path', 'Edit points', 'Move points and curves']);
+    else if (
+      i.kind === 'stripe' ||
+      (i.shapeOptions && Object.hasOwn(ShapeTools.presets, i.shapeOptions.type))
+    )
+      bar.push(['edit-shape', 'shape', i.kind === 'stripe' ? 'Stripes' : 'Adjust shape']);
+    else if (i.kind === 'group' && !i.artOutline) bar.push(['edit-group', 'group', 'Edit group']);
+    else if (i.kind === 'image' && !i.warpSource)
+      bar.push(['prepare-image', 'crop', 'Crop & background', 'Crop the picture and remove its background']);
+  } else bar.push(['group', 'group', 'Group', 'Group (Ctrl+G)']);
+  bar.push(['duplicate', 'copy', 'Duplicate', 'Duplicate (Ctrl+D)']);
+  bar.push(['mirror-pair', 'mirror', 'Mirrored copy', MIRROR_TIP]);
+  bar.push(['grid-copies', 'grid', 'Repeat', 'Repeat in rows and columns']);
+  bar.push(['arrange-selection', 'align-left', 'Align', 'Align and space, in the Layout tab']);
+  if (one && one.kind !== 'slice')
+    bar.push([
+      'warp',
+      'warp',
+      one.warp ? 'Adjust warp' : 'Warp',
+      'Bend along an arc, narrow one end in perspective, slant or wave'
+    ]);
+  bar.push(['recolour', 'brush', 'Recolour', 'Swap the colours in the selected decals']);
+  if (one) {
+    const i = one;
+    if (i.kind === 'image' && i.imageSource)
+      more.push(['restore-prepared', 'undo', 'Restore original image']);
+    if ((i.kind === 'image' && !i.warpSource) || i.traceSource)
+      more.push(['trace', 'trace', i.traceSource ? 'Refine traced vector' : 'Trace to vector']);
+    if (i.traceSource)
+      more.push(['restore-image', 'undo', 'Restore image'], ['export-svg', 'share', 'Export SVG']);
+    if (i.kind === 'svg' || i.kind === 'image' || i.artOutline)
+      more.push(['artwork-outline', 'outline', i.artOutline ? 'Adjust outline…' : 'Silhouette outline…']);
+    if (i.artOutline) more.push(['remove-outline', 'x', 'Remove outline']);
+    if (i.warp) more.push(['remove-warp', 'undo', 'Remove warp']);
+    if (i.kind === 'image' && !i.keepReadable && !i.warpSource)
+      more.push([
+        'keep-parts',
+        'mirror',
+        i.keepParts ? `Readable parts (${i.keepParts.length})…` : 'Keep parts readable…',
+        'Mark lettering or a badge in this picture that must not be mirrored'
+      ]);
+    if (i.kind === 'group') more.push(['ungroup', 'group', 'Ungroup']);
+  } else more.push(['combine-shapes', 'merge', 'Merge & cut shapes']);
+  more.push(['save-decal', 'star', 'Save to library'], ['move-page', 'move', 'Move to page…']);
+  if (one)
+    more.push(['forward', 'up', 'Bring forward'], ['backward', 'dn', 'Send back'], ['lock', 'lock', 'Lock']);
+  return { bar, more };
+}
+let ctxKey = '';
+function renderContextBar(list: SheetItem[]) {
+  const { bar, more } = contextActions(list),
+    key = JSON.stringify([bar, more]);
+  if (key === ctxKey && $('#ctx-actions')) return;
+  ctxKey = key;
+  const button = ([action, iconName, label, title]: CtxAction) =>
+    `<button class="ghost" data-action="${action}" title="${E(title || label)}">${icon(iconName)}<span>${E(label)}</span></button>`;
+  $('#ctx-actions').innerHTML =
+    bar.map(button).join('') +
+    (more.length
+      ? `<div class="wb-pop ctx-more"><button class="ghost icon-only" id="ctx-more" data-menu="ctx-menu" aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More actions">${icon('more')}</button><div id="ctx-menu" class="wb-menu ctx-menu" role="menu" hidden>${more
+          .map(
+            ([action, iconName, label, title]) =>
+              `<button role="menuitem" data-action="${action}"${title ? ` title="${E(title)}"` : ''}>${icon(iconName)}<span>${E(label)}</span></button>`
+          )
+          .join('')}</div></div>`
+      : '');
+}
 function selectionStatus() {
   const list = items();
-  for (const [action, [hint, ready]] of Object.entries(SELECTION_TOOLS)) {
-    const button = $(`.ctx-bar :is([data-action="${action}"], [data-alias="${action}"])`);
-    if (!button) continue;
-    button.dataset.tip ??= button.title || '';
-    button.disabled = !ready(list);
-    button.title = button.disabled ? hint : button.dataset.tip;
-  }
-  $('.ctx-bar [data-action="group"]').hidden = list.length < 2;
-  $('.ctx-bar [data-action="ungroup"]').hidden = !(list.length === 1 && list[0].kind === 'group');
+  renderContextBar(list);
   const one = list.length === 1 ? list[0] : null,
     box = list.length ? DM.union(list) : null;
   $('#ctx-size').textContent = one
@@ -706,6 +778,8 @@ function placeContextBar() {
   const left = Math.max(view.left + 6, Math.min((r.left + r.right) / 2 - w / 2, view.right - w - 6));
   bar.style.left = left - panel.left + 'px';
   bar.style.top = top - panel.top + 'px';
+  // Low on the sheet, "…" opens upwards so its menu stays in view.
+  bar.classList.toggle('menu-up', top > view.top + view.height / 2);
 }
 $('#sheet-scroll').addEventListener('scroll', () => placeContextBar(), { passive: true });
 function renderSelection() {
@@ -913,7 +987,9 @@ async function drawCutPreview() {
 function prop(label: string, key: string, value: number, min = -10000, max = 10000, step = 0.1) {
   return `<div class="field"><label for="prop-${key}">${label}</label><input id="prop-${key}" data-prop="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${Number(value.toFixed(2))}"></div>`;
 }
-// Decal tab: one decal's size, colour, print settings and tools; the selection's tools for several.
+// Decal tab: one decal's settings in three short tabs (its actions are in the bar above it); the
+// colours and styles of several.
+const DECAL_PANES = ['look', 'size', 'print'];
 const tile = (action: string, iconName: string, label: string, extra = '') =>
   `<button class="ins-tile" data-action="${action}" ${extra}>${icon(iconName)}<span>${label}</span></button>`;
 // Shortcut tiles for actions that already have a button elsewhere (the tool rail).
@@ -954,8 +1030,8 @@ function renderInspector() {
     list = items();
   if (!i) {
     $('#inspector').innerHTML = list.length
-      ? `<div class="ins-head"><div class="ins-thumb many">${list.length}</div><div><b class="ins-title">${list.length} decals selected</b><small class="hint">Drag any of them to move them together</small></div></div><section class="ins-sec"><h3>Selection</h3><div class="ins-tiles">${tile('group', 'group', 'Group')}${tile('combine-shapes', 'merge', 'Merge / Cut Shapes')}${tile('arrange-selection', 'arrange', 'Align & arrange…')}${tile('mirror-pair', 'mirror', 'Add mirrored copy (other side)', 'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable; lettering inside imported logos is mirrored too."')}${tile('recolour', 'brush', 'Recolour…')}${tile('save-decal', 'star', 'Save to library')}${alias('grid-copies', 'grid', 'Repeat…')}${alias('move-page', 'move', 'Move to page…')}</div></section>${recolourSection(list)}${stylesSection(list)}<div class="ins-foot"><button data-action="duplicate">${icon('copy')}Duplicate</button><span class="spacer"></span><button data-action="delete" class="danger">${icon('trash')}Delete</button></div>`
-      : `<div class="no-selection"><strong>No decal selected</strong><p>Click a decal on the sheet to change it here, or drag on empty paper to select several.</p><div class="ins-tiles">${alias('import', 'image', 'Import an image')}${alias('text', 'text', 'Add text')}${alias('number-template', 'hash', 'Racing numbers')}${alias('shapes', 'shape', 'Shapes & patterns')}</div><p class="hint">Sheet-wide settings such as paper, white ink and cut lines are under Sheet &amp; paper.</p></div>`;
+      ? `<div class="ins-head"><div class="ins-thumb many">${list.length}</div><div><b class="ins-title">${list.length} decals selected</b><small class="hint">Group, align, mirror and more are in the bar above them</small></div></div>${recolourSection(list)}${stylesSection(list)}`
+      : `<div class="no-selection"><strong>No decal selected</strong><p>Click a decal on the sheet to change it here, or drag on empty paper to select several. What you can do with it appears in the bar above it.</p><div class="ins-tiles">${alias('import', 'image', 'Add artwork')}${alias('text', 'text', 'Add text')}${alias('number-template', 'hash', 'Racing numbers')}${alias('shapes', 'shape', 'Shapes & patterns')}</div><p class="hint">Sheet-wide settings such as paper, white ink and cut lines are under Sheet &amp; paper.</p></div>`;
     return;
   }
   const canPaint = !['svg', 'image', 'group', 'slice'].includes(i.kind),
@@ -973,77 +1049,41 @@ function renderInspector() {
   const b = DM.bounds(i),
     pad = Math.max(b.w, b.h) * 0.08,
     thumb = `<svg viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}"><g transform="${itemTransform(i)}" opacity="${i.opacity}">${Art.body(i, 'inspector')}</g></svg>`;
-  const off = i.locked ? 'disabled' : '';
-  const tools = [
-    i.kind === 'svg' && tile('edit-vector', 'path', 'Edit Vector Artwork', off),
-    i.kind === 'path' && tile('edit-path', 'path', 'Edit Points & Curves', off),
-    (i.kind === 'stripe' || (i.shapeOptions && Object.hasOwn(ShapeTools.presets, i.shapeOptions.type))) &&
-      tile(
-        'edit-shape',
-        'shape',
-        i.kind === 'stripe' ? 'Stripe Count & Spacing' : 'Adjust Shape / Pattern',
-        off
-      ),
-    i.kind === 'group' && !i.artOutline && tile('edit-group', 'group', 'Edit group', off),
-    i.kind === 'image' &&
-      !i.warpSource &&
-      tile(
-        'prepare-image',
-        'slice',
-        i.imageSource ? 'Adjust crop & background' : 'Crop & remove background',
-        off
-      ),
-    i.kind === 'image' && i.imageSource && tile('restore-prepared', 'undo', 'Restore original image', off),
-    ((i.kind === 'image' && !i.warpSource) || i.traceSource) &&
-      tile('trace', 'trace', i.traceSource ? 'Refine traced vector' : 'Trace image to vector', off),
-    i.traceSource && tile('restore-image', 'undo', 'Restore image', off),
-    i.traceSource && tile('export-svg', 'share', 'Export SVG'),
-    (i.kind === 'svg' || i.kind === 'image' || i.artOutline) &&
-      tile('artwork-outline', 'outline', i.artOutline ? 'Adjust outline' : 'Add silhouette outline', off),
-    i.artOutline && tile('remove-outline', 'x', 'Remove outline', off),
-    i.kind !== 'slice' &&
-      tile(
-        'warp',
-        'shape',
-        i.warp ? 'Adjust warp' : 'Warp: bend, perspective…',
-        `${off} title="Bend along an arc, narrow one end in perspective, slant or wave"`
-      ),
-    i.warp && tile('remove-warp', 'undo', 'Remove warp', off),
-    tile('recolour', 'brush', 'Recolour…', off),
-    tile(
-      'mirror-pair',
-      'mirror',
-      'Add mirrored copy (other side)',
-      'title="Mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Text and decals set to Keep readable stay readable; so do a picture’s readable parts."'
-    ),
-    i.kind === 'image' &&
-      !i.keepReadable &&
-      !i.warpSource &&
-      tile(
-        'keep-parts',
-        'mirror',
-        i.keepParts ? `Readable parts (${i.keepParts.length})…` : 'Keep parts readable…',
-        `${off} title="Mark lettering or a badge in this picture that must not be mirrored"`
-      ),
-    tile('save-decal', 'star', 'Save decal to library')
-  ].filter(Boolean);
   const fonts = ['Arial', 'Georgia', 'Verdana', 'Courier New', ...activeFonts().map(f => f.family)];
+  const pane = DECAL_PANES.find(p => p === settings.decalTab) || 'look',
+    panes: Record<string, string> = {
+      look:
+        (i.kind === 'text'
+          ? `<section class="ins-sec"><h3>Text</h3><div class="field"><label for="text-value">Text / number</label><input id="text-value" value="${E(i.text)}" maxlength="500"></div><div class="field"><label for="font-select">Typeface</label><select id="font-select">${fonts.map(f => `<option value="${E(f)}" ${f === i.font ? 'selected' : ''}>${E(activeFonts().find(x => x.family === f)?.name || f)}</option>`).join('')}</select></div><div class="text-toolbar"><button data-action="bold" class="${i.bold ? 'active' : ''}" title="Bold"><b>B</b></button><button data-action="italic" class="${i.italic ? 'active' : ''}" title="Italic"><i>I</i></button><button class="installed-fonts-button" data-action="installed-fonts">Installed font…</button><button data-action="font">Import font</button></div><div class="fields2">${prop('Letter spacing', 'spacing', i.spacing || 0, -10, 50, 0.5)}${prop('Text bend (°)', 'curve', i.curve || 0, -300, 300, 5)}</div><p class="hint">Bend: positive arches up, negative curves down. Letter size and centre stay; the overall size changes.</p></section>`
+          : '') +
+        `<section class="ins-sec"><h3>Colour</h3>${
+          canPaint
+            ? `${paint!.seg}<div class="fields2"><div class="field"><label for="fill">${i.gradient ? 'Fade from' : 'Fill colour'}</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div>${paint!.fade}<label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${paint!.second}${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
+            : ''
+        }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
+        (canPaint ? '' : recolourSection([i])) +
+        stylesSection([i]),
+      size: `<section class="ins-sec"><h3>Size &amp; place <small>mm</small></h3><div class="ins-wh">${prop('Width', 'w', i.w, 0.1, 1000)}<label class="ins-link" title="Keep proportions"><input id="aspect-lock" type="checkbox" ${settings.aspectLock !== false ? 'checked' : ''} aria-label="Keep proportions">${icon('link')}</label>${prop('Height', 'h', i.h, 0.1, 1000)}</div><div class="fields3">${prop('X', 'x', i.x)}${prop('Y', 'y', i.y)}${prop('Rotate (°)', 'rotation', i.rotation, -3600, 3600, 1)}</div></section>`,
+      print: `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div><label class="check" title="Mirror and Mirrored copy leave this decal unflipped, so lettering stays readable"><input id="keep-readable" type="checkbox" ${i.keepReadable ? 'checked' : ''}>Keep readable when mirrored</label></section>`
+    };
   $('#inspector').innerHTML =
     `<div class="ins-head"><div class="ins-thumb">${thumb}</div><div class="grow"><input class="inspector-name" id="decal-name" value="${E(i.name)}" aria-label="Decal name"><div class="ins-badges"><span class="artwork-badge" data-artwork-type="${E(artworkType)}">${E(artworkType)}</span><small class="hint">${E(quality)}${i.flipX || i.flipY ? ' · Mirrored' : ''}${i.locked ? ' · Locked' : ''}</small></div></div></div>` +
-    `<section class="ins-sec"><h3>Size &amp; place <small>mm</small></h3><div class="ins-wh">${prop('Width', 'w', i.w, 0.1, 1000)}<label class="ins-link" title="Keep proportions"><input id="aspect-lock" type="checkbox" ${settings.aspectLock !== false ? 'checked' : ''} aria-label="Keep proportions">${icon('link')}</label>${prop('Height', 'h', i.h, 0.1, 1000)}</div><div class="fields3">${prop('X', 'x', i.x)}${prop('Y', 'y', i.y)}${prop('Rotate (°)', 'rotation', i.rotation, -3600, 3600, 1)}</div></section>` +
-    (i.kind === 'text'
-      ? `<section class="ins-sec"><h3>Text</h3><div class="field"><label for="text-value">Text / number</label><input id="text-value" value="${E(i.text)}" maxlength="500"></div><div class="field"><label for="font-select">Typeface</label><select id="font-select">${fonts.map(f => `<option value="${E(f)}" ${f === i.font ? 'selected' : ''}>${E(activeFonts().find(x => x.family === f)?.name || f)}</option>`).join('')}</select></div><div class="text-toolbar"><button data-action="bold" class="${i.bold ? 'active' : ''}" title="Bold"><b>B</b></button><button data-action="italic" class="${i.italic ? 'active' : ''}" title="Italic"><i>I</i></button><button class="installed-fonts-button" data-action="installed-fonts">Installed font…</button><button data-action="font">Import font</button></div><div class="fields2">${prop('Letter spacing', 'spacing', i.spacing || 0, -10, 50, 0.5)}${prop('Text bend (°)', 'curve', i.curve || 0, -300, 300, 5)}</div><p class="hint">Bend: positive arches up, negative curves down. Letter size and centre stay; the overall size changes.</p></section>`
-      : '') +
-    `<section class="ins-sec"><h3>Colour</h3>${
-      canPaint
-        ? `${paint!.seg}<div class="fields2"><div class="field"><label for="fill">${i.gradient ? 'Fade from' : 'Fill colour'}</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div>${paint!.fade}<label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${paint!.second}${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
-        : ''
-    }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
-    (canPaint ? '' : recolourSection([i])) +
-    stylesSection([i]) +
-    `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div></section>` +
-    `<section class="ins-sec"><h3>Tools</h3><div class="ins-tiles">${tools.join('')}</div><label class="check" title="Mirror and Other side leave this decal unflipped, so lettering stays readable"><input id="keep-readable" type="checkbox" ${i.keepReadable ? 'checked' : ''}>Keep readable when mirrored</label></section>` +
-    `<div class="ins-foot"><button data-action="backward" title="Send backward">${icon('dn')}Back</button><button data-action="forward" title="Bring forward">${icon('up')}Forward</button><button data-action="lock">${icon(i.locked ? 'unlock' : 'lock')}${i.locked ? 'Unlock' : 'Lock'}</button><span class="spacer"></span><button class="danger icon-only" data-action="delete" title="Delete from sheet" aria-label="Delete from sheet">${icon('trash')}</button></div>`;
+    `<div class="seg full decal-tabs" role="tablist" aria-label="Decal settings">${DECAL_PANES.map(p => `<button role="tab" data-decal-tab="${p}" aria-selected="${p === pane}" class="${p === pane ? 'active' : ''}">${{ look: 'Look', size: 'Size', print: 'Print' }[p]}</button>`).join('')}</div>` +
+    DECAL_PANES.map(
+      p => `<div class="decal-pane" data-decal-pane="${p}" ${p === pane ? '' : 'hidden'}>${panes[p]}</div>`
+    ).join('');
+  for (const b of $$('#inspector [data-decal-tab]'))
+    b.onclick = () => {
+      settings.decalTab = b.dataset.decalTab;
+      revision++;
+      scheduleSave();
+      for (const t of $$('#inspector [data-decal-tab]')) {
+        t.classList.toggle('active', t === b);
+        t.setAttribute('aria-selected', String(t === b));
+      }
+      for (const d of $$('#inspector [data-decal-pane]'))
+        d.hidden = d.dataset.decalPane !== b.dataset.decalTab;
+    };
   const change = (fn: (i: SheetItem) => void) => {
     try {
       mutate(() => {
@@ -2663,13 +2703,13 @@ const actions = {
     if (project.items.length) {
       confirmDialog(
         'Open example sheet?',
-        'Your current sheet is saved in Sheets first. Your library is kept and starter decals are added.',
+        'Your current sheet stays in the Workshop. Your library is kept and starter decals are added.',
         open,
         'Open example',
         'question',
         {
           will: ['The example sheet opens', 'Its starter decals are added to your library'],
-          safe: ['Your current sheet is saved in Sheets first', 'Everything already in your library'],
+          safe: ['Your current sheet stays in the Workshop', 'Everything already in your library'],
           keep: 'Not now'
         }
       );
@@ -2694,7 +2734,7 @@ const actions = {
       render();
     }
   },
-  'save-sheet': saveEditableProject,
+  'save-sheet': () => Versions.open(),
   'export-sheet': () => exportEditableProject(),
   'complete-backup': async () => {
     CanvasTools.resolve();
@@ -2943,6 +2983,10 @@ document.addEventListener('click', e => {
     opener.setAttribute('aria-expanded', String(!menu.hidden));
     if (!menu.hidden) {
       if (menu.id === 'print-menu') renderChecks();
+      if (menu.id === 'versions-menu') {
+        Versions.open();
+        return;
+      }
       menu.querySelector('button')?.focus();
     }
     return;
@@ -2986,27 +3030,27 @@ const Finder = (() => {
   let hits: { id?: string; action?: string; help?: string; label: string; note: string }[] = [],
     active = 0;
   const TOOLS = [
-    ['import', 'Import an image', 'Tool · PNG, JPG, SVG, EPS or PDF', 'image picture logo photo'],
+    ['import', 'Add artwork', 'Tool · PNG, JPG, SVG, EPS or PDF', 'image picture logo photo import'],
     ['text', 'Add text', 'Tool · T', 'letters word name'],
     ['number-template', 'Racing numbers', 'Tool · N', 'number plate roundel digits'],
     ['shapes', 'Shapes & patterns', 'Tool · S', 'rectangle circle stripe checkerboard pattern'],
     ['draw-path', 'Path tool', 'Tool · P', 'pen draw bezier curve freehand'],
     ['combine-shapes', 'Merge & cut shapes', 'Tool · M', 'combine boolean subtract union'],
-    ['slice', 'Slice area', 'Tool · save or print a part of the page', 'crop region'],
-    ['arrange', 'Auto-arrange the sheet', 'Tool · pack every decal', 'layout pack tidy'],
-    ['arrange-selection', 'Align & arrange selection…', 'Selection', 'align distribute mirror'],
+    ['slice', 'Print part of a page', 'Pages · save or print a rectangle of the page', 'slice crop region'],
+    ['arrange', 'Auto-arrange', 'Layout tab · pack every decal on a page', 'layout pack tidy arrange'],
+    ['arrange-selection', 'Align', 'Selection · Layout tab', 'align distribute space arrange line up'],
     ['grid-copies', 'Repeat in rows & columns…', 'Selection', 'copies grid duplicate'],
-    ['mirror-pair', 'Mirrored copy for the other side', 'Selection', 'flip mirror'],
+    ['mirror-pair', 'Mirrored copy', 'Selection · for the other side of the car', 'flip mirror other side'],
     ['recolour', 'Recolour…', 'Selection', 'colour color swap'],
-    ['save-decal', 'Save to Decal Library', 'Selection', 'library keep'],
+    ['save-decal', 'Save to library', 'Selection · Decal Library', 'library keep'],
     ['pdf', 'Export PDF', 'Print · Ctrl+P', 'print export'],
     ['cutter-export', 'Cut out: cutter files', 'Print & share', 'scanncut cricut silhouette svg dxf export'],
     ['proof', 'Test print (sizing proof)', 'Print & share', 'test print ruler proof'],
     ['checks', 'Check the sheet', 'Print & share', 'warnings problems print checks'],
-    ['save-sheet', 'Save to Sheets', 'Sheet · Ctrl+S', 'save keep'],
+    ['save-sheet', 'Keep a version', 'Sheet · Ctrl+S', 'save keep version history name'],
     ['export-sheet', 'Share this sheet…', 'Sheet', 'sfsheet send'],
     ['new', 'New sheet', 'Sheet', 'start blank'],
-    ['projects', 'Open a saved sheet…', 'Sheet', 'sheets library'],
+    ['projects', 'Open another sheet…', 'Sheet · Workshop', 'sheets library open workshop'],
     ['rename', 'Rename sheet…', 'Sheet', 'name title'],
     ['add-page', 'Add page', 'Sheet', 'page'],
     ['scale', 'Change model scale…', 'Sheet', '1:32 1:24 1:43 scale conversion'],
@@ -3023,8 +3067,8 @@ const Finder = (() => {
     ['sharing', 'Print & share', 'Page', 'backup share import export'],
     ['settings', 'Settings', 'Page', 'preferences theme updates storage backup fonts help'],
     ['help', 'Help', 'Window', 'guide how'],
-    ['import-pack', 'Import decals', 'Library', 'sfdecal'],
-    ['export-pack', 'Export decals', 'Library', 'sfdecal']
+    ['import-pack', 'Import a decal pack', 'Library', 'sfdecal import decals'],
+    ['export-pack', 'Export a decal pack', 'Library', 'sfdecal export decals']
   ];
   function run(hit: { id?: string; action?: string; help?: string; label: string; note: string }) {
     close();

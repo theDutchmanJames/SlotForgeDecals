@@ -145,6 +145,27 @@ test('dependent writes roll back together after a failure', t => {
   }
   assert.equal(run('read', { entry: run('list').entries[0] }).project.name, 'Sheet');
 });
+test('a named version keeps its name when a later save moves it into history', t => {
+  const { run } = fixture(t),
+    w = workspace();
+  run('saveSheet', { project: w.project, versionName: '  Race   day ' });
+  assert.equal(run('list').entries[0].versionName, 'Race day', 'trimmed and tidied');
+  // The same sheet again keeps the name; naming it again renames that save.
+  run('saveSheet', { project: w.project });
+  assert.equal(run('list').entries[0].versionName, 'Race day');
+  run('saveSheet', { project: w.project, versionName: 'Before the sponsor' });
+  assert.equal(run('list').entries[0].versionName, 'Before the sponsor');
+  assert.equal(run('list', { scope: 'history' }).entries.length, 0, 'renaming adds no history');
+  // A changed sheet moves the named one into history, still named, and starts unnamed.
+  run('saveSheet', { project: { ...w.project, name: 'Changed' } });
+  assert.equal(run('list').entries[0].versionName, undefined);
+  const history = run('list', { scope: 'history', projectId: w.project.id }).entries;
+  assert.deepEqual(
+    history.map((h: { versionName?: string }) => h.versionName),
+    ['Before the sponsor']
+  );
+  assert.throws(() => run('saveSheet', { project: w.project, versionName: 42 }), /version name/);
+});
 test('batch imports are all-or-nothing and preserve independent sheet identities', t => {
   const { run } = fixture(t),
     w = workspace();

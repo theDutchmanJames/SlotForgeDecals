@@ -64,7 +64,7 @@ async function main() {
     const centre = (i: SheetItem) => [i.x + i.w / 2, i.y + i.h / 2];
 
     // Bend (the default): the stripe arches up.
-    await page.locator('#inspector [data-action="warp"]').click();
+    await page.locator('#ctx-bar [data-action="warp"]').click();
     await page.locator('#warp-preview').waitFor();
     await page.waitForFunction(() =>
       /Warped size/.test(document.getElementById('warp-size')!.textContent || '')
@@ -128,7 +128,7 @@ async function main() {
     assert.equal(rows[2], 0, 'no seams inside the band ' + rows.slice(3));
 
     // Adjust warp reopens with its settings; the original stays the one warped.
-    await page.locator('#inspector [data-action="warp"]').click();
+    await page.locator('#ctx-bar [data-action="warp"]').click();
     assert.equal(await page.locator('#warp-amount-n').inputValue(), '60');
     assert.equal(await page.locator('[data-warp-type="bend"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-warp-type="wave"]').click();
@@ -138,7 +138,8 @@ async function main() {
     assert.deepEqual([s.warp!.type, s.warpSource!.kind, s.warpSource!.w], ['wave', 'rect', 80]);
 
     // Remove warp: the stripe again, where it was.
-    await page.locator('#inspector [data-action="remove-warp"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="remove-warp"]').click();
     s = await item('stripe');
     assert.deepEqual([s.kind, s.w, s.h, s.rotation], ['rect', 80, 6, 10]);
     assert.deepEqual(
@@ -150,7 +151,7 @@ async function main() {
 
     // Perspective: the right end of the text narrower.
     await page.evaluate(() => Studio.select(['logo']));
-    await page.locator('#inspector [data-action="warp"]').click();
+    await page.locator('#ctx-bar [data-action="warp"]').click();
     await page.locator('[data-warp-type="taper"]').click();
     await page.locator('[data-warp-edge="right"]').click();
     await page.locator('#warp-apply').click();

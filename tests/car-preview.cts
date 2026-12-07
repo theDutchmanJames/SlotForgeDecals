@@ -108,12 +108,14 @@ async function main() {
     await page.screenshot({ path: path.join(run, 'resize-preview.png') });
     await done();
     assert.equal(await page.locator('#prop-h').inputValue(), '12');
-    await page.locator('[data-action="lock"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="lock"]').click();
     await open();
     assert.ok(await page.locator('#cp-w').isDisabled());
     assert.ok(await page.locator('#cp-h').isDisabled());
     await done();
-    await page.locator('[data-action="lock"]').click();
+    // A locked decal shows Unlock directly in the bar.
+    await page.locator('#ctx-bar [data-action="lock"]').click();
     await page.evaluate(() => Studio.flush());
     await app.close();
     app = await launch();

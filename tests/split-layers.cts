@@ -190,10 +190,8 @@ async function main() {
     // Ungrouping shows hidden parts again.
     await page.locator(`[data-layer-lock="${logo.id}"]`).click();
     await page.evaluate(id => Studio.select([id]), logo.id);
-    await page
-      .locator('#inspector [data-action="ungroup"], .ctx-bar [data-action="ungroup"]')
-      .first()
-      .click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="ungroup"]').click();
     await page.waitForFunction(() => Studio.project.items.length === 5);
     assert((await items()).every((i: SheetItem) => !i.hidden));
     assert.deepEqual(errors, []);

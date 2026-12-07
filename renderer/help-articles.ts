@@ -18,14 +18,14 @@ var HELP_GROUPS: HelpGroup[] = [
         toolLabel: 'Open the Workshop',
         body: `<ol class="help-howto">
           <li>In the <b>Workshop</b>, start a <b>blank sheet</b> on the paper you will print on (or from an image, a shared file or the example).</li>
-          <li>Bring your artwork in: <b>Image</b> on the tool rail, or drop a logo on the sheet. Or make it: <b>Text</b>, <b>Number</b> and <b>Shape</b> on the tool rail.</li>
-          <li>Set each decal's <b>printed size</b> in millimetres in the <b>Decal</b> tab on the right.</li>
+          <li>Bring your artwork in: <b>Artwork</b> on the tool rail, or drop a logo on the sheet. Or make it: <b>Text</b>, <b>Number</b> and <b>Shape</b> on the tool rail.</li>
+          <li>Set each decal's <b>printed size</b> in millimetres under <b>Size</b> in the <b>Decal</b> tab on the right.</li>
           <li>Open the <b>Car</b> page and drag each decal onto the car, to see it at its real size on your model.</li>
           <li>Lay the sheet out with the <b>Layout</b> tab: align, repeat, or let <b>Auto-arrange</b> pack it.</li>
           <li>In <b>Print &amp; share</b>, fix what <b>Check the sheet</b> finds, print a <b>Test print</b> on plain paper at 100 % and measure the bar.</li>
           <li>Then <b>Print on decal paper</b>: choose clear or white paper and white ink, and save the PDF for your printer.</li>
         </ol>
-        <p class="help-tip"><b>Tip:</b> everything is saved as you work. <b>Ctrl+S</b> also keeps a copy among your sheets in the Workshop.</p>`
+        <p class="help-tip"><b>Tip:</b> everything is saved as you work. Click the save line under the sheet’s name (or press <b>Ctrl+S</b>) to keep a version with a name.</p>`
       },
       {
         id: 'workshop',
@@ -47,11 +47,11 @@ var HELP_GROUPS: HelpGroup[] = [
         words:
           'top bar tool rail left panel right panel tabs layers pages library status bar context bar fit check',
         related: ['find', 'selecting', 'layers', 'decal-tab', 'shortcuts'],
-        body: `<h4>The top bar</h4><p>The sheet’s name with its saved state and paper; the arrow next to it renames, saves, starts a new sheet or opens a saved one. Then the pages (Workshop, Editor, Car, Decal Library, Print &amp; share), Find, undo and redo, the theme, Settings and Help. <b>Export PDF</b> is on the right; its arrow lists the cutter file, the test print, sharing the sheet and the print notes.</p>
-        <h4>Down the left</h4><p>The tools: Select, Image, Text, Number, Shape, Path, Merge, Slice and Arrange. <b>Snap</b> rounds moves to whole millimetres and <b>Guides</b> lines decals up with each other.</p>
+        body: `<h4>The top bar</h4><p>The sheet’s name with its saved state and paper; click the save line for its versions; the arrow next to the name renames it, starts a new sheet or opens another one. Then the pages (Workshop, Editor, Car, Decal Library, Print &amp; share), Find, undo and redo, the theme, Settings and Help. <b>Export PDF</b> is on the right; its arrow lists the cutter file, the test print, sharing the sheet and the print notes.</p>
+        <h4>Down the left</h4><p>The tools for making artwork: Select, Artwork, Text, Number, Shape, Path and Merge. <b>Snap</b> rounds moves to whole millimetres and <b>Guides</b> lines decals up with each other.</p>
         <p>The left panel has three tabs: your decal <b>Library</b>, the <b>Layers</b> of this page and the <b>Pages</b>.</p>
-        <h4>On the right</h4><p><b>Decal</b> for the selection, <b>Layout</b> for aligning, repeating and arranging, and <b>Sheet &amp; paper</b> for paper size, scale, margins, white ink and cut lines.</p>
-        <p>Select decals and a small bar appears above them: size, Duplicate, Other side, Repeat, Arrange…, Group and Delete. The <b>Fit check</b> in the corner shows the selection on the car.</p>`
+        <h4>On the right</h4><p><b>Decal</b> for the selected decal’s settings (Look, Size and Print), <b>Layout</b> for aligning, repeating and arranging, and <b>Sheet &amp; paper</b> for paper size, scale, margins, white ink and cut lines.</p>
+        <p>Select decals and the bar above them holds everything you can do with them: Duplicate, Mirrored copy, Repeat, Align, Warp, Recolour and more behind “…”. The <b>Fit check</b> in the corner shows the selection on the car.</p>`
       },
       {
         id: 'find',
@@ -66,10 +66,11 @@ var HELP_GROUPS: HelpGroup[] = [
       {
         id: 'saving',
         title: 'Saving, undo and getting work back',
-        note: 'Decals saves as you work. Ctrl+Z undoes up to 200 steps, and every save to Sheets is kept as history.',
+        note: 'Decals saves every change as you work. Keep a version with a name to come back to it; Ctrl+Z undoes up to 200 steps.',
         words: 'save autosave ctrl s undo redo history versions notices recover safe',
         related: ['workshop', 'recover', 'backups'],
-        body: `<p>Everything is saved locally and automatically, in <b>Documents/SlotForge Decals</b>. <b>Save to Sheets</b> (Ctrl+S) also keeps a copy in the Workshop, and every such save is kept as history.</p>
+        body: `<p>Every change is saved locally and automatically, in <b>Documents/SlotForge Decals</b>; the save line under the sheet’s name says when. There is no Save button.</p>
+        <p>Click the save line (or press <b>Ctrl+S</b>) for the sheet’s <b>versions</b>: give this moment a name, such as “Before the new sponsor”, and <b>Keep</b> it. Opening another sheet keeps one too. <b>All versions</b> shows them in the Workshop, where <b>Open a copy</b> brings an earlier one back without changing the sheet.</p>
         <p><b>Ctrl+Z</b> and <b>Ctrl+Y</b> undo and redo up to 200 steps. Notices above the status bar, after deleting, recolouring or repeating, have an <b>Undo</b> button too.</p>
         <p>Questions before something big show what will happen and what stays safe; Esc changes nothing. If something goes wrong, the window first says that your work is safe, then what you can do.</p>`
       },
@@ -79,7 +80,7 @@ var HELP_GROUPS: HelpGroup[] = [
         note: 'The keys that save the most time: Ctrl+K to find, Ctrl+D to duplicate, arrows to nudge, Z for the loupe, F1 for help.',
         words: 'keys keyboard hotkeys shortcut ctrl',
         related: ['find', 'loupe', 'selecting'],
-        body: `<dl class="help-keys"><dt>F1</dt><dd>Help for what you are doing; F1 again closes it</dd><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Save the sheet to Sheets</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Image, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>The loupe on or off; Alt+mousewheel changes its magnification</dd><dt>Alt-drag</dt><dd>Move without snapping or smart guides</dd><dt>Escape</dt><dd>Clear the selection, cancel a drag or close the Help drawer</dd></dl><p class="help-muted">On a Mac, use Cmd instead of Ctrl.</p>`
+        body: `<dl class="help-keys"><dt>F1</dt><dd>Help for what you are doing; F1 again closes it</dd><dt>Ctrl+C / Ctrl+X / Ctrl+V</dt><dd>Copy, cut and paste decals (also between sheets); paste images, screenshots or SVG code</dd><dt>Ctrl+D</dt><dd>Duplicate</dd><dt>Ctrl+G</dt><dd>Group</dd><dt>Ctrl+A</dt><dd>Select everything on the page</dd><dt>Delete</dt><dd>Remove the selection</dd><dt>Arrow keys</dt><dd>Move 1 mm · with Shift 0.1 mm</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo and redo, up to 200 steps (Ctrl+Shift+Z also redoes)</dd><dt>Ctrl+S</dt><dd>Keep a version of the sheet</dd><dt>Ctrl+K</dt><dd>Find a tool, decal or setting</dd><dt>Ctrl+P</dt><dd>Export PDF</dd><dt>V · I · T · N · S · P · M</dt><dd>Select, Artwork, Text, Number, Shape, Path, Merge</dd><dt>Enter · Esc</dt><dd>While placing new artwork: add it in free space · stop</dd><dt>Ctrl+mousewheel</dt><dd>Zoom the sheet</dd><dt>Z</dt><dd>The loupe on or off; Alt+mousewheel changes its magnification</dd><dt>Alt-drag</dt><dd>Move without snapping or smart guides</dd><dt>Escape</dt><dd>Clear the selection, cancel a drag or close the Help drawer</dd></dl><p class="help-muted">On a Mac, use Cmd instead of Ctrl.</p>`
       }
     ]
   },
@@ -90,13 +91,13 @@ var HELP_GROUPS: HelpGroup[] = [
     topics: [
       {
         id: 'import',
-        title: 'Import a logo or picture',
-        note: 'Image on the tool rail, a file dropped on the sheet, or Ctrl+V: every import opens the import bay, where only the last step, the size, is needed.',
+        title: 'Add artwork: a logo or picture',
+        note: 'Artwork on the tool rail, a file dropped on the sheet, or Ctrl+V: every import opens the import bay, where only the last step, the size, is needed.',
         words: 'import image png jpg jpeg webp svg eps pdf drop paste open file logo picture bay',
         related: ['clean-up', 'trace', 'split-parts', 'size'],
         tool: 'import',
-        toolLabel: 'Import an image',
-        body: `<p>Import PNG, JPEG, WebP, SVG, EPS or PDF artwork with <b>Image</b> on the tool rail, by dropping a file on the sheet, or by pasting (Ctrl+V) a copied image, screenshot or SVG code.</p>
+        toolLabel: 'Add artwork',
+        body: `<p>Import PNG, JPEG, WebP, SVG, EPS or PDF artwork with <b>Artwork</b> on the tool rail, by dropping a file on the sheet, or by pasting (Ctrl+V) a copied image, screenshot or SVG code.</p>
         <p>Every import opens the <b>import bay</b>, with its steps down the left; every step but the last is optional:</p>
         <ul class="help-list"><li><b>Choose pages</b> shows each page of a PDF or EPS: each chosen page becomes its own decal, cropped to its artwork unless you keep the whole page.</li>
         <li><b>Clean up</b> (pictures) crops and makes the background see-through.</li>
@@ -112,7 +113,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['import', 'trace', 'mirror-parts'],
         tool: 'prepare-image',
         toolLabel: 'Crop the selected picture',
-        body: `<p>In the import bay’s <b>Clean up</b> step, or later with <b>Crop &amp; remove background</b> in the Decal tab:</p>
+        body: `<p>In the import bay’s <b>Clean up</b> step, or later with <b>Crop &amp; background</b> in the bar above the picture:</p>
         <ol class="help-howto"><li>Drag on the picture to crop it.</li><li>Choose <b>Pick background</b> and click it, or accept the plain background Decals found.</li><li>Drag the line under the picture to compare it with the original, then apply it to the decal or add a copy.</li></ol>
         <p><b>Restore original image</b> brings the untouched picture back.</p>`
       },
@@ -124,7 +125,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['clean-up', 'vector-edit', 'recolour'],
         tool: 'trace',
         toolLabel: 'Trace the selected picture',
-        body: `<p>In the import bay’s <b>Image or vector</b> step, or later with <b>Trace image to vector</b> in the Decal tab. Choose <b>Logo</b> for flat colours or <b>Fine detail</b>, then replace traced colours or click unwanted shapes away.</p>
+        body: `<p>In the import bay’s <b>Image or vector</b> step, or later with <b>Trace to vector</b> under “…” in the bar above the picture. Choose <b>Logo</b> for flat colours or <b>Fine detail</b>, then replace traced colours or click unwanted shapes away.</p>
         <p>The original picture is kept: <b>Refine traced vector</b> traces it again with other settings, <b>Restore image</b> goes back to it, and <b>Export SVG</b> saves the traced shapes.</p>`
       },
       {
@@ -135,7 +136,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['trace', 'split-parts', 'recolour'],
         tool: 'edit-vector',
         toolLabel: 'Edit the selected logo',
-        body: `<p>Select an imported vector logo and choose <b>Edit Vector Artwork</b> in the Decal tab. Click the shapes you do not want, or pick them in the list. Apply to keep the change; the original is kept for restoring.</p>
+        body: `<p>Select an imported vector logo and choose <b>Edit vector</b> in the bar above it. Click the shapes you do not want, or pick them in the list. Apply to keep the change; the original is kept for restoring.</p>
         <p class="help-muted">SVG filters and outside resources need preparing in another editor first.</p>`
       },
       {
@@ -186,7 +187,7 @@ var HELP_GROUPS: HelpGroup[] = [
         tool: 'make:shape',
         toolLabel: 'Add a shape',
         body: `<p>The <b>Shape</b> flyout has rectangles, circles, triangles, lines and double stripes, plus diamonds, stars, polygons, arrows, chevrons, trapezoids, shields, checkerboards and 1–12 racing stripes. Pick one, then click or drag on the sheet (Shift keeps proportions); a label shows the millimetres.</p>
-        <p><b>Adjust Shape / Pattern</b> in the Decal tab changes a placed shape or pattern, such as the number of points of a star or each stripe’s width.</p>`
+        <p><b>Adjust shape</b> (or <b>Stripes</b>) in the bar above a placed shape changes it or pattern, such as the number of points of a star or each stripe’s width.</p>`
       },
       {
         id: 'paths',
@@ -217,7 +218,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['text', 'styles'],
         tool: 'sp:fonts',
         toolLabel: 'Open Fonts',
-        body: `<p><b>Installed font…</b> in the Decal tab opens the <b>Fonts</b> tab of Settings, with your text shown in every font on this computer: click one to use it. <b>Import font</b> adds a font file. Fonts a sheet uses are embedded in it; the Fonts tab lists them and removes the ones nothing uses any more.</p>`
+        body: `<p><b>Installed font…</b> under Look in the Decal tab opens the <b>Fonts</b> tab of Settings, with your text shown in every font on this computer: click one to use it. <b>Import font</b> adds a font file. Fonts a sheet uses are embedded in it; the Fonts tab lists them and removes the ones nothing uses any more.</p>`
       }
     ]
   },
@@ -229,11 +230,19 @@ var HELP_GROUPS: HelpGroup[] = [
       {
         id: 'decal-tab',
         title: 'The Decal tab',
-        note: 'Everything about the selected decal: its size and place, colours, how it prints, and its tools.',
+        note: 'The selected decal’s settings in three short tabs: Look, Size and Print. What you do with it is in the bar above it.',
         words: 'inspector right panel properties selected decal',
         related: ['size', 'fades', 'outlines', 'styles', 'ink-and-cut'],
-        body: `<p>Select a decal and the <b>Decal</b> tab shows, from the top: its name and kind, <b>Size &amp; place</b>, <b>Text</b> (for text), <b>Colour</b>, <b>Styles</b>, <b>On the paper</b> (ink and cut line) and <b>Tools</b>, such as Trace, Outline, Warp, Recolour and Add mirrored copy.</p>
-        <p>With several decals selected it shows what you can do with all of them: group, merge, align, mirror, recolour, give them a style or save them to the library. Back, Forward and Lock are at the bottom.</p>`
+        body: `<p>Select a decal and the <b>Decal</b> tab shows its name and kind, then three tabs. It remembers the one you used last.</p><ul><li><b>Look</b>: the text and typeface (for text), <b>Colour</b> with fades and outlines, the colours inside a logo, and <b>Styles</b>.</li><li><b>Size</b>: width and height in millimetres, place and rotation.</li><li><b>Print</b>: the ink, the cut line and <b>Keep readable when mirrored</b>.</li></ul><p>With several decals selected it shows their colours and styles. Everything you <i>do</i> with decals, such as Mirrored copy, Warp or Lock, is in the bar above them.</p>`
+      },
+      {
+        id: 'action-bar',
+        title: 'The bar above a decal',
+        note: 'Everything you can do with the selected decals, in one place: the common actions as words, the rest behind “…”.',
+        words:
+          'bar toolbar context actions duplicate mirrored copy repeat align warp recolour more lock group delete',
+        related: ['decal-tab', 'mirror', 'warp', 'lock'],
+        body: `<p>Select decals and a bar appears just above them. It shows their size, then what you can do with them:</p><ul><li>The decal’s own edit, such as <b>Edit vector</b>, <b>Edit points</b>, <b>Adjust shape</b> or <b>Crop &amp; background</b>.</li><li><b>Duplicate</b>, <b>Mirrored copy</b>, <b>Repeat</b>, <b>Align</b>, <b>Warp</b> and <b>Recolour</b>. With several decals: <b>Group</b>.</li><li><b>“…”</b>: tracing, outlines, readable parts, <b>Save to library</b>, <b>Move to page…</b>, <b>Bring forward</b>, <b>Send back</b> and <b>Lock</b>.</li><li>The bin deletes them; Ctrl+Z brings them back.</li></ul><p>In a narrow window the bar shows only the icons; point at one to see its name.</p>`
       },
       {
         id: 'size',
@@ -293,19 +302,19 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['shapes', 'text', 'size'],
         tool: 'warp',
         toolLabel: 'Warp the selected decal',
-        body: `<ol class="help-howto"><li>Select a decal and choose <b>Warp</b> under Tools in the Decal tab.</li><li>Pick <b>Bend</b>, <b>Perspective</b> (and its narrower end), <b>Slant</b> or <b>Wave</b>, and set the amount.</li><li><b>Apply warp</b>.</li></ol>
+        body: `<ol class="help-howto"><li>Select a decal and choose <b>Warp</b> in the bar above it.</li><li>Pick <b>Bend</b>, <b>Perspective</b> (and its narrower end), <b>Slant</b> or <b>Wave</b>, and set the amount.</li><li><b>Apply warp</b>.</li></ol>
         <p>The warped decal prints as a sharp 600 dpi picture and keeps its original. <b>Adjust warp</b> changes it; <b>Remove warp</b> brings the original back, to change its colours or text before warping again.</p>`
       },
       {
         id: 'mirror',
         title: 'The other side of the car',
-        note: 'Other side makes a mirrored copy for the far side of the car; lettering can stay readable.',
+        note: 'Mirrored copy makes a flipped copy for the far side of the car; lettering can stay readable.',
         words: 'mirror flip other side left right copy readable keep readable directional arrow',
         related: ['mirror-parts', 'groups', 'repeat'],
         tool: 'mirror-pair',
         toolLabel: 'Make the other side',
-        body: `<p><b>Other side</b> (above the selection) or <b>Add mirrored copy</b> makes a mirrored copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable.</p>
-        <p>Tick <b>Keep readable when mirrored</b> in the Decal tab for a logo that must never be flipped: mirroring then leaves it as it is (in a group it still moves to its mirrored place). In the Layers tab, each part of a group has the same switch.</p>`
+        body: `<p><b>Mirrored copy</b>, in the bar above the selection or the Layout tab, makes a flipped copy for directional graphics such as arrows, stripes and slanted shapes. Editable text stays readable.</p>
+        <p>Tick <b>Keep readable when mirrored</b> under Print in the Decal tab for a logo that must never be flipped: mirroring then leaves it as it is (in a group it still moves to its mirrored place). In the Layers tab, each part of a group has the same switch.</p>`
       },
       {
         id: 'mirror-parts',
@@ -315,7 +324,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['mirror', 'clean-up'],
         tool: 'keep-parts',
         toolLabel: 'Mark readable parts',
-        body: `<ol class="help-howto"><li>Select the picture and choose <b>Keep parts readable…</b> under Tools.</li><li>Drag ovals or rectangles over the lettering or badge; the preview shows the mirrored result.</li><li>Save. Every mirror now flips the rest and keeps those parts.</li></ol>
+        body: `<ol class="help-howto"><li>Select the picture and choose <b>Keep parts readable…</b> under “…” in the bar above it.</li><li>Drag ovals or rectangles over the lettering or badge; the preview shows the mirrored result.</li><li>Save. Every mirror now flips the rest and keeps those parts.</li></ol>
         <p>Everything inside a marked part stays as it is, so it works best for lettering with its own background around it. Mirroring again gives back the original picture.</p>`
       },
       {
@@ -330,10 +339,10 @@ var HELP_GROUPS: HelpGroup[] = [
       {
         id: 'lock',
         title: 'Order, lock and delete',
-        note: 'Back and Forward change what is on top; Lock keeps a decal from being moved or changed by accident.',
+        note: 'Send back and Bring forward change what is on top; Lock keeps a decal from being moved or changed by accident.',
         words: 'order back forward front behind lock unlock delete layer order',
         related: ['layers', 'groups'],
-        body: `<p>At the bottom of the Decal tab, <b>Back</b> and <b>Forward</b> move a decal behind or in front of others; the <b>Layers</b> tab shows the order, top first. <b>Lock</b> keeps it in place: Auto-arrange leaves it where it is, and its settings cannot change until you unlock it. Delete removes it (Undo brings it back).</p>`
+        body: `<p>Under “…” in the bar above a decal, <b>Send back</b> and <b>Bring forward</b> move it behind or in front of others; the <b>Layers</b> tab shows the order, top first. <b>Lock</b> keeps it in place: Auto-arrange leaves it where it is, and its settings cannot change until you click <b>Unlock</b> in the bar. The bin at the end of the bar deletes it (Undo brings it back).</p>`
       },
       {
         id: 'ink-and-cut',
@@ -341,7 +350,7 @@ var HELP_GROUPS: HelpGroup[] = [
         note: 'Choose per decal whether it prints in colour, on a white backing, or in white ink only, and how it is cut.',
         words: 'ink white backing white only cut line per decal override on the paper',
         related: ['white-ink', 'cut-lines'],
-        body: `<p>Under <b>On the paper</b> in the Decal tab: <b>Ink</b> is Colour artwork, Colour + white backing (for clear decal paper), or White ink only. <b>Cut line</b> follows the sheet’s setting, or this decal’s own: follow its shape, a rectangle, or no cut line.</p>`
+        body: `<p>Under <b>Print</b> in the Decal tab: <b>Ink</b> is Colour artwork, Colour + white backing (for clear decal paper), or White ink only. <b>Cut line</b> follows the sheet’s setting, or this decal’s own: follow its shape, a rectangle, or no cut line.</p>`
       }
     ]
   },
@@ -416,17 +425,17 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['align', 'repeat', 'check-sheet'],
         tool: 'layout:pack',
         toolLabel: 'Open Auto-arrange',
-        body: `<p><b>Arrange</b> on the tool rail opens <b>Auto-arrange</b> in the Layout tab. It packs this page, all pages or the selection, at their original sizes, keeping the cutting gap, and shows the before and after. Locked decals stay where they are. Ctrl+Z undoes it.</p>`
+        body: `<p><b>Auto-arrange</b> in the Layout tab packs this page, all pages or the selection, at their original sizes, keeping the cutting gap, and shows the before and after. Locked decals stay where they are. Ctrl+Z undoes it.</p>`
       },
       {
         id: 'slice',
-        title: 'Slice: part of a sheet',
+        title: 'Print part of a page',
         note: 'Draw a rectangle on the sheet to save it as a decal, print only that area, or export it as a PDF.',
         words: 'slice area crop part region rectangle save print section',
         related: ['save-decal', 'test-print'],
         tool: 'slice',
-        toolLabel: 'Slice an area',
-        body: `<p>Choose <b>Slice</b> on the tool rail and draw a rectangle, or type its position and size in millimetres. Clip at its edge, or grow it to include whole decals.</p>
+        toolLabel: 'Print part of a page',
+        body: `<p>Choose <b>Print part of a page…</b> in the Pages tab or on the Print on decal paper step, and draw a rectangle, or type its position and size in millimetres. Clip at its edge, or grow it to include whole decals.</p>
         <p>Save the slice to your library, print only that area on the original paper size, or export a cropped PDF. The sheet itself stays as it was.</p>`
       },
       {
@@ -516,7 +525,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['decal-library', 'packs'],
         tool: 'save-decal',
         toolLabel: 'Save the selection',
-        body: `<ol class="help-howto"><li>Select the decal and choose <b>Save to library</b>.</li><li>Give it a name and tags.</li><li>Find it in the <b>Library</b> tab on the left and on the <b>Decal Library</b> page.</li></ol><p>Copies on sheets stay independent of the saved one.</p>`
+        body: `<ol class="help-howto"><li>Select the decal and choose <b>Save to library</b> under “…” in the bar above it.</li><li>Give it a name and tags.</li><li>Find it in the <b>Library</b> tab on the left and on the <b>Decal Library</b> page.</li></ol><p>Copies on sheets stay independent of the saved one.</p>`
       },
       {
         id: 'decal-library',
@@ -536,8 +545,8 @@ var HELP_GROUPS: HelpGroup[] = [
         words: 'export import decals pack sfdecal share friend',
         related: ['decal-library', 'share-sheets'],
         tool: 'export-pack',
-        toolLabel: 'Export decals',
-        body: `<p><b>Export decals</b> (under the Library tab, or Export… on the Decal Library page) saves the decals you choose as a <b>.sfdecal</b> pack, with their fonts. <b>Import decals</b>, or dropping a pack on the Decal Library page, adds theirs as independent copies.</p>`
+        toolLabel: 'Export a decal pack',
+        body: `<p><b>Export a decal pack</b> (in the Library tab, or on the Decal Library page) saves the decals you choose as a <b>.sfdecal</b> pack, with their fonts. <b>Import a decal pack</b>, or dropping a pack on the Decal Library page, adds theirs as independent copies.</p>`
       },
       {
         id: 'share-sheets',

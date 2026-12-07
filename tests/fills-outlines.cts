@@ -143,6 +143,7 @@ async function main() {
       ['#111111', '#ffffff']
     ]);
     // Resizing with the handle-free Width field scales both outlines.
+    await page.locator('[data-decal-tab="size"]').click();
     await page.locator('#prop-w').fill('60');
     await page.locator('#prop-w').dispatchEvent('change');
     const big = await item('num');
@@ -157,6 +158,7 @@ async function main() {
     );
     await page.screenshot({ path: path.join(run, 'fills-outlines.png') });
     await page.evaluate(() => Studio.select(['panel']));
+    await page.locator('[data-decal-tab="look"]').click();
     await page.locator('[data-fill-style="linear"]').click();
     await page.locator('#fade-mid').scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(run, 'fade.png') });

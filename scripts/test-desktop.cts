@@ -49,7 +49,8 @@ const suites = [
   'styles',
   'warp',
   'help',
-  'ux-fixes'
+  'ux-fixes',
+  'action-bar'
 ];
 for (const suite of suites) {
   console.log(`Desktop check: ${suite}`);

@@ -236,7 +236,8 @@ async function main() {
     });
     assert.equal(pixels.hole[3], 0);
     assert.equal(pixels.solid[3], 255);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-name').fill('Cut badge');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
@@ -288,7 +289,8 @@ async function main() {
     await page.locator('#undo').click();
     assert.equal(await page.evaluate(() => Studio.project.items.length), 2);
     await page.evaluate(() => Studio.select(Studio.project.items.map(i => i.id)));
-    await page.locator('#inspector [data-action="combine-shapes"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="combine-shapes"]').click();
     await page.locator('#combine-keep').check();
     await page.locator('#combine-apply').click();
     assert.equal(await page.evaluate(() => Studio.project.items.length), 3);
@@ -307,6 +309,12 @@ async function main() {
     await click(130, 120);
     await page.locator('#path-width').fill('1.7');
     await page.keyboard.press('Control+s');
+    // Ctrl+S finishes the path and opens Keep a version; Enter keeps it in the Workshop.
+    await page.locator('#version-name').waitFor();
+    await page.locator('#version-name').press('Enter');
+    await page.waitForFunction(() =>
+      document.querySelector('#toast')!.textContent!.startsWith('Kept as a version')
+    );
     await page.waitForFunction(() => !CanvasTools.active && !projectTask);
     assert.equal(await page.evaluate(() => current()!.strokeWidth), 1.7);
     assert(

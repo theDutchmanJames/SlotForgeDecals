@@ -83,6 +83,7 @@ async function main() {
     const first = (await P()).items[0].id;
     await page.evaluate(id => Studio.select([id]), first);
     await page.locator('[data-right-tab="decal"]').click();
+    await page.locator('[data-decal-tab="print"]').click();
     await page.locator('#cut-override').selectOption('none');
     assert.equal((await P()).items.find((i: { id: any }) => i.id === first).cutMode, 'none');
 

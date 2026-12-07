@@ -131,7 +131,8 @@ async function main() {
     assert((await fs.stat(path.join(run, 'exports', 'Artwork review.pdf'))).size > 0);
     await page.locator('nav [data-action="editor"]').click();
     // Slice review covers only decals included in the selected area and page.
-    await page.locator('[data-action="slice"]').click();
+    await page.locator('[data-left-tab="pages"]').click();
+    await page.locator('[data-left-pane="pages"] [data-action="slice"]').click();
     await page.locator('#slice-crop').click();
     assert.equal(await page.locator('.pdf-artwork-list tbody tr').count(), 4);
     assert.equal(await page.locator('.contains-raster').count(), 2);

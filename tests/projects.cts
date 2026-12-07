@@ -44,10 +44,12 @@ async function main() {
   const idle = () => page.waitForFunction(() => !projectTask);
   const saveCurrent = async () => {
     if (await shown()) await editor();
-    await page.locator('#sheet-menu-button').click();
-    await page.locator('#sheet-menu [data-action="save-sheet"]').click();
+    // Ctrl+S keeps a version: it saves the sheet to the Workshop.
+    await page.keyboard.press('Control+s');
+    await page.locator('#version-name').waitFor();
+    await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => document.querySelector('#toast')!.textContent.startsWith('Saved to your sheets') && !projectTask
+      () => document.querySelector('#toast')!.textContent.startsWith('Kept as a version') && !projectTask
     );
   };
   const side = async (name: string) => {
@@ -84,13 +86,15 @@ async function main() {
       ];
       Studio.select(['badge']);
     });
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     assert.equal(await page.evaluate(() => Studio.libraryCount), 1);
     await saveCurrent();
     assert.equal((await entries()).entries.length, 1);
     const original = await state();
+    await page.locator('#inspector [data-decal-tab="size"]').click();
     await page.locator('#prop-w').fill('25');
     await page.locator('#prop-w').press('Tab');
     await saveCurrent();
@@ -134,7 +138,8 @@ async function main() {
     await page.locator('#ws-search').fill('');
     await grid();
     await side('GT Sprint');
-    await page.locator('#ws-history [data-recover-preview]').first().click();
+    // The open sheet lists its last kept version first; the earlier one (20 mm) comes next.
+    await page.locator('#ws-history [data-recover-preview]').nth(1).click();
     await page.waitForSelector('#recover-project');
     await page.locator('#recover-project').click();
     await page.waitForFunction(() => Studio.project.name.endsWith(' · recovered') && !projectTask);

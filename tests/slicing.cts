@@ -25,7 +25,11 @@ async function main() {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   const close = () => page.locator('#dialog [data-action="close"]').first().click();
-  const open = () => page.locator('.tool-rail [data-action="slice"]').click();
+  // Slice lives in the Pages tab as "Print part of a page…".
+  const open = async () => {
+    await page.locator('[data-left-tab="pages"]').click();
+    await page.locator('[data-left-pane="pages"] [data-action="slice"]').click();
+  };
   const box = async (b: { [x: string]: any; x?: number; y?: number; w?: number; h?: number }) => {
     for (const k of ['w', 'h', 'x', 'y']) await page.locator('#slice-' + k).fill(String(b[k]));
   };
@@ -231,9 +235,11 @@ async function main() {
     await page.locator('#collection-confirm').click();
     await exported();
     assert.equal(await page.evaluate(() => Studio.libraryCount), 2);
+    await page.locator('[data-left-tab="library"]').click();
     await page.locator('#library-grid [data-lib]').first().click();
     await page.waitForFunction(() => Studio.project.items.at(-1)!.kind === 'slice');
     assert.equal(await page.evaluate(() => Studio.project.items.at(-1)!.kind), 'slice');
+    await page.locator('[data-decal-tab="print"]').click();
     assert.equal(await page.locator('#ink').isDisabled(), true);
     await page.evaluate(() => Studio.flush());
     await app.close();

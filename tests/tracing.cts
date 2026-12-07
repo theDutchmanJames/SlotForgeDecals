@@ -57,7 +57,8 @@ async function main() {
     const original = await page.evaluate(() => ({ ...Studio.project.items[0] }));
     assert.equal(original.kind, 'image');
     assert.equal(original.w, 18);
-    await page.locator('[data-action="trace"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="trace"]').click();
     await page.waitForFunction(
       () => !document.querySelector('#trace-apply')!.disabled,
       {},
@@ -113,7 +114,8 @@ async function main() {
     assert.equal(await page.evaluate(() => Studio.project.items[0].kind), 'image');
     await page.locator('[data-action="redo"]').click();
     await page.evaluate(() => Studio.select([Studio.project.items[0].id]));
-    await page.locator('[data-action="trace"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="trace"]').click();
     await page.waitForFunction(
       () => !document.querySelector('#trace-apply')!.disabled,
       {},
@@ -122,15 +124,18 @@ async function main() {
     assert.equal(await page.locator('#trace-colors').inputValue(), '2');
     await page.locator('#trace-copy').click();
     assert.equal(await page.evaluate(() => Studio.project.items.length), 2);
-    await page.locator('[data-action="restore-image"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="restore-image"]').click();
     assert.equal(await page.evaluate(() => Studio.project.items[1].kind), 'image');
     // Cancel a new job immediately; a late worker result must never mutate artwork.
-    await page.locator('[data-action="trace"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="trace"]').click();
     await page.locator('#dialog [data-action="close"]').last().click();
     assert.equal(await page.evaluate(() => Studio.project.items[1].kind), 'image');
-    await page.locator('[data-action="delete"]').first().click();
+    await page.locator('#ctx-bar [data-action="delete"]').click();
     await page.evaluate(() => Studio.select([Studio.project.items[0].id]));
-    await page.locator('[data-action="export-svg"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="export-svg"]').click();
     await page.waitForFunction(() =>
       document.querySelector('#toast')!.textContent.startsWith('SVG exported')
     );
@@ -161,7 +166,8 @@ async function main() {
     assert.equal(images, 0);
     sheet.destroy();
     doc.destroy();
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-name').fill('Traced number');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
@@ -208,7 +214,8 @@ async function main() {
       2
     );
     await page.evaluate(() => Studio.select([Studio.project.items[0].id]));
-    await page.locator('[data-action="restore-image"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="restore-image"]').click();
     assert.equal(await page.evaluate(() => Studio.project.items[0].src), original.src);
     assert.deepEqual(errors, []);
     console.log(

@@ -120,7 +120,7 @@ async function main() {
 
     // A window: its pill opens Help on top, and closing Help returns to the window.
     await page.evaluate(() => Studio.select(['r']));
-    await page.locator('#inspector [data-action="warp"]').click();
+    await page.locator('#ctx-bar [data-action="warp"]').click();
     await page.locator('#warp-preview').waitFor();
     await page.screenshot({ path: path.join(run, 'help-pill.png') });
     await page.locator('#dialog [data-help-pill="warp"]').click();

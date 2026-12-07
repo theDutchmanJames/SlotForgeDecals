@@ -31,6 +31,11 @@ async function main() {
     await page.locator(id).fill(v);
     await page.locator(id).press('Tab');
   };
+  // Actions behind "…" in the bar above the selection.
+  const more = async (action: string) => {
+    await page.locator('#ctx-more').click();
+    await page.locator(`#ctx-menu [data-action="${action}"]`).click();
+  };
   try {
     await attach();
     await page.locator('#workshop [data-ws="blank"]').click();
@@ -77,11 +82,12 @@ async function main() {
     page = await app.firstWindow();
     await attach();
     await page.evaluate(() => Studio.select([Studio.project.items[0].id]));
+    await page.locator('[data-decal-tab="size"]').click();
     await change('#prop-w', '0');
     assert.ok((await page.locator('#toast').textContent())!.includes('between'));
     await change('#prop-w', '25');
     assert.equal(await page.evaluate(() => Studio.project.items[0].w), 25);
-    await page.locator('[data-action="lock"]').click();
+    await more('lock');
     for (const id of ['#prop-x', '#prop-w', '#prop-opacity']) assert.ok(await page.locator(id).isDisabled());
     const lockedX = await page.evaluate(() => Studio.project.items[0].x);
     await page.locator('#prop-x').evaluate((el: HTMLInputElement) => {
@@ -89,7 +95,7 @@ async function main() {
       el.dispatchEvent(new Event('change'));
     });
     assert.equal(await page.evaluate(() => Studio.project.items[0].x), lockedX);
-    await page.locator('[data-action="lock"]').click();
+    await page.locator('#ctx-bar [data-action="lock"]').click();
     await change('#prop-x', '60');
     assert.equal(await page.evaluate(() => Studio.project.items[0].x), 60);
     await page.evaluate(() => {
@@ -121,7 +127,9 @@ async function main() {
     await page.locator('[data-action="pdf"]').first().click();
     assert.ok(await page.locator('#pp-save').isVisible());
     await page.locator('nav [data-action="editor"]').click();
-    await page.locator('[data-action="arrange"]').click();
+    await page.locator('[data-right-tab="layout"]').click();
+    const packHead = page.locator('[data-layout-open="pack"]');
+    if ((await packHead.getAttribute('aria-expanded')) !== 'true') await packHead.click();
     await page.locator('#pack-apply').click();
     assert.deepEqual(await page.evaluate(() => DM.warnings(Studio.project)), []);
     assert.equal(await page.evaluate(() => DM.bounds(Studio.project.items[0]).x), 5);
@@ -132,7 +140,7 @@ async function main() {
       Studio.project.items = [g];
       Studio.select([g.id]);
     });
-    await page.locator('[data-action="ungroup"]').click();
+    await more('ungroup');
     assert.equal(await page.evaluate(() => Studio.project.items[0].opacity), 0.4);
     await page.evaluate(() => {
       const g = DM.group([
@@ -144,7 +152,7 @@ async function main() {
       Studio.select([g.id]);
     });
     const before = await page.evaluate(() => JSON.stringify(Studio.project.items));
-    await page.locator('[data-action="ungroup"]').click();
+    await more('ungroup');
     assert.equal(await page.evaluate(() => JSON.stringify(Studio.project.items)), before);
     assert.ok((await page.locator('#toast').textContent())!.includes('transparency'));
     await page.evaluate(async () => {
@@ -166,7 +174,7 @@ async function main() {
       Studio.project.items[0].libraryId = first.id;
       Studio.select([Studio.project.items[0].id]);
     });
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await more('save-decal');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => document.querySelector('#dialog-error')?.textContent.includes('10,000'));
     assert.equal(await page.evaluate(() => Studio.libraryCount), 10000);

@@ -45,7 +45,7 @@ async function projectRun<T>(fn: () => Promise<T>) {
     if (owned && $('#dialog').open && $('#project-task-note')) closeDialog();
   }
 }
-async function saveCurrentProject(includeBlank = false) {
+async function saveCurrentProject(includeBlank = false, versionName?: string) {
   CanvasTools.resolve();
   await flush();
   const p = DM.validateProject(DM.clone(project));
@@ -55,15 +55,83 @@ async function saveCurrentProject(includeBlank = false) {
     if (!saved.unreadable && !saved.total) return null;
   }
   const thumbnail = await projectThumbnail(p).catch(() => null);
-  await desktop.saveProject({ project: p, thumbnail });
+  await desktop.saveProject({ project: p, thumbnail, ...(versionName ? { versionName } : {}) });
   return { project: p, thumbnail };
 }
-async function saveEditableProject() {
-  if (projectTask) return;
-  await projectRun(() => saveCurrentProject(true));
-  toast('Saved to your sheets in the Workshop. Earlier saved versions are kept.');
-  Workshop.render();
-}
+// Saving (clarity remake B): every change is saved, so there is no Save. The save line under the
+// sheet name says when, and opens the sheet's versions, where you keep one with a name. Ctrl+S
+// opens it too.
+const Versions = (() => {
+  let savedAt = 0;
+  const ago = (ms: number) => {
+    const min = Math.round((Date.now() - ms) / 60000);
+    if (min < 1) return 'just now';
+    if (min < 60) return `${min} min ago`;
+    return 'at ' + new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  };
+  function paint() {
+    const s = $('#save-status');
+    if (!s || s.classList.contains('saving') || s.classList.contains('error')) return;
+    s.innerHTML = `<i></i>Saved ${savedAt ? ago(savedAt) : 'locally'}${icon('chev')}`;
+  }
+  function saved() {
+    savedAt = Date.now();
+    paint();
+  }
+  setInterval(paint, 30000);
+  function menu() {
+    return $('#versions-menu');
+  }
+  async function list() {
+    const box = $('#version-list');
+    if (!box) return;
+    const id = project.id;
+    const [latest, history] = await Promise.all([
+      desktop.queryLibrary({ scope: 'projects', id, limit: 1 }),
+      desktop.queryLibrary({ scope: 'history', projectId: id, sort: 'updated', limit: 5 })
+    ]);
+    if (project.id !== id || !$('#version-list')) return;
+    const rows = [...latest.entries, ...history.entries.filter((h: any) => !h.deleted)].slice(0, 5);
+    box.innerHTML = rows.length
+      ? rows
+          .map(
+            (r: any) =>
+              `<div class="ver${r.versionName ? ' named' : ''}"><i></i><span class="grow">${r.versionName ? `<b>${E(r.versionName)}</b>` : 'Saved'}</span><small>${E(projectDate(r.modified || r.updated))}</small></div>`
+          )
+          .join('')
+      : '<p class="hint">No versions yet. Keep one to come back to this sheet as it is now.</p>';
+  }
+  function open() {
+    const m = menu();
+    closeMenus(m);
+    m.innerHTML = `<div class="ver-head"><b>Every change is saved</b><small>Decals saves this sheet as you work. Keep a version to come back to it as it is now.</small></div><form class="ver-name" id="version-form"><input id="version-name" maxlength="80" placeholder="Name it, e.g. Before the new sponsor" aria-label="Version name"><button class="primary" id="version-keep">Keep</button></form><hr><div id="version-list" class="ver-list"><p class="hint">Loading…</p></div><hr><button role="menuitem" id="versions-all">${icon('history')}<span>All versions<small>In the Workshop, where you can open one</small></span></button>`;
+    m.hidden = false;
+    $('#save-status').setAttribute('aria-expanded', 'true');
+    $('#version-form').onsubmit = (e: Event) => {
+      e.preventDefault();
+      keep($('#version-name').value).catch(fail);
+    };
+    $('#versions-all').onclick = () => {
+      closeMenus();
+      Workshop.show({ sheet: project.id });
+    };
+    $('#version-name').focus();
+    list().catch(() => {});
+  }
+  function toggle() {
+    if (menu().hidden) open();
+    else closeMenus();
+  }
+  async function keep(name: string) {
+    if (projectTask) return;
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, 80);
+    await projectRun(() => saveCurrentProject(true, clean || undefined));
+    closeMenus();
+    toast(clean ? `Kept as a version: “${clean}”.` : 'Kept as a version.');
+    Workshop.render();
+  }
+  return { paint, saved, open, toggle, keep };
+})();
 async function exportEditableProject(entry = null) {
   await sheetExportDialog(entry ? [entry] : undefined);
 }
@@ -250,7 +318,7 @@ async function sheetImportDialog(raw: any) {
 
       await flush();
       await desktop.importProjects(incoming);
-      toast('Imported ' + incoming.length + ' sheet(s) into Sheet Library.');
+      toast('Imported ' + incoming.length + ' sheet(s) into the Workshop.');
       return true;
     }
   });

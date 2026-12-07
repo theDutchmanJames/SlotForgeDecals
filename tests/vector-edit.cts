@@ -156,7 +156,8 @@ async function main() {
     doc.destroy();
     assert.equal(images, 0);
     assert(paths > 0);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     await page.evaluate(async () => {
@@ -189,7 +190,9 @@ async function main() {
         project.items[0].locked = true;
       })
     );
-    assert(await page.locator('[data-action="edit-vector"]').isDisabled());
+    // A locked decal's bar offers only Unlock and Duplicate, so Edit vector is out of reach.
+    await page.locator('#ctx-bar [data-action="lock"]').waitFor();
+    assert.equal(await page.locator('#ctx-bar [data-action="edit-vector"]').count(), 0);
     // Referenced drawing nodes cannot silently erase linked instances.
     assert(
       await page.evaluate(() => {
@@ -263,7 +266,8 @@ async function main() {
     await page.locator('#vector-remove').click();
     await page.locator('#vector-apply').click();
     const trace = async () => {
-      await page.locator('[data-action="trace"]').click();
+      await page.locator('#ctx-more').click();
+      await page.locator('#ctx-menu [data-action="trace"]').click();
       await page.waitForFunction(() => !document.querySelector('#trace-apply')!.disabled);
     };
     await trace();

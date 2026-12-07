@@ -31,9 +31,11 @@ async function main() {
       ];
       Studio.select([]);
     });
-    await page.locator('[data-action="slice"]').click();
+    await page.locator('[data-left-tab="pages"]').click();
+    await page.locator('[data-left-pane="pages"] [data-action="slice"]').click();
     await page.locator('#slice-save').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
+    await page.locator('[data-left-tab="library"]').click();
     await page.locator('#library-grid [data-lib]').first().click();
     await page.waitForFunction(() => Studio.project.items.at(-1)!.kind === 'slice');
     const placement = await page.evaluate(() => {
@@ -97,6 +99,7 @@ async function main() {
         Studio.project.whiteInk = true;
         Studio.select([g.id]);
       });
+      await page.locator('[data-decal-tab="print"]').click();
       await page.locator('#ink').selectOption(ink);
       const before = await page.evaluate(async () => ({
         mask: (await Art.masks(Studio.project))[0],
@@ -106,7 +109,8 @@ async function main() {
         Studio.project.name = name;
         await Studio.exportPDF(false, true);
       }, ink + ' before');
-      await page.locator('.ctx-bar [data-action="ungroup"]').click();
+      await page.locator('#ctx-more').click();
+      await page.locator('#ctx-menu [data-action="ungroup"]').click();
       const after = await page.evaluate(async () => ({
         mask: (await Art.masks(Studio.project))[0],
         slice: Studio.project.items.find(i => i.kind === 'slice'),

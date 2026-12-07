@@ -37,6 +37,7 @@ async function main() {
     await page.keyboard.press('Enter');
     await page.locator('#text-value').fill('JAMES');
     await page.locator('#text-value').press('Tab');
+    await page.locator('#inspector [data-decal-tab="size"]').click();
     await page.locator('#prop-h').fill('8');
     await page.locator('#prop-h').press('Tab');
     assert.equal(await page.evaluate(() => Studio.project.items.at(-1)!.h), 8);
@@ -53,6 +54,7 @@ async function main() {
     await page.waitForFunction(() => Studio.project.fonts.length === 1);
     assert.ok(await page.evaluate(() => Studio.project.items.at(-1)!.font.startsWith('sf-font-')));
     // Exercise pointer edits with a rotated item, using its actual screen transform.
+    await page.locator('#inspector [data-decal-tab="size"]').click();
     await page.locator('#prop-rotation').fill('25');
     await page.locator('#prop-rotation').press('Tab');
     const old = await page.evaluate(() => ({ ...Studio.project.items.at(-1) }));
@@ -75,15 +77,17 @@ async function main() {
     await page.mouse.move(handle!.x + handle!.width / 2 + 20, handle!.y + handle!.height / 2 + 10);
     await page.mouse.up();
     assert.ok((await page.evaluate(() => Studio.project.items.at(-1)!.w)) > old.w!);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await page.locator('#ctx-more').click();
+    await page.locator('#ctx-menu [data-action="save-decal"]').click();
     await page.locator('#save-decal-name').fill('My driver decal');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     assert.equal(await page.evaluate(() => Studio.libraryCount), 7);
     await page.locator('[data-action="undo"]').click();
     await page.locator('[data-action="redo"]').click();
-    // Arrange opens Auto-arrange in the Layout tab; its button packs every page.
-    await page.locator('[data-action="arrange"]').click();
+    // Auto-arrange lives in the Layout tab; its button packs every page.
+    await page.locator('[data-right-tab="layout"]').click();
+    if (!(await page.locator('#pack-apply').count())) await page.locator('[data-layout-open="pack"]').click();
     await page.locator('#pack-apply').click();
     await page.evaluate(() => Studio.flush());
     await page.evaluate(() => Studio.exportPDF(false, true));

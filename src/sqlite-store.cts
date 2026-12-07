@@ -627,8 +627,20 @@ function read(db: DB, { entry, remember = false }: any) {
     modified: JSON.parse(row.metadata).modified
   };
 }
-function saveSheet(db: DB, { project, thumbnail }: { project: any; thumbnail?: any }, failAt?: unknown) {
-  const p = DM.validateProject(project),
+// A version name: what you called this save, kept with it when a later save moves it into history.
+function versionName(name: unknown) {
+  if (name === undefined || name === null || name === '') return undefined;
+  if (typeof name !== 'string') throw Error('Invalid version name.');
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, 80);
+  return clean || undefined;
+}
+function saveSheet(
+  db: DB,
+  { project, thumbnail, versionName: label }: { project: any; thumbnail?: any; versionName?: unknown },
+  failAt?: unknown
+) {
+  const named = versionName(label),
+    p = DM.validateProject(project),
     key = filename(p.id),
     data = {
       format: 'slotforge-decals-sheet',
@@ -647,14 +659,32 @@ function saveSheet(db: DB, { project, thumbnail }: { project: any; thumbnail?: a
       'The original saved project is unreadable and has been kept. Recover it before replacing this sheet.'
     );
   const previous = db.prepare("SELECT * FROM records WHERE scope='projects' AND key=?").get(key);
+  let keep = named;
   if (previous) {
-    const old = sheet(unpack(db, previous.document));
+    const old = sheet(unpack(db, previous.document)),
+      oldName = JSON.parse(previous.metadata).versionName;
     if (JSON.stringify(old.project) !== JSON.stringify(p))
-      put(db, 'history', key.slice(0, -8) + '-' + crypto.randomUUID() + '.sfsheet', old, meta(old.project));
-    else if (old.thumbnail === data.thumbnail) return { name: key, file: key };
+      put(db, 'history', key.slice(0, -8) + '-' + crypto.randomUUID() + '.sfsheet', old, {
+        ...meta(old.project),
+        ...(oldName ? { versionName: oldName } : {})
+      });
+    else {
+      // The same sheet again: it keeps its name unless you give it a new one.
+      keep = named || oldName;
+      if (old.thumbnail === data.thumbnail) {
+        if (keep !== oldName) {
+          const m = { ...JSON.parse(previous.metadata), versionName: keep };
+          db.prepare("UPDATE records SET metadata=? WHERE scope='projects' AND key=?").run(
+            JSON.stringify(m),
+            key
+          );
+        }
+        return { name: key, file: key };
+      }
+    }
   }
   if (failAt) throw Error('Injected write failure');
-  put(db, 'projects', key, data, meta(p));
+  put(db, 'projects', key, data, { ...meta(p), ...(keep ? { versionName: keep } : {}) });
   return { name: key, file: key };
 }
 // Deleting a sheet keeps it: its last saved state moves into its history, marked as deleted, so

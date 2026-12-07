@@ -80,7 +80,7 @@ const SettingsPage = (() => {
         const mb = (s.bytes / 1024 / 1024).toFixed(1) + ' MB';
         el.innerHTML = [
           ['Database', mb],
-          ['Saved sheets', s.sheets],
+          ['Sheets', s.sheets],
           ['Saved decals', s.decals],
           ['Artwork', s.assets],
           ['Saved versions', s.history]

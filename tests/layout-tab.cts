@@ -140,7 +140,7 @@ async function main() {
     await page.locator('[data-move-to="0"]').click();
     assert.equal((await byId('c')).page, 0);
 
-    // Auto-arrange: the rail's Arrange opens it; a preview first, then one undoable change.
+    // Auto-arrange in the Layout tab: a preview first, then one undoable change.
     await reset();
     await page.evaluate(() => {
       const copy = DM.item('rect', { id: 'a2', name: 'Alpha (mirrored)', x: 20, y: 250, w: 20, h: 10 });
@@ -150,7 +150,7 @@ async function main() {
       );
       Studio.select([]);
     });
-    await page.locator('.tool-rail [data-action="arrange"]').click();
+    await section('pack');
     assert.equal(await page.locator('[data-layout-open="pack"]').getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('#pack-after svg rect').count(), 7);
     assert.match(

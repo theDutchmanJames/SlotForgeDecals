@@ -30,8 +30,14 @@ async function main() {
     await page.locator(selector).fill(value);
     await page.locator(selector).press('Tab');
   };
+  // Actions behind "…" in the bar above the selection; the Decal tab's panes.
+  const more = async (action: string) => {
+    await page.locator('#ctx-more').click();
+    await page.locator(`#ctx-menu [data-action="${action}"]`).click();
+  };
+  const pane = (name: string) => page.locator(`[data-decal-tab="${name}"]`).click();
   const outline = async () => {
-    await page.locator('[data-action="artwork-outline"]').click();
+    await more('artwork-outline');
     await page.waitForFunction(() => !document.querySelector('#outline-apply')!.disabled);
   };
   try {
@@ -46,12 +52,14 @@ async function main() {
     await page.locator('#font-file').setInputFiles(process.env.TEST_FONT || 'C:/Windows/Fonts/arial.ttf');
     await page.waitForFunction(() => Studio.project.fonts.length === 1);
     await edit('#text-value', 'SLOTFORGE');
+    await pane('size');
     await edit('#prop-h', '6');
     await page.evaluate(() => {
       const i = Studio.project.items[0];
       i.carPositions = { side: { x: 25, y: 10 } };
     });
     const straight = (await state())[0];
+    await pane('look');
     await edit('#prop-curve', '120');
     const up = (await state())[0];
     assert.equal(up.curve, 120);
@@ -132,13 +140,13 @@ async function main() {
     await page.locator('#outline-width').fill('.5');
     await page.locator('#outline-apply').click();
     assert.equal((await state())[1].w, 21);
-    await page.locator('[data-action="remove-outline"]').click();
+    await more('remove-outline');
     const restored = (await state())[1];
     for (const k of ['id', 'x', 'y', 'w', 'h', 'rotation', 'flipX', 'svg', 'carPositions'])
       assert.deepEqual(restored[k], original[k]);
     await page.keyboard.press('Control+z');
     await select(1);
-    await page.locator('#inspector [data-action="save-decal"]').click();
+    await more('save-decal');
     await page.locator('#save-decal-confirm').click();
     await page.waitForFunction(() => !document.querySelector('#dialog')!.open);
     await page.locator('[data-action="export-pack"]').first().click();
@@ -254,7 +262,7 @@ async function main() {
     await select(2);
     await outline();
     await done();
-    await page.locator('[data-action="remove-outline"]').click();
+    await more('remove-outline');
     assert.equal((await state())[2].src, raster.src);
     // No visible contour and cancelling unfinished work must leave the sheet alone.
     await page.evaluate(() => {
@@ -265,7 +273,7 @@ async function main() {
       Studio.select([i.id]);
     });
     const empty = await state();
-    await page.locator('[data-action="artwork-outline"]').click();
+    await more('artwork-outline');
     await page.waitForFunction(() =>
       document.querySelector('#dialog-error')!.textContent.includes('No visible')
     );
