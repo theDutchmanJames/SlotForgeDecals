@@ -149,7 +149,7 @@ const PrintPage = (() => {
       )
       .join(
         ''
-      )}</section><section><div class="pp-ok"><span class="b">✓</span><div><b>${list.length ? 'Everything else is fine' : 'Everything is fine'}</b><p>${project.items.length} ${project.items.length === 1 ? 'decal' : 'decals'} checked: margins, cutting gaps, picture sharpness and white ink.</p></div></div><div class="pp-line end"><button data-pp-step="proof">Next: test print ${icon('chev')}</button></div></section></aside>`;
+      )}</section><section><div class="pp-ok"><span class="b">✓</span><div><b>${list.length ? 'Everything else is fine' : 'Everything is fine'}</b><p>${project.items.length} ${project.items.length === 1 ? 'decal' : 'decals'} checked: margins, cutting gaps, picture sharpness and white ink.</p></div></div><div class="pp-line end"><button class="primary" data-pp-step="proof">Next: test print ${icon('chev')}</button></div></section></aside>`;
   }
   function proofSide() {
     return `<aside class="pp-side"><section><h3>Before your decal paper</h3><ol class="pp-ol"><li>Print the test on <b>plain paper</b>, at <b>Actual size / 100 %</b>.</li><li>Measure the black bar: it must be exactly <b>${DM.proofBars(project).x} mm</b>.</li><li>Cut a decal out and hold it on your car.</li></ol><button class="primary" id="pp-proof-go">${icon('ruler')}Save the test print</button></section>
@@ -157,7 +157,7 @@ const PrintPage = (() => {
         proofHelp
           ? `<p class="pp-note warn" id="pp-proof-help">Your printer scaled the page. In the print window choose <b>Actual size</b> or <b>100 %</b>, and switch off <b>Fit to page</b>, <b>Shrink oversized pages</b> and <b>Borderless</b>. Then print the test again.</p>`
           : '<p class="pp-note">Once your printer prints at the right size you only need this again after changing printers.</p>'
-      }</section><section><div class="pp-line end"><button data-pp-step="print">Next: decal paper ${icon('chev')}</button></div></section></aside>`;
+      }</section><section><div class="pp-line end"><button class="primary" data-pp-step="print">Next: decal paper ${icon('chev')}</button></div></section></aside>`;
   }
   function printSide(list: string | any[]) {
     const cut = DM.cutSettings(project.cut),

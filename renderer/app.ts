@@ -978,7 +978,7 @@ async function drawCutPreview() {
     if (d.trim())
       $('#paper').insertAdjacentHTML(
         'beforeend',
-        `<path id="cut-preview-layer" d="${d}" fill="none" stroke="#d6249f" stroke-width=".2" stroke-dasharray="1.2 .7" pointer-events="none"/>`
+        `<path id="cut-preview-layer" class="cut-preview" d="${d}" fill="none" stroke-width=".2" stroke-dasharray="1.2 .7" pointer-events="none"/>`
       );
   } catch (e) {
     console.warn('Cut line preview failed', e);
@@ -1050,18 +1050,20 @@ function renderInspector() {
     pad = Math.max(b.w, b.h) * 0.08,
     thumb = `<svg viewBox="${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}"><g transform="${itemTransform(i)}" opacity="${i.opacity}">${Art.body(i, 'inspector')}</g></svg>`;
   const fonts = ['Arial', 'Georgia', 'Verdana', 'Courier New', ...activeFonts().map(f => f.family)];
+  const opacityField = `<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div>`;
   const pane = DECAL_PANES.find(p => p === settings.decalTab) || 'look',
     panes: Record<string, string> = {
       look:
         (i.kind === 'text'
           ? `<section class="ins-sec"><h3>Text</h3><div class="field"><label for="text-value">Text / number</label><input id="text-value" value="${E(i.text)}" maxlength="500"></div><div class="field"><label for="font-select">Typeface</label><select id="font-select">${fonts.map(f => `<option value="${E(f)}" ${f === i.font ? 'selected' : ''}>${E(activeFonts().find(x => x.family === f)?.name || f)}</option>`).join('')}</select></div><div class="text-toolbar"><button data-action="bold" class="${i.bold ? 'active' : ''}" title="Bold"><b>B</b></button><button data-action="italic" class="${i.italic ? 'active' : ''}" title="Italic"><i>I</i></button><button class="installed-fonts-button" data-action="installed-fonts">Installed font…</button><button data-action="font">Import font</button></div><div class="fields2">${prop('Letter spacing', 'spacing', i.spacing || 0, -10, 50, 0.5)}${prop('Text bend (°)', 'curve', i.curve || 0, -300, 300, 5)}</div><p class="hint">Bend: positive arches up, negative curves down. Letter size and centre stay; the overall size changes.</p></section>`
           : '') +
-        `<section class="ins-sec"><h3>Colour</h3>${
-          canPaint
-            ? `${paint!.seg}<div class="fields2"><div class="field"><label for="fill">${i.gradient ? 'Fade from' : 'Fill colour'}</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div>${paint!.fade}<label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${paint!.second}${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
-            : ''
-        }<div class="field"><label for="prop-opacity">Opacity</label><div class="opacity-control"><input id="opacity-range" type="range" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}" aria-label="Opacity slider"><div class="unit-input"><input id="prop-opacity" type="number" min="0" max="100" step="1" value="${Math.round(i.opacity * 100)}"><span>%</span></div></div></div></section>` +
-        (canPaint ? '' : recolourSection([i])) +
+        (canPaint
+          ? `<section class="ins-sec"><h3>Colour</h3>${
+              canPaint
+                ? `${paint!.seg}<div class="fields2"><div class="field"><label for="fill">${i.gradient ? 'Fade from' : 'Fill colour'}</label><input type="color" id="fill" value="${i.fill === 'none' ? '#ffffff' : i.fill}"></div>${canOutline ? `<div class="field"><label for="stroke">Outline colour</label><input type="color" id="stroke" value="${i.stroke}"></div>` : ''}</div>${paint!.fade}<label class="check"><input id="no-fill" type="checkbox" ${i.fill === 'none' ? 'checked' : ''}>Transparent fill</label><div class="fields2">${canOutline ? prop('Outline (mm)', 'strokeWidth', i.strokeWidth, 0, 50) : prop(i.kind === 'stripe' ? 'Overall stripe thickness (mm)' : 'Line thickness (mm)', 'thickness', i.h, 0.1, 1000)}${i.kind === 'rect' ? prop('Corner radius (mm)', 'radius', i.radius || 0, 0, 500) : ''}</div>${paint!.second}${i.kind === 'stripe' ? `<p class="hint">Total height of both stripes and their gap. Length stays unchanged.</p><div class="field"><label for="fill2">Second stripe colour</label><input id="fill2" type="color" value="${i.fill2 || '#245cc3'}"></div>` : ''}`
+                : ''
+            }${opacityField}</section>`
+          : recolourSection([i], opacityField)) +
         stylesSection([i]),
       size: `<section class="ins-sec"><h3>Size &amp; place <small>mm</small></h3><div class="ins-wh">${prop('Width', 'w', i.w, 0.1, 1000)}<label class="ins-link" title="Keep proportions"><input id="aspect-lock" type="checkbox" ${settings.aspectLock !== false ? 'checked' : ''} aria-label="Keep proportions">${icon('link')}</label>${prop('Height', 'h', i.h, 0.1, 1000)}</div><div class="fields3">${prop('X', 'x', i.x)}${prop('Y', 'y', i.y)}${prop('Rotate (°)', 'rotation', i.rotation, -3600, 3600, 1)}</div></section>`,
       print: `<section class="ins-sec"><h3>On the paper</h3><div class="field"><label for="ink">Ink</label><select id="ink"><option value="colour">Colour artwork</option><option value="colour-white">Colour + white backing</option><option value="white-only">White ink only</option></select></div><div class="field"><label for="cut-override">Cut line</label><select id="cut-override"><option value="">Sheet setting (${E({ shape: 'follow shape', rect: 'rectangle', none: 'no cut line' }[DM.cutSettings(project.cut).mode])})</option><option value="shape">Follow the decal shape</option><option value="rect">Rectangle</option><option value="none">No cut line</option></select></div><label class="check" title="Mirror and Mirrored copy leave this decal unflipped, so lettering stays readable"><input id="keep-readable" type="checkbox" ${i.keepReadable ? 'checked' : ''}>Keep readable when mirrored</label></section>`
@@ -1361,7 +1363,7 @@ function carMarkup(prefix = 'car') {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${length} ${h}" data-car-svg="true"><svg width="${length}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${E(source.src)}" width="${source.width}" height="${source.height}"/></svg>${list
     .map((i, n) => {
       const p = carPosition(i, v, list);
-      return `<g class="car-decal" data-car-decal="true" data-car-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, prefix + n, 'all')}<rect transform="rotate(${i.rotation || 0} ${p.x + i.w / 2} ${p.y + i.h / 2})" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" stroke="#e5484d" stroke-width=".25" stroke-dasharray="1 1"/></g>`;
+      return `<g class="car-decal" data-car-decal="true" data-car-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, prefix + n, 'all')}<rect transform="rotate(${i.rotation || 0} ${p.x + i.w / 2} ${p.y + i.h / 2})" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" class="car-decal-box" stroke-width=".25" stroke-dasharray="1 1"/></g>`;
     })
     .join('')}</svg>`;
 }
@@ -2286,7 +2288,7 @@ document.addEventListener('click', e => {
     fail(err);
   }
 });
-function recolourSection(list: any[]) {
+function recolourSection(list: any[], extra = '') {
   const key = list.map((i: { id: any }) => i.id).join(',');
   if (key !== recolourFor) {
     recolourFor = key;
@@ -2294,7 +2296,7 @@ function recolourSection(list: any[]) {
   }
   const colours = ColourKit.coloursIn(list).slice(0, 24);
   if (!colours.length)
-    return `<section class="ins-sec" id="recolour-sec"><h3>Colours</h3><p class="hint">Bitmap images keep their colours. Trace them to vector first to change them.</p></section>`;
+    return `<section class="ins-sec" id="recolour-sec"><h3>Colour</h3><p class="hint">Bitmap images keep their colours. Trace them to vector first to change them.</p>${extra}</section>`;
   if (!colours.includes(recolourFrom!)) recolourFrom = null;
   const choices = [
     ...new Set([
@@ -2306,7 +2308,7 @@ function recolourSection(list: any[]) {
     .map(c => ColourKit.normal(c))
     .filter(c => c && c !== recolourFrom)
     .slice(0, 14);
-  return `<section class="ins-sec" id="recolour-sec"><h3>Colours <small>click one to change it</small></h3><div class="rc-swatches">${colours
+  return `<section class="ins-sec" id="recolour-sec"><h3>Colour <small>click one to change it</small></h3><div class="rc-swatches">${colours
     .map(
       c =>
         `<button class="rc-swatch" data-recolour-from="${c}" aria-pressed="${c === recolourFrom}" title="${c}" style="--c:${c}" aria-label="Change ${c}"></button>`
@@ -2322,7 +2324,7 @@ function recolourSection(list: any[]) {
             ''
           )}<label class="rc-other" title="Another colour"><input type="color" id="recolour-other" value="${recolourFrom}" data-colour-kit aria-label="Another colour">Other…</label></div></div>`
       : ''
-  }${list.some((i: SheetItem) => DM.rasters(i).length) ? '<p class="hint">Bitmap images inside keep their colours.</p>' : ''}</section>`;
+  }${list.some((i: SheetItem) => DM.rasters(i).length) ? '<p class="hint">Bitmap images inside keep their colours.</p>' : ''}${extra}</section>`;
 }
 function recolourTo(to: unknown) {
   const list = items();
@@ -2949,8 +2951,6 @@ const actions = {
   'expand-car': () => CarPage.show(),
   'car-page': () => CarPage.show(),
   'fitcheck-toggle': () => {
-    // In a narrow canvas the fit check is only its title: it opens the large car preview instead.
-    if ($('.editor-panel').clientWidth <= 720) return CarPage.show();
     settings.fitCheckOpen = settings.fitCheckOpen === false;
     revision++;
     scheduleSave();

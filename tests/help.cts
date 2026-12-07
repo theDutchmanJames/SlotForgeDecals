@@ -113,8 +113,9 @@ async function main() {
     await page.keyboard.press('Escape');
     assert(!(await drawer.isVisible()), 'Esc closes the drawer');
     assert.deepEqual(await page.evaluate(() => [...selected]), ['t'], 'and keeps the selection');
-    await page.locator('.wb-right [data-help-pill="here"]').click();
-    assert(await drawer.isVisible(), 'the pill beside the tabs opens it too');
+    assert.equal(await page.locator('.wb-right [data-help-pill]').count(), 0, 'one Help: the top bar');
+    await page.keyboard.press('F1');
+    assert(await drawer.isVisible(), 'F1 opens it again');
     await page.keyboard.press('F1');
     assert(!(await drawer.isVisible()), 'F1 again closes it');
 

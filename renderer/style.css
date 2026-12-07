@@ -9466,3 +9466,205 @@ body.help-drawer-open .wb-left > * {
 .help-steps button:hover {
   background: var(--panel);
 }
+
+/* ==== Calm workbench (redesign 2026-12, option A; docs/ui-reference/redesign-2026-12) ====
+   Red is the brand and one primary action per screen; the selection is blue; cut lines on the
+   sheet are faint neutral dashes; active tools and tabs are neutral; section heads in panels are
+   small sans caps, the display face is for the sheet name and page titles. */
+:root {
+  --sel: #3b8cff;
+  --cut: #8b94a1;
+  --sec-head: 600 11px/1.3 'Segoe UI', system-ui, sans-serif;
+}
+[data-theme='light'] {
+  --sel: #1f6fd6;
+  --cut: #9aa1ab;
+}
+/* C1: selection and cut lines */
+#paper .selection {
+  stroke: var(--sel);
+}
+#paper .handle {
+  fill: var(--sel);
+}
+.selection-marquee {
+  fill: var(--sel);
+  stroke: var(--sel);
+}
+#paper .cut-preview {
+  stroke: var(--cut);
+  stroke-opacity: 0.75;
+}
+.car-decal-box {
+  stroke: var(--cut);
+}
+/* C5: active states are neutral */
+.tool-rail > button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--ink);
+}
+.wb-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--ink);
+}
+.sp-tabs [aria-selected='true'] {
+  box-shadow: inset 0 -3px var(--ink);
+}
+.pp-step.on {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.pp-step.on .n {
+  background: var(--ink);
+  color: var(--panel);
+}
+.bay-step.on {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.bay-step.on .bay-n {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+.wb-body .pages button.active {
+  border-color: var(--ink);
+}
+#ctx-bar button.danger:not(:hover) {
+  color: var(--muted);
+}
+/* E1: section heads in panels */
+.ins-sec h3,
+.lt-head h3,
+.fitcheck h2,
+.cp-list h3,
+.cp-list h4,
+.cp-insp section h3 {
+  font: var(--sec-head);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lt-head h3 {
+  color: var(--ink);
+}
+/* C2: the fit check is docked at the foot of the right panel */
+.wb-right > .wb-pane {
+  flex: 1 1 auto;
+}
+.wb-right .fitcheck {
+  position: static;
+  flex: none;
+  width: auto;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.wb-right .fitcheck > header {
+  padding: 8px 8px 8px 12px;
+  border-bottom: 0;
+}
+.wb-right .fitcheck .fit-title {
+  color: var(--muted);
+}
+.wb-right .fitcheck .car-stage {
+  height: 120px;
+  margin: 0 12px;
+  border-radius: 12px;
+}
+.wb-right .fitcheck footer {
+  padding: 8px 12px 12px;
+  border-top: 0;
+}
+.wb-right .fitcheck.closed {
+  width: auto;
+}
+/* C7: Snap and Guides sit with zoom in the canvas foot */
+.foot-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.foot-toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.foot-toggle .icon {
+  width: 16px;
+  height: 16px;
+}
+.foot-toggle:hover {
+  color: var(--ink);
+}
+.foot-toggle:has(input:checked) {
+  background: color-mix(in srgb, var(--sel) 15%, transparent);
+  color: var(--ink);
+}
+.foot-toggle:has(input:checked) .icon {
+  color: var(--sel);
+}
+.foot-toggle:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+}
+/* C8: the library panel scrolls */
+.sidebar-more {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.sidebar-more:empty {
+  display: none;
+}
+/* C12: words are set in the UI font, numbers in mono */
+.cp-where b.faint {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-weight: 400;
+}
+/* C3: copies of one decal are one row on the Car page */
+.cp-item.cp-group .cp-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cp-item.cp-group > .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+.cp-item.cp-group[aria-expanded='true'] > .icon {
+  transform: none;
+}
+.cp-item.cp-copy {
+  padding-left: 52px;
+  min-height: 34px;
+}
+.cp-item.cp-copy .cp-name b {
+  font-weight: 500;
+}
+/* C10: the way forward on Print & share is the primary button */
+.pp-line.end button.primary {
+  flex: 1;
+  justify-content: center;
+  min-height: 38px;
+}
+.cp-item.cp-group .cp-name {
+  flex: 1;
+  min-width: 0;
+}
+.cp-item.cp-group .cp-count,
+.cp-item.cp-group > .icon {
+  flex: none;
+  white-space: nowrap;
+}

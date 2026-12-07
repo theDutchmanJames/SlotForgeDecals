@@ -131,17 +131,40 @@ const CarPage = (() => {
     const b = DM.bounds(i);
     return `<svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${Art.element(i, 'cpl-' + n, 'all')}</svg>`;
   }
+  // Copies of the same decal (same name, kind, size and page) are one row with ×N; open it to
+  // place each copy. The group holding the focused copy opens by itself.
+  const openGroups = new Set<string>();
+  const copyKey = (i: SheetItem) => [i.page, i.kind, i.name, fmt(i.w), fmt(i.h)].join('|');
   function list() {
     const items = decals();
-    let lastPage = -1;
-    const rows = items
-      .map((i, n) => {
-        const header = project.pages > 1 && i.page !== lastPage ? `<h4>Page ${i.page + 1}</h4>` : '';
-        lastPage = i.page;
-        return `${header}<button class="cp-item ${i.id === focus ? 'on' : ''}" data-cp-item="${E(i.id)}" draggable="true"><i>${thumb(i, n)}</i><span class="cp-name"><b>${E(i.name)}</b><small>${fmt(i.w)} × ${fmt(i.h)} mm</small></span><span class="cp-st">${VIEWS.map(v => `<span class="${i.carPositions?.[v] ? 'on' : ''}" title="${i.carPositions?.[v] ? 'Placed' : 'Not placed'} on the ${v === 'top' ? 'top view' : 'side view'}">${v === 'top' ? 'TOP' : 'SIDE'}</span>`).join('')}</span></button>`;
+    const groups = new Map<string, SheetItem[]>();
+    for (const i of items) {
+      const k = copyKey(i);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k)!.push(i);
+    }
+    const chips = (i: SheetItem) =>
+      `<span class="cp-st">${VIEWS.map(v => `<span class="${i.carPositions?.[v] ? 'on' : ''}" title="${i.carPositions?.[v] ? 'Placed' : 'Not placed'} on the ${v === 'top' ? 'top view' : 'side view'}">${v === 'top' ? 'TOP' : 'SIDE'}</span>`).join('')}</span>`;
+    const row = (i: SheetItem, n: number, label?: string) =>
+      `<button class="cp-item ${label ? 'cp-copy' : ''} ${i.id === focus ? 'on' : ''}" data-cp-item="${E(i.id)}" draggable="true">${label ? '' : `<i>${thumb(i, n)}</i>`}<span class="cp-name"><b>${E(label || i.name)}</b>${label ? '' : `<small>${fmt(i.w)} × ${fmt(i.h)} mm</small>`}</span>${chips(i)}</button>`;
+    let lastPage = -1,
+      n = 0;
+    const rows = [...groups]
+      .map(([k, copies]) => {
+        const first = copies[0];
+        const header = project.pages > 1 && first.page !== lastPage ? `<h4>Page ${first.page + 1}</h4>` : '';
+        lastPage = first.page;
+        if (copies.length === 1) return header + row(first, n++);
+        if (copies.some(i => i.id === focus)) openGroups.add(k);
+        const open = openGroups.has(k),
+          placed = copies.filter(i => VIEWS.some(v => i.carPositions?.[v])).length;
+        return `${header}<button class="cp-item cp-group" data-cp-group="${E(k)}" aria-expanded="${open}" title="${placed} of ${copies.length} copies on the car"><i>${thumb(first, n++)}</i><span class="cp-name"><b>${E(first.name)}</b><small>${fmt(first.w)} × ${fmt(first.h)} mm</small></span><span class="cp-count">×${copies.length}</span>${icon('chev')}</button>${
+          open ? copies.map((i, c) => row(i, n++, `Copy ${c + 1}`)).join('') : ''
+        }`;
       })
       .join('');
-    return `<aside class="cp-list" id="cp-list"><h3>On this sheet · ${items.length} ${items.length === 1 ? 'decal' : 'decals'}</h3>${rows || '<p class="cp-hint">Add decals to the sheet in the Editor first.</p>'}<p class="cp-hint">Drag a decal onto the car. Its place there is saved with the sheet; its size is the size it prints.</p></aside>`;
+    const many = groups.size < items.length;
+    return `<aside class="cp-list" id="cp-list"><h3>On this sheet · ${groups.size} ${groups.size === 1 ? 'decal' : 'decals'}${many ? ` · ${items.length} copies` : ''}</h3>${rows || '<p class="cp-hint">Add decals to the sheet in the Editor first.</p>'}<p class="cp-hint">Drag a decal onto the car. Its place there is saved with the sheet; its size is the size it prints.</p></aside>`;
   }
   function inspector() {
     const i = item(focus!);
@@ -574,6 +597,14 @@ const CarPage = (() => {
         });
     if (b.dataset.cpItem) {
       focus = b.dataset.cpItem;
+      return render();
+    }
+    if (b.dataset.cpGroup) {
+      const k = b.dataset.cpGroup;
+      if (openGroups.has(k)) openGroups.delete(k);
+      else openGroups.add(k);
+      // Closing the group that holds the focused copy moves the focus off it, so it stays closed.
+      if (!openGroups.has(k) && focus && item(focus) && copyKey(item(focus)!) === k) focus = null;
       return render();
     }
     if (b.dataset.cpView) {

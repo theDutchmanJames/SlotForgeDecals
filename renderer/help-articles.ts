@@ -48,10 +48,10 @@ var HELP_GROUPS: HelpGroup[] = [
           'top bar tool rail left panel right panel tabs layers pages library status bar context bar fit check',
         related: ['find', 'selecting', 'layers', 'decal-tab', 'shortcuts'],
         body: `<h4>The top bar</h4><p>The sheet’s name with its saved state and paper; click the save line for its versions; the arrow next to the name renames it, starts a new sheet or opens another one. Then the pages (Workshop, Editor, Car, Decal Library, Print &amp; share), Find, undo and redo, the theme, Settings and Help. <b>Export PDF</b> is on the right; its arrow lists the cutter file, the test print, sharing the sheet and the print notes.</p>
-        <h4>Down the left</h4><p>The tools for making artwork: Select, Artwork, Text, Number, Shape, Path and Merge. <b>Snap</b> rounds moves to whole millimetres and <b>Guides</b> lines decals up with each other.</p>
+        <h4>Down the left</h4><p>The tools for making artwork: Select, Artwork, Text, Number, Shape, Path and Merge.</p><h4>Under the sheet</h4><p>The pages, then <b>Snap</b>, which rounds moves to whole millimetres, and <b>Guides</b>, which lines decals up with each other, next to the zoom.</p>
         <p>The left panel has three tabs: your decal <b>Library</b>, the <b>Layers</b> of this page and the <b>Pages</b>.</p>
         <h4>On the right</h4><p><b>Decal</b> for the selected decal’s settings (Look, Size and Print), <b>Layout</b> for aligning, repeating and arranging, and <b>Sheet &amp; paper</b> for paper size, scale, margins, white ink and cut lines.</p>
-        <p>Select decals and the bar above them holds everything you can do with them: Duplicate, Mirrored copy, Repeat, Align, Warp, Recolour and more behind “…”. The <b>Fit check</b> in the corner shows the selection on the car.</p>`
+        <p>Select decals and the bar above them holds everything you can do with them: Duplicate, Mirrored copy, Repeat, Align, Warp, Recolour and more behind “…”. The <b>Fit check</b> at the foot of the right panel shows the selection on the car.</p>`
       },
       {
         id: 'find',
@@ -366,7 +366,7 @@ var HELP_GROUPS: HelpGroup[] = [
         words: 'select move drag marquee nudge snap smart guides align line up equal gaps alt',
         related: ['align', 'loupe', 'layers'],
         body: `<p>Drag across empty paper to select decals; Ctrl- or Shift-click adds or removes one. Drag the selection to move it; the arrow keys nudge it 1 mm (0.1 mm with Shift).</p>
-        <h4>Snap and smart guides</h4><p><b>Snap</b> on the tool rail rounds moves to whole millimetres. <b>Guides</b> snaps the edges and middles of what you drag to the other decals, the page’s middle and its margins, and a pink line shows what they line up with. Equal gaps snap too, beside two decals or half-way between them. Hold <b>Alt</b> to move freely.</p>`
+        <h4>Snap and smart guides</h4><p><b>Snap</b>, under the sheet next to the zoom, rounds moves to whole millimetres. <b>Guides</b> snaps the edges and middles of what you drag to the other decals, the page’s middle and its margins, and a pink line shows what they line up with. Equal gaps snap too, beside two decals or half-way between them. Hold <b>Alt</b> to move freely.</p>`
       },
       {
         id: 'loupe',
@@ -471,9 +471,9 @@ var HELP_GROUPS: HelpGroup[] = [
         id: 'fit-check',
         title: 'The Fit check',
         note: 'The small car in the corner of the sheet shows the selected decals on the car at their printed size.',
-        words: 'fit check preview car corner side top size',
+        words: 'fit check preview car panel side top size',
         related: ['car-page', 'your-car'],
-        body: `<p>The <b>Fit check</b> in the corner of the sheet shows every selected decal on the car, side or top. Drag one over the car to try its place without moving it on the sheet. Its arrow hides it; the expand button opens the Car page.</p>`
+        body: `<p>The <b>Fit check</b> at the foot of the right panel shows every selected decal on the car, side or top. Drag one over the car to try its place without moving it on the sheet. Its arrow hides it; the expand button opens the Car page.</p>`
       },
       {
         id: 'car-page',

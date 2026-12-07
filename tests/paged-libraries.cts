@@ -65,12 +65,17 @@ async function main() {
     await page.locator('#workshop [data-ws="blank"]').click();
     await page.locator('#library-grid [data-lib]').first().waitFor();
     assert.equal(await page.evaluate(() => Studio.libraryCount), 155);
-    assert.equal(await page.locator('#library-grid .library-card').count(), 24);
+    assert.equal(await page.locator('#library-grid .library-card').count(), 48);
     assert.equal(await page.evaluate(() => assetsSnapshot().library.length), 0);
     assert((await page.evaluate(() => JSON.stringify(assetsSnapshot()).length)) < 10000);
-    await page.locator('#sidebar-next').click();
-    await page.waitForFunction(() => document.querySelector('#sidebar-page')!.textContent.startsWith('25–'));
-    assert.equal(await page.locator('#library-grid .library-card').count(), 24);
+    // The panel scrolls: near the end it loads the next 48.
+    assert.match(await page.locator('#sidebar-page').innerText(), /^48 of 155/);
+    await page.locator('#library-grid').evaluate(g => {
+      g.scrollTop = g.scrollHeight;
+      g.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForFunction(() => document.querySelectorAll('#library-grid .library-card').length === 96);
+    assert.match(await page.locator('#sidebar-page').innerText(), /^96 of 155/);
     // The Decal Library page shows 48 decals at a time; Show more adds the next ones.
     const shelfCards = (n: number) =>
       page.waitForFunction(

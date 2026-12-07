@@ -97,6 +97,7 @@ const Library = (() => {
     count = Math.max(0, count - 1);
     invalidate();
   }
+  const SIDEBAR_STEP = 48;
   function renderSidebar() {
     if (!ready) return;
     const panel = $('#sidebar-library'),
@@ -114,7 +115,8 @@ const Library = (() => {
       return;
     }
     const base = JSON.stringify([search, filter, epoch]);
-    if (container.dataset.query !== base) {
+    const fresh = container.dataset.query !== base;
+    if (fresh) {
       sidebarOffset = 0;
       container.dataset.query = base;
     }
@@ -124,18 +126,20 @@ const Library = (() => {
     const request = ++sidebarRequest;
     observer?.disconnect();
     container.inert = true;
-    query({ search, filter, offset: sidebarOffset, limit: 24, sort: 'added' })
+    // The panel scrolls: it shows the first SIDEBAR_STEP decals and loads the next ones when you
+    // scroll near the end (sidebarOffset counts the extra decals loaded so far).
+    const shown = SIDEBAR_STEP + sidebarOffset,
+      keepScroll = fresh ? 0 : container.scrollTop;
+    // Storage hands out at most one page (48) per query: fetch the pages shown so far.
+    const pages = [];
+    for (let offset = 0; offset < shown; offset += SIDEBAR_STEP)
+      pages.push(query({ search, filter, offset, limit: SIDEBAR_STEP, sort: 'added' }));
+    Promise.all(pages)
+      .then(parts => ({ total: parts[0].total, entries: parts.flatMap(r => r.entries) }))
       .then(result => {
         if (request !== sidebarRequest || panel.hidden) return;
-        if (sidebarOffset >= result.total && sidebarOffset) {
-          sidebarOffset = Math.max(0, Math.floor((result.total - 1) / 24) * 24);
-          sidebarKey = '';
-          renderSidebar();
-          return;
-        }
         $('#library-count').textContent = count.toLocaleString();
         container.inert = false;
-        container.scrollTop = 0;
         container.innerHTML =
           result.entries
             .map(
@@ -144,17 +148,16 @@ const Library = (() => {
             )
             .join('') ||
           `<div class="empty-library"><strong>${count ? 'No matching decals' : 'Your own decal collection'}</strong>${count ? 'Try another search.' : 'Select a decal and choose “…” → Save to library in the bar above it.'}</div>`;
-        $('#sidebar-page').textContent = result.total
-          ? `${sidebarOffset + 1}–${Math.min(sidebarOffset + 24, result.total)} / ${result.total}`
-          : '0 items';
-        $('#sidebar-prev').disabled = !sidebarOffset;
-        $('#sidebar-next').disabled = sidebarOffset + 24 >= result.total;
-        $('#sidebar-prev').onclick = () => {
-          sidebarOffset = Math.max(0, sidebarOffset - 24);
-          renderSidebar();
-        };
-        $('#sidebar-next').onclick = () => {
-          sidebarOffset += 24;
+        container.scrollTop = keepScroll;
+        const more = result.total > result.entries.length;
+        $('#sidebar-page').textContent = more
+          ? `${result.entries.length.toLocaleString()} of ${result.total.toLocaleString()} · scroll for more`
+          : '';
+        container.onscroll = () => {
+          if (!more || container.inert) return;
+          if (container.scrollTop + container.clientHeight < container.scrollHeight - 120) return;
+          container.onscroll = null;
+          sidebarOffset += SIDEBAR_STEP;
           renderSidebar();
         };
         observer = new IntersectionObserver(
