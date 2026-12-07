@@ -1,55 +1,23 @@
-# SlotForge Decals 0.8.0
+# SlotForge Decals 0.9.0
 
-Easier to find your way: everything you do with a decal is in the bar above it, its settings are in three short tabs, every action has one name, and named versions replace Save.
+A calmer workbench: the sheet is easier to read, the car no longer covers it, and every control sits where you would look for it.
 
 ## What's new
 
-- **The bar above a decal:** Duplicate, Mirrored copy, Repeat, Align, Warp and Recolour as words, the decal's own edit first, and the rest behind "…".
-- **Look, Size and Print:** the Decal tab holds the decal's settings in three short tabs and remembers the one you used.
-- **Named versions:** every change is saved; click the save line under the sheet's name (or press Ctrl+S) to keep a version with a name.
-- **One name per action:** the same words in buttons, menus, Help and Find (Ctrl+K).
-- **Smaller fixes** from a usability review of the whole app.
-
-## The bar above a decal
-
-- Select decals and the bar above them holds everything you can do with them. It starts with the decal's own edit: **Edit vector**, **Edit points**, **Adjust shape** or **Crop & background**.
-- With several decals selected, **Group** comes first.
-- **"…"** holds the rarer actions: tracing, outlines, readable parts, **Save to library**, **Move to page…**, **Bring forward**, **Send back** and **Lock**. A locked decal shows **Unlock** in the bar.
-- In a narrow window the bar shows only the icons; point at one to see its name.
-
-## The Decal tab
-
-- **Look:** the text and typeface, colour with fades and outlines, the colours inside a logo, and styles.
-- **Size:** width and height in millimetres, place and rotation.
-- **Print:** the ink, the cut line and **Keep readable when mirrored**.
-- The Tools section and the Back, Forward and Lock buttons at the bottom are gone; they are in the bar.
-
-## Named versions
-
-- There is no Save button: the line under the sheet's name says when the sheet was last saved, such as "Saved just now".
-- Click it, or press **Ctrl+S**, to see the sheet's versions. Give this moment a name, such as "Race day", and **Keep** it.
-- **All versions** opens the sheet's history in the Workshop, where each version shows its name and **Open a copy** brings it back without changing the sheet.
-
-## One name per action
-
-- The tool rail holds only the tools for making artwork. **Image** is now **Artwork**.
-- Slice is now **Print part of a page**, in the Pages tab and on the Print on decal paper step.
-- The rail's Arrange button is gone. **Align** is in the bar and the Layout tab, and **Auto-arrange** is in the Layout tab.
-- **Mirrored copy** replaces "Other side" and "Add mirrored copies", and **Flip** replaces "Flip top / bottom".
-- **Import a decal pack** and **Export a decal pack** replace "Import decals" and "Export decals".
-- **Open another sheet…** replaces "Open a saved sheet…", and the Workshop is the one place that holds your sheets.
-- Help and Find use the same names, and Help has a new article on the bar above a decal.
-
-## Fixes
-
-- An empty sheet says **Nothing to print yet** instead of "Ready to print", in the status bar, the Export menu and Print & share.
-- The Shapes, Text and Numbers panels close with Esc or a click elsewhere. A picked shape still lands where you click on the sheet.
-- Find (Ctrl+K) lists the tools whose name holds your words first.
-- The status bar says "1 decal on page 1" instead of "1 decals".
+- **Blue selection:** the decal you select is outlined in blue, and cut lines on the sheet are faint grey dashes, so one decal stands out among many.
+- **Fit check docked:** the car preview sits at the foot of the right panel instead of floating over the sheet.
+- **Car page, one row per decal:** copies of a decal are one row with ×4; open it to place each copy.
+- **Snap and Guides by the zoom:** they moved from the tool rail to the bar under the sheet.
+- **The library scrolls:** the editor's Library panel loads more decals as you scroll, instead of paging with ← →.
+- **One Colour section:** the Look tab shows a decal's colours, then its opacity, under one heading.
+- **Quieter colour:** red is kept for the brand and the main button; active tools, tabs and steps are grey, and Delete turns red only when you point at it.
+- **Clearer next step:** "Next: test print" on Print & share is the main button.
+- **Calmer headings:** panel headings are small plain capitals; the bold title type is kept for page titles and the sheet name.
+- **One Help:** the Help button left the panel tabs; use the ? in the top bar or press **F1**.
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.8.0 open in 0.7.0, where version names are not shown. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.9.0 open in 0.8.0 unchanged. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
