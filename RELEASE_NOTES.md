@@ -1,23 +1,16 @@
-# SlotForge Decals 0.9.0
+# SlotForge Decals 0.9.1
 
-A calmer workbench: the sheet is easier to read, the car no longer covers it, and every control sits where you would look for it.
+White ink now does what its switch says.
 
-## What's new
+## What's fixed
 
-- **Blue selection:** the decal you select is outlined in blue, and cut lines on the sheet are faint grey dashes, so one decal stands out among many.
-- **Fit check docked:** the car preview sits at the foot of the right panel instead of floating over the sheet.
-- **Car page, one row per decal:** copies of a decal are one row with ×4; open it to place each copy.
-- **Snap and Guides by the zoom:** they moved from the tool rail to the bar under the sheet.
-- **The library scrolls:** the editor's Library panel loads more decals as you scroll, instead of paging with ← →.
-- **One Colour section:** the Look tab shows a decal's colours, then its opacity, under one heading.
-- **Quieter colour:** red is kept for the brand and the main button; active tools, tabs and steps are grey, and Delete turns red only when you point at it.
-- **Clearer next step:** "Next: test print" on Print & share is the main button.
-- **Calmer headings:** panel headings are small plain capitals; the bold title type is kept for page titles and the sheet name.
-- **One Help:** the Help button left the panel tabs; use the ? in the top bar or press **F1**.
+- **White ink on means white in the PDF:** on clear paper, turning on **My printer prints white** gives every decal white backing, and each decal you add while it is on. Before, every decal stayed on Colour artwork until you changed it, so the PDF had no white at all.
+- **Your choices stay:** set a decal to **Colour artwork** on its Print tab to leave it without white. Turning white ink off, or choosing white paper, takes away only the backing the app added; backing you chose yourself and white-only parts stay.
+- **Already have a sheet with white ink on?** Turn it off and on again on Print & share to give every decal white backing, then save the PDF again.
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.9.0 open in 0.8.0 unchanged. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.9.1 open in 0.9.0 unchanged. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
@@ -30,6 +23,6 @@ The Windows installer installs for your user account only, lets you choose the f
 
 ## Verification and sources
 
-Local verification passed **200 unit tests** and **51 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
+Local verification passed **201 unit tests** and the desktop suites for white ink, printing and slicing, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
 
 Licensed under **AGPL-3.0-or-later**; application source, corresponding Ghostscript and MuPDF sources, revision records and build instructions accompany the release. Bundled components retain their notices in THIRD-PARTY-NOTICES.txt.
