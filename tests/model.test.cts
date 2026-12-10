@@ -135,3 +135,27 @@ test('fades and second outlines are checked, kept for drawn shapes and text, and
   });
   assert.equal(parts[0].outline2!.width, 1);
 });
+test('turning white ink on backs every decal on clear paper, and new decals too', () => {
+  const p = M.project();
+  p.items = [M.item('rect'), M.item('text', { ink: 'white-only' }), M.item('rect', { ink: 'colour-white' })];
+  const inks = (q: any) => q.items.map((i: any) => i.ink);
+  const on = M.clone(p);
+  on.whiteInk = true;
+  M.whiteBacking(on, p);
+  assert.deepEqual(inks(on), ['colour-white', 'white-only', 'colour-white']);
+  // A decal set back to colour only keeps that; a new one gets backing.
+  const edited = M.clone(on);
+  edited.items[0].ink = 'colour';
+  edited.items.push(M.item('ellipse'));
+  M.whiteBacking(edited, on);
+  assert.deepEqual(inks(edited), ['colour', 'white-only', 'colour-white', 'colour-white']);
+  // White paper or white ink off takes away only the backing it added.
+  const white = M.clone(edited);
+  white.paper = 'white';
+  M.whiteBacking(white, edited);
+  assert.deepEqual(inks(white), ['colour', 'white-only', 'colour-white', 'colour']);
+  const off = M.clone(on);
+  off.whiteInk = false;
+  M.whiteBacking(off, on);
+  assert.deepEqual(inks(M.validateProject(off)), ['colour', 'white-only', 'colour-white']);
+});

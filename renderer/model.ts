@@ -451,6 +451,37 @@ var DM = (() => {
   function hasWhite(i: SheetItem): boolean {
     return i.ink !== 'colour' || (['group', 'slice'].includes(i.kind) && i.children!.some(hasWhite));
   }
+  /** White ink on clear paper means white behind every decal, unless a decal is set otherwise. */
+  const autoWhite = (p: { whiteInk: boolean; paper: string }) => p.whiteInk && p.paper === 'clear';
+  // autoInk marks backing the sheet added, so taking it away leaves backing the user chose.
+  function swapInk(i: SheetItem, on: boolean) {
+    // A slice's ink is a summary of its parts, so the parts change.
+    if (i.kind === 'slice') i.children!.forEach(c => swapInk(c, on));
+    else if (on && i.ink === 'colour') {
+      i.ink = 'colour-white';
+      i.autoInk = true;
+    } else if (!on && i.autoInk) {
+      i.ink = 'colour';
+      delete i.autoInk;
+    }
+  }
+  /**
+   * Keeps white backing in step with the sheet after a change from `before`:
+   * - turning white ink on (on clear paper) backs every colour decal with white;
+   * - turning it off, or switching to white paper, takes that backing away again
+   *   (backing the user chose, and white-only parts, stay);
+   * - while it is on, a decal added to the sheet gets white backing.
+   * A decal set back to colour only afterwards keeps that choice.
+   */
+  function whiteBacking(p: SheetProject, before: SheetProject) {
+    const now = autoWhite(p);
+    if (now !== autoWhite(before)) for (const i of p.items) swapInk(i, now);
+    else if (now) {
+      const old = new Set(before.items.map(i => i.id));
+      for (const i of p.items) if (!old.has(i.id)) swapInk(i, true);
+    }
+    return p;
+  }
   /** The print resolution (ppi) of every bitmap in a decal, groups and slices included. */
   function rasters(i: SheetItem, kx = 1, ky = 1): { ppi: number }[] {
     if (i.kind === 'group' || i.kind === 'slice')
@@ -545,6 +576,7 @@ var DM = (() => {
       if (!i.outline2.width) delete i.outline2;
     }
     i.ink = ['colour', 'colour-white', 'white-only'].includes(i.ink) ? i.ink : 'colour';
+    if (i.autoInk !== true || i.ink !== 'colour-white') delete i.autoInk;
     // Per-decal cut line override; absent means "use the sheet's cutting setting".
     if (i.cutMode !== undefined && !CUT_MODES.includes(i.cutMode)) delete i.cutMode;
     i.locked = !!i.locked;
@@ -979,6 +1011,8 @@ var DM = (() => {
     arrange,
     warnings,
     hasWhite,
+    autoWhite,
+    whiteBacking,
     PAINTABLE,
     edge,
     scaleOutlines,

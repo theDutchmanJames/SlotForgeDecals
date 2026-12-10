@@ -23,6 +23,8 @@ interface SheetItem {
   opacity: number;
   locked: boolean;
   ink: string;
+  /** White backing the sheet added when white ink was turned on (taken away again when it is off). */
+  autoInk?: boolean;
   /** Where the decal sits on each car view ('side', 'top'), in mm on the car picture. */
   carPositions?: Record<string, { x: number; y: number }>;
   /** A part of a group that is not drawn or printed (hidden from the Layers tab). */

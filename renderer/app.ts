@@ -114,7 +114,7 @@ function mutate(fn: () => void, coalesce = false) {
   const before = DM.clone(project);
   try {
     fn();
-    project = DM.validateProject(project);
+    project = DM.validateProject(DM.whiteBacking(project, before));
   } catch (e) {
     project = before;
     throw e;
@@ -810,7 +810,7 @@ function restack(direction: number) {
 }
 function commitGesture(before: SheetProject) {
   try {
-    project = DM.validateProject(project);
+    project = DM.validateProject(DM.whiteBacking(project, before));
   } catch (e) {
     project = before;
     fail(e);

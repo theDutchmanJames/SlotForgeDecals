@@ -614,7 +614,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['ink-and-cut', 'decal-paper'],
         tool: 'tab:sheet',
         toolLabel: 'Open Sheet & paper',
-        body: `<p>Turn on white ink under <b>Sheet &amp; paper</b> and set the spot name your printer expects. Then choose <b>Colour + white backing</b> or <b>White ink only</b> for each decal under On the paper.</p>
+        body: `<p>Turn on white ink under <b>Sheet &amp; paper</b> or on Print on decal paper, and set the spot name your printer expects. On clear paper, every decal then gets <b>Colour + white backing</b>, and so does each decal you add. Set a decal to <b>Colour artwork</b> or <b>White ink only</b> under On the paper to change that. Turning white ink off, or choosing white paper, takes the backing away again.</p>
         <p>The PDF carries a 600 PPI white plate made from each decal’s outline. Confirm the ink order and spot name with your printer or print shop; this has not been tried on every printer. RGB artwork is kept; PDF/X is not provided.</p>`
       },
       {
