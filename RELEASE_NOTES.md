@@ -1,16 +1,20 @@
-# SlotForge Decals 0.9.1
+# SlotForge Decals 0.9.2
 
-White ink now does what its switch says.
+Help on every page, in the same style as SlotForge Anvil and Frame.
+
+## What's new
+
+- **A help header on every page:** Workshop, Car, Decal Library, Print & share and Settings open with their name, a line in plain words and a **? Help F1** button. On Print & share the line follows the step you are on.
+- **In the editor too:** the right panel has the same header, and it follows the tab, the tool and the decal you select.
+- **Help opens on the right:** the page makes room for it, so it no longer covers the steps on Print & share. In the editor the left panel steps aside, so the sheet and the Decal tab stay in view. **F1** or the button closes it again.
 
 ## What's fixed
 
-- **White ink on means white in the PDF:** on clear paper, turning on **My printer prints white** gives every decal white backing, and each decal you add while it is on. Before, every decal stayed on Colour artwork until you changed it, so the PDF had no white at all.
-- **Your choices stay:** set a decal to **Colour artwork** on its Print tab to leave it without white. Turning white ink off, or choosing white paper, takes away only the backing the app added; backing you chose yourself and white-only parts stay.
-- **Already have a sheet with white ink on?** Turn it off and on again on Print & share to give every decal white backing, then save the PDF again.
+- **Dragging on the Car page:** in a window too short for both car views, a decal could land slightly off from where you dropped it.
 
 ## Updating and installing
 
-Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.9.1 open in 0.9.0 unchanged. Back up first through **Settings → Backups → Back up now**.
+Your saved sheets and decals remain in **Documents/SlotForge Decals**, outside the application. Sheets from 0.9.2 open in 0.9.1 unchanged. Back up first through **Settings → Backups → Back up now**.
 
 | Computer | Installer | Portable |
 | --- | --- | --- |
@@ -23,6 +27,6 @@ The Windows installer installs for your user account only, lets you choose the f
 
 ## Verification and sources
 
-Local verification passed **201 unit tests** and the desktop suites for white ink, printing and slicing, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
+Local verification passed **201 unit tests** and **51 desktop suites**, all with workspaces isolated from user data, and the TypeScript checks pass in all four projects.
 
 Licensed under **AGPL-3.0-or-later**; application source, corresponding Ghostscript and MuPDF sources, revision records and build instructions accompany the release. Bundled components retain their notices in THIRD-PARTY-NOTICES.txt.
