@@ -7025,6 +7025,8 @@ body.carpage-mode .wb-split {
   gap: 26px;
   padding: 22px 40px 40px;
   overflow: auto;
+  /* Always room for the scrollbar: the car must not change size during a drag. */
+  scrollbar-gutter: stable;
 }
 .cp-view {
   position: relative;
@@ -8885,8 +8887,58 @@ body:has(#vector-lens) .notices {
   padding: 1px 5px;
   background: color-mix(in srgb, var(--bg) 50%, var(--panel));
 }
-.wb-right .wb-tabs .help-pill {
-  margin: auto 8px auto auto;
+/* The header a page or panel opens with: its name, a line in plain words and the pill. */
+.help-head {
+  --font-title: 'SF Barlow Condensed', 'Bahnschrift', sans-serif;
+  --font-ui: 'Segoe UI', Arial, sans-serif;
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.help-head[hidden] {
+  display: none;
+}
+.help-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.help-head-title {
+  font: italic 700 18px/1.1 var(--font-title);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.help-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font: 12px/1.4 var(--font-ui);
+}
+/* In the panel the line runs under the pill. */
+#panel-help {
+  position: relative;
+}
+#panel-help .help-pill {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+#panel-help :is(.help-k, .help-head-title) {
+  padding-right: 82px;
+}
+.help-head.page {
+  align-items: center;
+  padding: 10px 20px;
+}
+.help-head.page .help-head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.help-head.page .help-head-title {
+  flex: none;
 }
 .dialog-head > .help-pill {
   align-self: flex-start;
@@ -9363,28 +9415,29 @@ dialog.help-dialog::backdrop {
   font-size: 12px;
 }
 
-/* ---- the drawer: it takes the left panel's place, so the sheet and the Decal tab stay in view */
+/* ---- the drawer, at the right as in Anvil and Frame. The page makes room for it; in the editor the
+   left panel steps aside, so the sheet and the Decal tab stay in view */
 .help-drawer {
   position: fixed;
   z-index: 40;
   top: var(--help-top, 56px);
   bottom: var(--help-bottom, 0px);
-  left: var(--help-left, 60px);
+  right: 0;
   width: min(380px, 100vw);
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-right: 1px solid var(--line);
-  box-shadow: 18px 0 40px rgb(0 0 0 / 28%);
+  border-left: 1px solid var(--line);
+  box-shadow: -18px 0 40px rgb(0 0 0 / 28%);
 }
 .help-drawer[hidden] {
   display: none;
 }
 body.help-drawer-open .wb-left {
-  width: 380px;
+  display: none;
 }
-body.help-drawer-open .wb-left > * {
-  visibility: hidden;
+body.help-drawer-open > :is(.wb-body, .help-head, .workshop, .shelf, .car-page, .print-page, .settings-page) {
+  margin-right: min(380px, 100vw);
 }
 .help-dhead {
   display: flex;

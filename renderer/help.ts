@@ -336,6 +336,8 @@ var Help = ((groups: HelpGroup[]) => {
     search,
     has: (id: string) => byId.has(id),
     title: (id: string) => byId.get(id)?.title || '',
+    /** An article's line in plain words (HTML). */
+    note: (id: string) => byId.get(id)?.note || '',
     configure(next: HelpOptions) {
       opts = next;
     },

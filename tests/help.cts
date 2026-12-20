@@ -1,6 +1,6 @@
 // Desktop check for Help & Guides: the window (start page with the first steps ticking off, search,
 // topics, articles and their Open buttons), the F1 drawer that explains what is in use and follows
-// it, the "? Help" pill on a window, and Help articles in Find (Ctrl+K). Uses an isolated workspace.
+// it, the header with the "? Help" pill on every page, panel and window, and Help articles in Find (Ctrl+K). Uses an isolated workspace.
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
@@ -113,7 +113,49 @@ async function main() {
     await page.keyboard.press('Escape');
     assert(!(await drawer.isVisible()), 'Esc closes the drawer');
     assert.deepEqual(await page.evaluate(() => [...selected]), ['t'], 'and keeps the selection');
-    assert.equal(await page.locator('.wb-right [data-help-pill]').count(), 0, 'one Help: the top bar');
+    // The panel's header names what is in use, with a line in plain words; its pill opens the drawer.
+    const panel = page.locator('#panel-help');
+    assert.equal(await panel.locator('.help-head-title').textContent(), 'Text');
+    assert((await panel.locator('p').textContent())!.length > 10);
+    await panel.locator('.help-pill').click();
+    assert.equal(await drawer.locator('.help-article h3').textContent(), 'Text', 'the pill opens it');
+    const box = (await drawer.boundingBox())!,
+      right = (await page.locator('.wb-right').boundingBox())!;
+    assert(right.x + right.width <= box.x + 1, 'the drawer is right of the Decal tab, not over it');
+    await panel.locator('.help-pill').click();
+    assert(!(await drawer.isVisible()), 'and closes it');
+    // Every full page opens with the same header, and makes room for the drawer.
+    for (const [action, sel, title] of [
+      ['projects', '#workshop', 'Workshop'],
+      ['car-page', '#car-page', 'Car'],
+      ['library', '#shelf', 'Decal Library'],
+      ['sharing', '#print-page', 'Print & share']
+    ]) {
+      await page.locator(`.wb-nav [data-action="${action}"]`).click();
+      await page.waitForFunction(
+        t => document.querySelector('#page-help .help-head-title')?.textContent === t,
+        title
+      );
+      await page.screenshot({ path: path.join(run, `head-${action}.png`) });
+      await page.locator('#page-help .help-pill').click();
+      const d = (await drawer.boundingBox())!,
+        p = (await page.locator(sel).boundingBox())!;
+      assert(p.x + p.width <= d.x + 1, title + ' makes room for the drawer');
+      await page.screenshot({ path: path.join(run, `drawer-${action}.png`) });
+      await page.locator('#page-help .help-pill').click();
+    }
+    // On Print & share it follows the step.
+    const line = await page.locator('#page-help p').textContent();
+    await page.locator('.pp-step[data-pp-step="cut"]').click();
+    await page.waitForFunction(t => document.querySelector('#page-help p')?.textContent !== t, line);
+    await page.evaluate(() => SettingsPage.show('settings'));
+    await page.waitForFunction(
+      () => document.querySelector('#page-help .help-head-title')?.textContent === 'Settings'
+    );
+    await page.screenshot({ path: path.join(run, 'head-settings.png') });
+    await page.locator('.wb-nav [data-action="editor"]').click();
+    assert(!(await page.locator('#page-help').isVisible()), 'the editor has it in its panel');
+    await page.evaluate(() => Studio.select(['t']));
     await page.keyboard.press('F1');
     assert(await drawer.isVisible(), 'F1 opens it again');
     await page.keyboard.press('F1');

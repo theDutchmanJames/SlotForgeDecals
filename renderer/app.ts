@@ -262,6 +262,40 @@ function helpHere(): string {
   if (i.kind === 'path') return 'paths';
   return 'decal-tab';
 }
+/**
+ * The header every page and panel opens with, as in Anvil and Frame: where you are, its name, a line
+ * in plain words (from its Help article) and the "? Help F1" pill. It follows what is in use.
+ */
+function renderHelpHeads() {
+  if (!ready || $('#dialog').open) return;
+  const id = helpHere(),
+    pages: [string, string][] = [
+      ['workshop-mode', 'Workshop'],
+      ['carpage-mode', 'Car'],
+      ['shelf-mode', 'Decal Library'],
+      ['printpage-mode', 'Print & share'],
+      ['settingspage-mode', 'Settings']
+    ],
+    full = pages.find(([c]) => document.body.classList.contains(c)),
+    tab = $('.wb-right [data-right-tab][aria-selected="true"]')?.textContent || 'Decal',
+    // "Warp: bend, perspective, slant, wave" is "Warp" here.
+    title = full ? full[1] : Help.title(id).split(':')[0],
+    eyebrow = full || title.toLowerCase() === tab.toLowerCase() ? '' : tab,
+    box = $(full ? '#page-help' : '#panel-help'),
+    html = `<div class="help-head-text">${eyebrow ? `<span class="help-k">${E(eyebrow)}</span>` : ''}<div class="help-head-title">${E(title)}</div><p>${Help.note(id)}</p></div><button type="button" class="help-pill" data-help-pill="here" aria-expanded="${Help.drawerOpen}" title="Help for this (F1)"><span class="q">?</span>Help<kbd>F1</kbd></button>`;
+  $('#page-help').hidden = !full;
+  // Only when it changed, so the pill keeps the focus.
+  if (box.dataset.shown !== html) {
+    const focused = box.contains(document.activeElement);
+    box.dataset.shown = html;
+    box.innerHTML = html;
+    if (focused) box.querySelector('.help-pill')?.focus();
+  }
+}
+new MutationObserver(renderHelpHeads).observe(document.body, {
+  attributes: true,
+  attributeFilter: ['class']
+});
 /** A first step that Help's start page ticks off: saved a test print or a print PDF. */
 function helpStepDone(step: 'proof' | 'pdf') {
   if (settings.helpDone?.[step]) return;
@@ -285,13 +319,11 @@ function openHelpTool(tool: string) {
 }
 Help.configure({
   openTool: openHelpTool,
-  // The drawer sits under the top bar and right of the tool rail (on full pages: the left edge).
+  // The drawer sits at the right, between the top bar and the status bar.
   changed: () => {
     const top = document.querySelector('.wb-top')?.getBoundingClientRect().bottom || 0,
-      rail = document.querySelector('.tool-rail')?.getBoundingClientRect(),
       status = document.querySelector('.wb-status')?.getBoundingClientRect();
     document.body.style.setProperty('--help-top', Math.round(top) + 'px');
-    document.body.style.setProperty('--help-left', (rail?.width ? Math.round(rail.right) : 0) + 'px');
     document.body.style.setProperty(
       '--help-bottom',
       status?.height ? Math.round(innerHeight - status.top) + 'px' : '0px'
@@ -326,7 +358,10 @@ document.addEventListener(
 );
 for (const type of ['click', 'keyup'])
   document.addEventListener(type, () => {
-    if (Help.drawerOpen) requestAnimationFrame(() => Help.follow(helpHere()));
+    requestAnimationFrame(() => {
+      renderHelpHeads();
+      if (Help.drawerOpen) Help.follow(helpHere());
+    });
   });
 document.addEventListener('click', e => {
   const pill = (e.target as PageElement).closest('[data-help-pill]');
@@ -627,6 +662,7 @@ function renderTabs() {
   $('#car-folder').classList.toggle('closed', settings.fitCheckOpen === false);
   for (const b of $$('[data-action="fitcheck-toggle"]'))
     b.setAttribute('aria-expanded', String(settings.fitCheckOpen !== false));
+  queueMicrotask(renderHelpHeads);
 }
 function showTab(side: string, tab: string | undefined, remember = true) {
   const key = side === 'left' ? 'leftTab' : 'rightTab';
@@ -1021,6 +1057,7 @@ function paintControls(i: SheetItem, canOutline: boolean) {
   return { seg, fade, second };
 }
 function renderInspector() {
+  queueMicrotask(renderHelpHeads);
   if (CanvasTools.active) {
     showTab('right', 'decal', false);
     CanvasTools.mount();
