@@ -188,7 +188,7 @@ Proofs use 100 mm reference bars, with a 50 mm bar on the short side of a Photo 
 
 For a printer or print shop that supports white ink, enable the option under **Sheet & paper**, enter the required spot-colour name, and choose **Colour + white backing** or **White ink only** for each decal.
 
-The PDF includes a named white separation using a 600 PPI silhouette mask. Confirm the spot name, ink order and appearance with your print shop. This has passed PDF structure checks but has **not been validated on a physical white-ink printer**. Output preserves RGB artwork; it is not a certified PDF/X file or a managed CMYK proof.
+The PDF includes a named white separation in vector shapes (a 600 PPI mask for pages with imported masks, patterns or soft edges). Confirm the spot name, ink order and appearance with your print shop. This has passed PDF structure checks but has **not been validated on a physical white-ink printer**. **RGB** keeps the artwork's colours; **CMYK** converts the PDF with the standard profile or an ICC profile you choose; it is not certified PDF/X or a contract proof. Cut lines can be a printed line or a **CutContour** spot line for print-and-cut machines.
 
 ### Shapes, patterns and clearer editor controls
 

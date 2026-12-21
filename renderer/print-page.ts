@@ -159,6 +159,8 @@ const PrintPage = (() => {
           : '<p class="pp-note">Once your printer prints at the right size you only need this again after changing printers.</p>'
       }</section><section><div class="pp-line end"><button class="primary" data-pp-step="print">Next: decal paper ${icon('chev')}</button></div></section></aside>`;
   }
+  const seg = (attr: string, on: string, options: string[][]) =>
+    options.map(([k, l]) => `<button ${attr}="${k}" aria-pressed="${on === k}">${l}</button>`).join('');
   function printSide(list: string | any[]) {
     const cut = DM.cutSettings(project.cut),
       rows = PdfReview.artwork(project.items),
@@ -172,7 +174,25 @@ const PrintPage = (() => {
         ''
       )}</div><p class="pp-note">On clear paper, light colours need white ink behind them.</p></section>
       <section><h3>White ink</h3><label class="switch-row"><input id="pp-white" type="checkbox" role="switch" ${project.whiteInk ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>My printer prints white</label><div class="field"><label for="pp-spot">Spot colour name</label><input id="pp-spot" value="${E(project.spotName)}" maxlength="41" ${project.whiteInk ? '' : 'disabled'}></div><p class="pp-note">${project.whiteInk ? (DM.autoWhite(project) ? 'White goes behind every decal. Set a decal to colour only on its Print tab. Shown hatched with White ink.' : 'On white paper, only decals set to white ink use it. Shown hatched with White ink.') : 'Without white ink, white parts of your decals print as the paper.'}</p></section>
-      <section><h3>In the PDF</h3><label class="switch-row"><input id="pp-pdf-lines" type="checkbox" role="switch" ${cut.pdfLines ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>Thin cut lines around each decal</label><div class="pp-kv"><span>Pages</span><b>${project.pages}</b><span>Artwork</span><b>${rows.length - raster} vector · ${raster} ${raster === 1 ? 'picture' : 'pictures'}</b><span>Size</span><b>${E(DM.pageFormat(project).label.split(' · ')[0])} · 100 %</b></div>
+      <section><h3>In the PDF</h3><label class="switch-row"><input id="pp-pdf-lines" type="checkbox" role="switch" ${cut.pdfLines ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>Cut lines around each decal</label>${
+        cut.pdfLines
+          ? `<div class="seg" role="group" aria-label="Cut lines">${seg('data-pp-lines', cut.pdfLineStyle, [
+              ['printed', 'Printed line'],
+              ['contour', 'CutContour']
+            ])}</div><p class="pp-note">${cut.pdfLineStyle === 'contour' ? 'A line in its own spot colour, CutContour, for print-and-cut machines (Roland, Mimaki and others): they cut along it and do not print it. A home printer prints it as a thin magenta line.' : 'A thin dark line printed around each decal, to cut along by hand or to scan with a ScanNCut.'}</p>`
+          : ''
+      }<div class="field"><span class="field-label">Colours</span><div class="seg" role="group" aria-label="Colours">${seg(
+        'data-pp-colour',
+        project.pdfColour,
+        [
+          ['rgb', 'RGB'],
+          ['cmyk', 'CMYK']
+        ]
+      )}</div></div><p class="pp-note">${
+        project.pdfColour === 'cmyk'
+          ? `CMYK for a print shop or a RIP; white ink and CutContour stay spot colours. Profile: <b>${E(project.profile || 'Standard CMYK')}</b> <button class="link" id="pp-profile">Choose…</button>${project.profile ? ' <button class="link" id="pp-profile-clear">Use standard</button>' : ''}`
+          : 'RGB for a home printer: its driver turns it into ink.'
+      }</p><div class="pp-kv"><span>Pages</span><b>${project.pages}</b><span>Artwork</span><b>${rows.length - raster} vector · ${raster} ${raster === 1 ? 'picture' : 'pictures'}</b><span>Size</span><b>${E(DM.pageFormat(project).label.split(' · ')[0])} · 100 %</b></div>
         <details class="pp-details"><summary>Artwork in this PDF</summary>${PdfReview.markup(project.items, project.whiteInk)}</details></section>
       <section>${list.length ? `<p class="pp-note warn">${list.length} ${list.length === 1 ? 'check is' : 'checks are'} still open. <button class="link" data-pp-step="check">Look at ${list.length === 1 ? 'it' : 'them'}</button></p>` : ''}<button class="primary big" id="pp-save">${icon('pdf')}Save the PDF</button><p class="pp-note">Print it with “Actual size” or “100 %”, never “Fit to page”.</p><p class="pp-note">Only part of a page? <button class="link" data-action="slice">Print part of a page…</button></p></section></aside>`;
   }
@@ -322,6 +342,20 @@ const PrintPage = (() => {
       return render();
     }
     if (b.dataset.ppPaper) return run(() => mutate(() => (project.paper = b.dataset.ppPaper!)), '#none');
+    if (b.dataset.ppLines)
+      return run(
+        () =>
+          mutate(() => (project.cut = DM.cutSettings({ ...project.cut, pdfLineStyle: b.dataset.ppLines }))),
+        '#none'
+      );
+    if (b.dataset.ppColour)
+      return run(() => mutate(() => (project.pdfColour = b.dataset.ppColour as 'rgb' | 'cmyk')), '#none');
+    if (b.id === 'pp-profile-clear') return run(() => mutate(() => (project.profile = '')), '#none');
+    if (b.id === 'pp-profile')
+      return run(async () => {
+        const name = await desktop.chooseProfile();
+        if (name) mutate(() => (project.profile = name));
+      }, '#none');
     if (b.dataset.ppCutmode)
       return run(() =>
         mutate(() => (project.cut = DM.cutSettings({ ...project.cut, mode: b.dataset.ppCutmode })))

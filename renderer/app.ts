@@ -1877,6 +1877,38 @@ function scaleDialog(value?: number | null) {
     }
   };
 }
+/**
+ * What the print PDF is made of (the native print engine, src/white-pdf.cts): the colour document,
+ * the white ink document and its pages, cut lines (a printed hairline drawn in the colour, or
+ * CutContour polygons) and the colour mode. A proof is colour only.
+ */
+async function printInks(p: SheetProject, proof = false) {
+  const cut = DM.cutSettings(p.cut),
+    lines = !proof && cut.pdfLines,
+    extras: string[] = [],
+    cuts: { x: number; y: number }[][][] = [];
+  if (lines)
+    for (let n = 0; n < p.pages; n++) {
+      const polygons = (await Cutlines.forPage(p, n, { pxPerMm: 20 })).flatMap(s => s.polygons);
+      if (cut.pdfLineStyle === 'contour') cuts[n] = polygons;
+      else {
+        const d = Cutlines.pathData(polygons);
+        extras[n] = d.trim()
+          ? `<path d="${d}" fill="none" stroke="#3a3a3a" stroke-width=".15" stroke-linejoin="round"/>`
+          : '';
+      }
+    }
+  const white = !proof && p.whiteInk && p.items.some(DM.hasWhite);
+  return {
+    html: Art.printHTML(p, proof, undefined, extras),
+    white: white ? Art.printHTML(p, false, undefined, [], true) : null,
+    whitePages: white ? Art.whitePages(p) : [],
+    cuts: lines && cut.pdfLineStyle === 'contour' ? cuts : null,
+    cmyk: !proof && p.pdfColour === 'cmyk',
+    profile: p.profile,
+    spotName: p.spotName
+  };
+}
 async function exportPDF(proof = false, confirmed = false) {
   CanvasTools.resolve();
   if (busy) return;
@@ -1890,28 +1922,12 @@ async function exportPDF(proof = false, confirmed = false) {
   toast(proof ? 'Preparing your actual-size proof…' : 'Preparing print PDF…');
   try {
     await Art.loadFonts(snapshot.fonts);
-    const masks = !proof && snapshot.whiteInk ? await Art.masks(snapshot) : null;
-    // Optional printed cut lines: a thin dark hairline for hand cutting and ScanNCut scanning.
-    const cut = DM.cutSettings(snapshot.cut),
-      extras = [];
-    if (!proof && cut.pdfLines)
-      for (let n = 0; n < snapshot.pages; n++) {
-        const d = (await Cutlines.forPage(snapshot, n, { pxPerMm: 20 }))
-          .map(s => Cutlines.pathData(s.polygons))
-          .join(' ');
-        extras[n] = d.trim()
-          ? `<path d="${d}" fill="none" stroke="#3a3a3a" stroke-width=".15" stroke-linejoin="round"/>`
-          : '';
-      }
-    const html = Art.printHTML(snapshot, proof, undefined, extras);
     const file = await desktop.exportPDF({
-      html,
+      ...(await printInks(snapshot, proof)),
       name: snapshot.name + (proof ? '-sizing-proof' : ''),
       pageSize: snapshot.pageSize,
       customPage: snapshot.customPage,
-      landscape: snapshot.orientation === 'landscape',
-      masks,
-      spotName: snapshot.spotName
+      landscape: snapshot.orientation === 'landscape'
     });
     if (file) {
       toast(

@@ -46,8 +46,8 @@ test('PDF review escapes decal names and explains the separate white mask', () =
   assert(html.includes('&lt;img'));
   assert(!html.includes('<img onerror'));
   assert(html.includes('All listed artwork is vector'));
-  assert(html.includes('600 PPI raster mask'));
-  assert(!markup(items, false).includes('600 PPI raster mask'));
+  assert(html.includes('White ink is a layer of its own'));
+  assert(!markup(items, false).includes('White ink is a layer of its own'));
 });
 test('PDF review lists one row per decal, merges identical copies and names nested bitmaps', () => {
   const { decals } = require('../renderer/pdf-review.js');

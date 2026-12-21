@@ -148,7 +148,7 @@ async function main() {
     assert.match(svg, /display="none"/);
     assert.match(svg, /dx="1"/);
 
-    // White ink: long custom sheets fit the plate; see-through decals still get their white;
+    // White ink: see-through decals still get their white (the PDF makes it fully opaque);
     // white-only parts inside groups show on the proof.
     const white = await page.evaluate(async () => {
       const p = DM.validateProject({
@@ -161,21 +161,20 @@ async function main() {
         child = DM.item('rect', { x: 0, y: 0, w: 10, h: 10, ink: 'white-only' });
       p.items = [faint, DM.group([child, DM.item('rect', { x: 15, y: 0, w: 10, h: 10, ink: 'white-only' })])];
       p.items[1].x = 80;
-      const masks = await Art.masks(p);
-      const bits = atob(masks[0]!.bits),
-        stride = Math.ceil(masks[0]!.width / 8),
-        k = masks[0]!.width / 210,
-        row = Math.round(30 * k),
-        col = Math.round(35 * k);
+      const svg = Art.sheet(p, 0, false, true),
+        img = new Image();
+      img.src = Art.url(svg);
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = 210;
+      c.height = 330;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, 210, 330);
       return {
-        width: masks[0]!.width,
-        height: masks[0]!.height,
-        whiteUnderFaint: !(bits.charCodeAt(row * stride + (col >> 3)) & (128 >> (col & 7))),
+        whiteUnderFaint: ctx.getImageData(35, 30, 1, 1).data[3] > 0,
         proof: Art.sheet(p, 0, true).includes('#bf36a8')
       };
     });
-    assert(white.width <= 7100 && white.height <= 7100, 'plate within the PDF limit');
-    assert.equal(white.height, 7100);
     assert(white.whiteUnderFaint, 'a 40% decal still prints its white');
     assert(white.proof, 'white-only parts in a group show on the proof');
 

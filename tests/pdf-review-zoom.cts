@@ -147,7 +147,7 @@ async function main() {
     });
     await open();
     assert.equal(await page.locator('#print-page .pdf-raster-warning').count(), 0);
-    assert.match((await page.locator('#print-page .pdf-white-note').textContent())!, /600 PPI/);
+    assert.match((await page.locator('#print-page .pdf-white-note').textContent())!, /layer of its own/);
     await page.locator('nav [data-action="editor"]').click();
     // Zoom changes the viewport, never decal dimensions or the Electron UI scale.
     const beforeZoom = await page.evaluate(() => JSON.stringify(Studio.project));

@@ -109,6 +109,8 @@ interface CutSettings {
   offset: number;
   preview: boolean;
   pdfLines: boolean;
+  /** printed: a thin dark line; contour: a CutContour spot line for print-and-cut machines. */
+  pdfLineStyle: 'printed' | 'contour';
 }
 
 /** A photo of your own model for one view; bounds is the part from nose to tail, in pixels. */
@@ -152,6 +154,9 @@ interface SheetProject {
   paper: string;
   whiteInk: boolean;
   spotName: string;
+  /** The PDF's colours: rgb, or cmyk converted with `profile` (an ICC file in the workspace's Profiles, '' = default). */
+  pdfColour: 'rgb' | 'cmyk';
+  profile: string;
   preview: {
     view: string;
     body: string;

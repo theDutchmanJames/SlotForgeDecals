@@ -29,6 +29,8 @@ export interface DesktopApi {
   importProjects(data: any): Promise<any>;
   exportFile(type: string, name: string, data: any): Promise<any>;
   exportPDF(payload: any): Promise<any>;
+  /** Picks a CMYK ICC profile and copies it into the workspace; its file name, or null. */
+  chooseProfile(): Promise<string | null>;
   exportCutPackage(payload: any): Promise<any>;
   convert(payload: any): Promise<any>;
   reloadWorkspace(): void;

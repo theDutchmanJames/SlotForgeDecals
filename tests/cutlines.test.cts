@@ -78,15 +78,38 @@ test('rectangle cut lines rotate with the decal and include the offset', () => {
 });
 
 test('cut settings are validated and decals can override the sheet mode', () => {
-  assert.deepEqual(M.cutSettings(undefined), { mode: 'shape', offset: 1, preview: true, pdfLines: false });
-  assert.deepEqual(M.cutSettings({ mode: 'rect', offset: 9, preview: false, pdfLines: true }), {
-    mode: 'rect',
-    offset: 5,
-    preview: false,
-    pdfLines: true
+  assert.deepEqual(M.cutSettings(undefined), {
+    mode: 'shape',
+    offset: 1,
+    preview: true,
+    pdfLines: false,
+    pdfLineStyle: 'printed'
   });
+  assert.deepEqual(
+    M.cutSettings({ mode: 'rect', offset: 9, preview: false, pdfLines: true, pdfLineStyle: 'contour' }),
+    {
+      mode: 'rect',
+      offset: 5,
+      preview: false,
+      pdfLines: true,
+      pdfLineStyle: 'contour'
+    }
+  );
+  const colours = M.validateProject({ ...M.project(), pdfColour: 'cmyk', profile: '../../evil.icc' });
+  assert.equal(colours.pdfColour, 'cmyk');
+  assert.equal(colours.profile, '', 'only a plain file name');
+  assert.equal(
+    M.validateProject({ ...M.project(), pdfColour: 'lab', profile: 'PSOcoated_v3.icc' }).pdfColour,
+    'rgb'
+  );
   const p = M.validateProject({ ...M.project(), cut: { mode: 'bogus', offset: -2 } });
-  assert.deepEqual(p.cut, { mode: 'shape', offset: 0, preview: true, pdfLines: false });
+  assert.deepEqual(p.cut, {
+    mode: 'shape',
+    offset: 0,
+    preview: true,
+    pdfLines: false,
+    pdfLineStyle: 'printed'
+  });
   const i = M.validateItem(M.item('rect', { cutMode: 'none' }));
   assert.equal(M.cutMode(i, p), 'none');
   assert.equal(M.validateItem(M.item('rect', { cutMode: 'zigzag' })).cutMode, undefined);

@@ -49,6 +49,16 @@ The PDFs are in this folder: `A-today.pdf`, `B-native-rgb.pdf` and `B-native-cmy
 - **The PDF's title** still reads "sf-native-….html", which is cosmetic.
 - **Multi-page sheets and slices** were not tried. The code handles each page the same way.
 
+## Built on 2026-12-21
+
+The engine is now in the app (`src/white-pdf.cts`), with three corrections to this test:
+
+- **Fades had no white ink at all** in the test's code. It searched for colour operators by pattern and missed Chromium's `/Pattern cs/P3 scn`. The app reads the operators one by one.
+- **Masks, patterns and soft edges** in imported artwork cannot become plain shapes. A page with one gets a 600 PPI mask, as before.
+- **CutContour** prints as a thin magenta line on a printer that does not know spot colours.
+
+`tests/native-print.cts` compares the white ink in the saved PDF with the sheet.
+
 ## The way forward, if we build it
 
 1. **Print engine (this test, finished):** vector white ink, a CutContour layer, overprint, and an option for CMYK with an ICC profile you choose.

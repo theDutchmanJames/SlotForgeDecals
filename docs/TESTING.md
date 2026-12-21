@@ -161,7 +161,7 @@ The Circuit-style top-right Light/Dark control was checked in the packaged app f
 - Exact portrait and landscape A4 page boxes inspected through MuPDF; two-page landscape export checked.
 - A requested 18 × 10 mm rectangle measures 17.9996977 × 9.9998321 mm in both exported pages (tolerance 0.01 mm).
 - Example PDF contains native vector paths and text with no flattened page image. Export and sizing-proof pages have been rendered and visually inspected.
-- White plate tests confirm a named `/Separation /RDG_WHITE` colour space and stencil image. Integration verifies the actual 600 PPI mask export path.
+- White ink tests confirm a named `/Separation /RDG_WHITE` colour space and vector shapes. `native-print` exports difficult artwork (fades, masks, patterns, see-through parts), draws the white ink from the PDF and compares it with the sheet pixel by pixel; it also checks that spot inks survive CMYK.
 
 Commands and isolated profiles are documented in BUILDING.md. The portable executable is checked with the same desktop suites before delivery.
 

@@ -6,7 +6,7 @@ const DM = require('../renderer/model.js'),
   { Projects }: typeof import('../src/projects.cjs') = require('../src/projects.cjs'),
   { Workspace }: typeof import('../src/storage.cjs') = require('../src/storage.cjs'),
   { PDFDocument }: typeof import('../src/pdf-lib.cjs') = require('../src/pdf-lib.cjs'),
-  { exactPage, addWhitePlate }: typeof import('../src/white-pdf.cjs') = require('../src/white-pdf.cjs');
+  { exactPage, addInks }: typeof import('../src/white-pdf.cjs') = require('../src/white-pdf.cjs');
 test('Supported paper dimensions, orientation and legacy A4 are exact', () => {
   for (const [pageSize, w, h] of [
     ['a4', 210, 297],
@@ -90,11 +90,7 @@ test('Exact PDF boxes and white separation retain all paper sizes', async () => 
       p.addPage();
       const bytes = await exactPage(await p.save(), s),
         out = await PDFDocument.load(
-          await addWhitePlate(
-            bytes,
-            [{ width: 8, height: 1, bits: Buffer.from([0x7f]).toString('base64') }],
-            'WHITE'
-          )
+          await addInks(bytes, { white: bytes, whitePages: [true], spotName: 'WHITE' })
         );
       assert(Math.abs(out.getPage(0).getWidth() - (s.w * 72) / 25.4) < 0.00001);
       assert(Math.abs(out.getPage(0).getHeight() - (s.h * 72) / 25.4) < 0.00001);

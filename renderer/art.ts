@@ -486,62 +486,21 @@ var Art = (function () {
         : ''
     }</style>${content}${extra}</svg>`;
   }
-  async function masks(p: SheetProject, dimensions?: { w: number; h: number }) {
-    const s = dimensions || DM.size(p),
-      // 600 DPI, lowered for long custom sheets so the plate stays within the PDF's 7100 px.
-      dpi = Math.min(600, (7100 * 25.4) / Math.max(s.w, s.h)),
-      width = Math.min(7100, Math.round((s.w / 25.4) * dpi)),
-      height = Math.min(7100, Math.round((s.h / 25.4) * dpi)),
-      out = [];
-    for (let page = 0; page < p.pages; page++) {
-      if (!p.items.some(i => i.page === page && DM.hasWhite(i))) {
-        out.push(null);
-        continue;
-      }
-      const img = new Image();
-      img.src = url(sheet(p, page, false, true, dimensions));
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = width;
-      c.height = height;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx!.drawImage(img, 0, 0, width, height);
-      // Packed into 1-bit rows in the pixel worker when there is one (about 0.4 s per A4 page).
-      let packed =
-        typeof PixelWork === 'undefined'
-          ? null
-          : await (() => {
-              const rgba = ctx!.getImageData(0, 0, width, height).data;
-              return PixelWork.run({ job: 'white', rgba: rgba.buffer, width, height }, [rgba.buffer]);
-            })().catch(() => null);
-      if (!packed) {
-        const rgba = ctx!.getImageData(0, 0, width, height).data,
-          stride = Math.ceil(width / 8),
-          bits = new Uint8Array(stride * height);
-        bits.fill(255);
-        for (let y = 0; y < height; y++)
-          for (let x = 0; x < width; x++)
-            if (rgba[(y * width + x) * 4 + 3] >= 128) bits[y * stride + (x >> 3)] &= ~(128 >> (x & 7));
-        let binary = '';
-        for (let n = 0; n < bits.length; n += 8192)
-          binary += String.fromCharCode(...bits.subarray(n, n + 8192));
-        packed = btoa(binary);
-      }
-      out.push({ width, height, bits: packed });
-      c.width = c.height = 1;
-    }
-    return out;
-  }
   // extras[page] is extra SVG markup drawn on top of that page, such as printed cut lines.
+  // white: the white ink layer instead (the native print engine turns its colours into the spot colour).
   function printHTML(
     p: SheetProject,
     proof = false,
     dimensions?: { w: number; h: number },
-    extras: string[] = []
+    extras: string[] = [],
+    white = false
   ): string {
     const s = dimensions || DM.size(p);
-    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;"><style>@page{size:${s.w}mm ${s.h}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}section{width:${s.w}mm;height:${s.h}mm;overflow:hidden;break-after:page}section:last-child{break-after:auto}svg{display:block}${fontsCSS(DM.fontsFor(p.items, p.fonts))}</style></head><body>${Array.from({ length: p.pages }, (_, page) => `<section>${sheet(p, page, proof, false, dimensions, false, extras[page] || '', false)}</section>`).join('')}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;"><style>@page{size:${s.w}mm ${s.h}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}section{width:${s.w}mm;height:${s.h}mm;overflow:hidden;break-after:page}section:last-child{break-after:auto}svg{display:block}${fontsCSS(DM.fontsFor(p.items, p.fonts))}</style></head><body>${Array.from({ length: p.pages }, (_, page) => `<section>${sheet(p, page, proof, white, dimensions, false, extras[page] || '', false)}</section>`).join('')}</body></html>`;
   }
+  /** Which pages have white ink. */
+  const whitePages = (p: SheetProject) =>
+    Array.from({ length: p.pages }, (_, page) => p.items.some(i => i.page === page && DM.hasWhite(i)));
   const loadedFonts = new Map();
   let pinnedFonts = new Set();
   function trimFonts(required = new Set()) {
@@ -609,7 +568,7 @@ var Art = (function () {
     standalone,
     url,
     sheet,
-    masks,
+    whitePages,
     printHTML,
     loadFonts,
     pinFonts,

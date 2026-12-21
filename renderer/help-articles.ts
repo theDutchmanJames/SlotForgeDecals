@@ -604,7 +604,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['white-ink', 'cut-lines', 'test-print'],
         tool: 'print:print',
         toolLabel: 'Open Print on decal paper',
-        body: `<p><b>Print on decal paper</b> sets clear or white paper, white ink and printed cut lines, then saves the PDF. The hatched preview shows where white ink goes. Print at 100 %.</p>`
+        body: `<p><b>Print on decal paper</b> sets clear or white paper, white ink, cut lines and the PDF’s colours, then saves the PDF. The hatched preview shows where white ink goes. Print at 100 %.</p><p><b>RGB</b> suits a home printer. <b>CMYK</b> suits a print shop or a printer with its own software (RIP): choose the profile of the printer or paper if you have one, or use the standard one. White ink and CutContour stay spot colours either way.</p>`
       },
       {
         id: 'white-ink',
@@ -615,7 +615,7 @@ var HELP_GROUPS: HelpGroup[] = [
         tool: 'tab:sheet',
         toolLabel: 'Open Sheet & paper',
         body: `<p>Turn on white ink under <b>Sheet &amp; paper</b> or on Print on decal paper, and set the spot name your printer expects. On clear paper, every decal then gets <b>Colour + white backing</b>, and so does each decal you add. Set a decal to <b>Colour artwork</b> or <b>White ink only</b> under On the paper to change that. Turning white ink off, or choosing white paper, takes the backing away again.</p>
-        <p>The PDF carries a 600 PPI white plate made from each decal’s outline. Confirm the ink order and spot name with your printer or print shop; this has not been tried on every printer. RGB artwork is kept; PDF/X is not provided.</p>`
+        <p>The PDF carries the white as sharp vector shapes that follow each decal exactly, in the spot colour you name. Confirm the ink order and spot name with your printer or print shop; this has not been tried on every printer. RGB artwork is kept; PDF/X is not provided.</p>`
       },
       {
         id: 'cut-lines',
@@ -626,7 +626,7 @@ var HELP_GROUPS: HelpGroup[] = [
         tool: 'tab:sheet',
         toolLabel: 'Open Sheet & paper',
         body: `<p>Under <b>Sheet &amp; paper → Cut lines</b>, choose whether cut lines <b>follow the decal shape</b> or form a <b>rectangle</b>, and how far they sit around the artwork (1 mm by default). Nearby parts such as letters share one cut line; holes are not cut. Override a single decal under On the paper.</p>
-        <p>For cutting by hand or scanning with a ScanNCut, turn on <b>Print cut lines</b> in the PDF. Always test on plain paper first.</p>`
+        <p>To print them, turn on <b>Cut lines around each decal</b> on Print on decal paper. <b>Printed line</b> is a thin dark line to cut along by hand or scan with a ScanNCut. <b>CutContour</b> is a line in its own spot colour for print-and-cut machines such as Roland and Mimaki, which cut along it and do not print it; a home printer prints it as a thin magenta line. Always test on plain paper first.</p>`
       },
       {
         id: 'cutter',

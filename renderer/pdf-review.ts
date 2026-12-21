@@ -77,7 +77,7 @@ var PdfReview = ((DM: DMApi) => {
       )
       .join(
         ''
-      )}</tbody></table></div>${whiteInk && items.some(DM.hasWhite) ? '<p class="hint pdf-white-note">White ink is exported separately as a 600 PPI raster mask, including backing for vector decals. The types above describe the source artwork.</p>' : ''}</section>`;
+      )}</tbody></table></div>${whiteInk && items.some(DM.hasWhite) ? '<p class="hint pdf-white-note">White ink is a layer of its own in the PDF, in vector shapes that follow the decals exactly; a picture gets white where it is not see-through. The types above describe the source artwork.</p>' : ''}</section>`;
   }
   return { artwork, decals, markup };
 })(typeof module === 'object' ? require('./model.js') : DM);

@@ -25,6 +25,7 @@ const api: import('../types/desktop').DesktopApi = {
   importProjects: data => ipcRenderer.invoke('projects-import', data),
   exportFile: (type, name, data) => ipcRenderer.invoke('export-file', { type, name, data }),
   exportPDF: payload => ipcRenderer.invoke('export-pdf', payload),
+  chooseProfile: () => ipcRenderer.invoke('choose-profile'),
   exportCutPackage: payload => ipcRenderer.invoke('export-cut-package', payload),
   convert: payload => ipcRenderer.invoke('convert', payload),
   reloadWorkspace: () => ipcRenderer.send('reload-workspace'),

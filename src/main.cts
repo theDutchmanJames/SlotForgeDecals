@@ -238,6 +238,38 @@ else {
       if (choice.response !== 1) return null;
       return workspace.restore(picked.filePaths[0]);
     });
+    // Colour profiles for CMYK PDFs: copied into the workspace's Profiles folder, named by file name.
+    const profileFile = (name: unknown) => {
+      if (
+        typeof name !== 'string' ||
+        !/^[\w .()+-]{1,120}\.(icc|icm)$/i.test(name) ||
+        name !== path.basename(name)
+      )
+        throw Error('Invalid colour profile.');
+      return path.join(root, 'Profiles', name);
+    };
+    handle('choose-profile', async () => {
+      const picked = await dialog.showOpenDialog(win, {
+        properties: ['openFile'],
+        filters: [{ name: 'ICC colour profile', extensions: ['icc', 'icm'] }]
+      });
+      if (picked.canceled) return null;
+      const from = picked.filePaths[0],
+        data = await fs.readFile(from);
+      // An ICC profile says 'acsp' at byte 36, and its device class says what it is for.
+      if (data.length < 132 || data.subarray(36, 40).toString('latin1') !== 'acsp' || data.length > 20e6)
+        throw Error('This is not an ICC colour profile.');
+      if (data.subarray(16, 20).toString('latin1') !== 'CMYK')
+        throw Error('Choose a CMYK profile: the one for your printer, paper or print shop.');
+      const name = path
+        .basename(from)
+        .replace(/[^\w .()+-]/g, '_')
+        .slice(-120);
+      profileFile(name);
+      await fs.mkdir(path.join(root, 'Profiles'), { recursive: true });
+      await fs.writeFile(path.join(root, 'Profiles', name), data);
+      return name;
+    });
     handle('export-file', async ({ type, name, data }) => {
       if (!['sfdecal', 'sfsheet', 'sfbackup', 'svg'].includes(type)) throw Error('Unsupported export.');
       if (type === 'svg' && (typeof data !== 'string' || !data.startsWith('<svg') || data.length > 40e6))
@@ -342,7 +374,20 @@ else {
     );
     handle(
       'export-pdf',
-      async ({ html, name, pageSize = 'a4', customPage, landscape, masks, spotName, customSize }) => {
+      async ({
+        html,
+        name,
+        pageSize = 'a4',
+        customPage,
+        landscape,
+        white = null,
+        whitePages = [],
+        cuts = null,
+        cmyk = false,
+        profile = '',
+        spotName,
+        customSize
+      }) => {
         const DM: typeof import('../renderer/model.js') = require('../renderer/model.js'),
           printDimensions = DM.size({
             pageSize,
@@ -358,6 +403,11 @@ else {
             }
           : printDimensions;
         if (typeof html !== 'string' || html.length > 100e6) throw Error('Invalid print document.');
+        if (white !== null && (typeof white !== 'string' || white.length > 100e6))
+          throw Error('Invalid white ink document.');
+        const icc = cmyk && profile ? profileFile(profile) : null;
+        if (icc && !require('node:fs').existsSync(icc))
+          throw Error('The colour profile is missing. Choose it again.');
         let file;
         if (process.env.SLOTFORGE_EXPORT_DIR) {
           await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
@@ -370,39 +420,49 @@ else {
           if (result.canceled) return null;
           file = result.filePath;
         }
-        const print = new BrowserWindow({
-          show: false,
-          webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true }
-        });
-        print.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-        // Isolated print window has no app APIs and cannot fetch network resources.
-        const temp = path.join(
-          app.getPath('temp'),
-          'slotforge-decals-' + require('node:crypto').randomUUID() + '.html'
-        );
-        try {
-          await fs.writeFile(temp, html);
-          await print.loadFile(temp);
-          await print.webContents.executeJavaScript(
-            'Promise.all([document.fonts.ready,...Array.from(document.images).map(i=>i.decode())]).then(()=>true)'
-          );
-          let bytes = await print.webContents.printToPDF({
-            printBackground: true,
-            preferCSSPageSize: true,
-            pageSize: { width: printDimensions.w / 25.4, height: printDimensions.h / 25.4 },
-            landscape: false,
-            margins: { top: 0, bottom: 0, left: 0, right: 0 },
-            displayHeaderFooter: false
+        const W = require('./white-pdf.cjs');
+        // Each document is printed by Chromium in an isolated window: no app APIs, no network.
+        const print = async (doc: string) => {
+          const win = new BrowserWindow({
+            show: false,
+            webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true }
           });
-          bytes = await require('./white-pdf.cjs').exactPage(bytes, dimensions);
-          if (masks?.some(Boolean))
-            bytes = await require('./white-pdf.cjs').addWhitePlate(bytes, masks, spotName);
-          await writeExport(root, file, 'pdf', bytes);
-          return file;
-        } finally {
-          print.destroy();
-          await fs.unlink(temp).catch(() => {});
-        }
+          win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+          const temp = path.join(
+            app.getPath('temp'),
+            'slotforge-decals-' + require('node:crypto').randomUUID() + '.html'
+          );
+          try {
+            await fs.writeFile(temp, doc);
+            await win.loadFile(temp);
+            await win.webContents.executeJavaScript(
+              'Promise.all([document.fonts.ready,...Array.from(document.images).map(i=>i.decode())]).then(()=>true)'
+            );
+            const bytes = await win.webContents.printToPDF({
+              printBackground: true,
+              preferCSSPageSize: true,
+              pageSize: { width: printDimensions.w / 25.4, height: printDimensions.h / 25.4 },
+              landscape: false,
+              margins: { top: 0, bottom: 0, left: 0, right: 0 },
+              displayHeaderFooter: false
+            });
+            return W.exactPage(bytes, dimensions);
+          } finally {
+            win.destroy();
+            await fs.unlink(temp).catch(() => {});
+          }
+        };
+        let bytes = await print(html);
+        if (white || cuts?.length)
+          bytes = await W.addInks(bytes, {
+            white: white ? await print(white) : null,
+            whitePages: Array.isArray(whitePages) ? whitePages.map(Boolean) : [],
+            spotName,
+            cuts
+          });
+        if (cmyk) bytes = await W.toCMYK(bytes, String(name || 'Decals'), icc);
+        await writeExport(root, file, 'pdf', bytes);
+        return file;
       }
     );
     ipcMain.on('reload-workspace', e => {

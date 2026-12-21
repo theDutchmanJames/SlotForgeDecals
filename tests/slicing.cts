@@ -196,16 +196,27 @@ async function main() {
       Studio.select([]);
     });
     const maskSamples = await page.evaluate(async () => {
+      const W = { w: 0, h: 0 };
+      const whiteAt = async (p: SheetProject, dims?: { w: number; h: number }) => {
+        const s = dims || DM.size(p),
+          img = new Image();
+        img.src = Art.url(Art.sheet(p, 0, false, true, dims));
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = W.w = Math.round(s.w * 10);
+        c.height = W.h = Math.round(s.h * 10);
+        const ctx = c.getContext('2d')!;
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const a = ctx.getImageData(0, 0, c.width, c.height).data;
+        let out = '';
+        for (let n = 3; n < a.length; n += 4) out += a[n] >= 128 ? '1' : '0';
+        return out;
+      };
       const result = Slice.region(Studio.project, 0, { x: 15, y: 5, w: 10, h: 25 }),
         out = Slice.output(Studio.project, result, true),
-        mask = (await Art.masks(out.project, out.dimensions))[0],
-        bits = atob(mask!.bits),
-        stride = Math.ceil(mask!.width / 8);
-      return [1, 7, 18, 23].map(mm => {
-        const x = Math.floor((2 / 10) * mask!.width),
-          y = Math.floor((mm / 25) * mask!.height);
-        return (bits.charCodeAt(y * stride + (x >> 3)) >> (7 - (x & 7))) & 1;
-      });
+        bits = await whiteAt(out.project, out.dimensions);
+      // 1 where there is no white, as the old 1-bit mask read.
+      return [1, 7, 18, 23].map(mm => (bits[Math.floor(mm * 10) * W.w + 20] === '1' ? 0 : 1));
     });
     assert.deepEqual(maskSamples, [1, 0, 0, 1]);
     await open();

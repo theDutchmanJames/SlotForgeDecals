@@ -1,5 +1,5 @@
 'use strict';
-// Sends heavy pixel jobs (cut contours, white-ink plates) to pixel-worker.js, so the editor stays
+// Sends heavy pixel jobs (cut contours) to pixel-worker.js, so the editor stays
 // responsive while print files and cut lines are made. Without a worker (or if it fails to start)
 // run() returns null and the caller does the work itself, as before.
 const PixelWork = (() => {

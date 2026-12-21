@@ -101,10 +101,30 @@ async function main() {
       });
       await page.locator('[data-decal-tab="print"]').click();
       await page.locator('#ink').selectOption(ink);
+      const white = () =>
+        page.evaluate(async () => {
+          const W = { w: 0, h: 0 };
+          const whiteAt = async (p: SheetProject, dims?: { w: number; h: number }) => {
+            const s = dims || DM.size(p),
+              img = new Image();
+            img.src = Art.url(Art.sheet(p, 0, false, true, dims));
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = W.w = Math.round(s.w * 10);
+            c.height = W.h = Math.round(s.h * 10);
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const a = ctx.getImageData(0, 0, c.width, c.height).data;
+            let out = '';
+            for (let n = 3; n < a.length; n += 4) out += a[n] >= 128 ? '1' : '0';
+            return out;
+          };
+          return whiteAt(Studio.project);
+        });
       const before = await page.evaluate(async () => ({
-        mask: (await Art.masks(Studio.project))[0],
         project: JSON.stringify(Studio.project.items)
       }));
+      const whiteBefore = await white();
       await page.evaluate(async name => {
         Studio.project.name = name;
         await Studio.exportPDF(false, true);
@@ -112,11 +132,10 @@ async function main() {
       await page.locator('#ctx-more').click();
       await page.locator('#ctx-menu [data-action="ungroup"]').click();
       const after = await page.evaluate(async () => ({
-        mask: (await Art.masks(Studio.project))[0],
         slice: Studio.project.items.find(i => i.kind === 'slice'),
         other: Studio.project.items.find(i => i.kind === 'rect')
       }));
-      assert.deepEqual(after.mask, before.mask, 'The entire white mask stays identical after ungroup');
+      assert.equal(await white(), whiteBefore, 'The entire white ink layer stays identical after ungroup');
       assert.equal(after.other!.ink, 'white-only');
       assert.equal(after.slice!.children![0].children![0].ink, ink);
       assert.equal(after.slice!.children![0].children![1].ink, 'white-only');

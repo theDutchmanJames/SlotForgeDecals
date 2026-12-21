@@ -105,6 +105,8 @@ var DM = (() => {
       paper: 'clear',
       whiteInk: false,
       spotName: 'RDG_WHITE',
+      pdfColour: 'rgb',
+      profile: '',
       preview: { view: 'side', body: 'gt', length: 140, width: 62, height: 48, side: null, top: null },
       cut: cutSettings(),
       updated: new Date().toISOString()
@@ -826,6 +828,10 @@ var DM = (() => {
     p.preview.view = p.preview.view === 'top' ? 'top' : 'side';
     p.preview.body = Object.hasOwn(CAR_BODIES, p.preview.body) ? p.preview.body : 'gt';
     p.spotName = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(p.spotName) ? p.spotName : 'RDG_WHITE';
+    // The PDF's colours: RGB for home printers, CMYK (with an ICC profile from the workspace, or the default).
+    p.pdfColour = p.pdfColour === 'cmyk' ? 'cmyk' : 'rgb';
+    p.profile =
+      typeof p.profile === 'string' && /^[\w .()+-]{1,120}\.(icc|icm)$/i.test(p.profile) ? p.profile : '';
     p.cut = cutSettings(p.cut);
     return p;
   }
@@ -838,7 +844,9 @@ var DM = (() => {
       mode: CUT_MODES.includes(c.mode) ? c.mode : 'shape',
       offset: Number.isFinite(Number(c.offset)) ? Math.min(5, Math.max(0, Number(c.offset))) : 1,
       preview: c.preview !== false,
-      pdfLines: c.pdfLines === true
+      pdfLines: c.pdfLines === true,
+      // printed: a thin dark line to cut along by hand or scan; contour: a CutContour spot line for print-and-cut.
+      pdfLineStyle: c.pdfLineStyle === 'contour' ? 'contour' : 'printed'
     };
   }
   const cutMode = (i: SheetItem, p: SheetProject): CutSettings['mode'] =>

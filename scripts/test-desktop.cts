@@ -34,6 +34,7 @@ const suites = [
   'layout-tab',
   'car-page',
   'print-page',
+  'native-print',
   'settings-page',
   'messages',
   'full-review',

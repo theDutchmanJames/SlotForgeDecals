@@ -180,16 +180,13 @@ function slicePrintPreview(state: SliceState, result: SliceRegion, cropped: bool
       if (out.project.items.some(DM.hasWhite) && !out.project.whiteInk)
         throw Error('Enable white ink in Paper & white ink before printing this slice.');
       await Art.loadFonts(out.project.fonts);
-      const masks = out.project.whiteInk ? await Art.masks(out.project, s) : null;
       const file = await desktop.exportPDF({
-        html: Art.printHTML(out.project),
+        ...(await printInks(out.project)),
         name: out.project.name,
         pageSize: out.project.pageSize,
         customPage: out.project.customPage,
         landscape: out.project.orientation === 'landscape',
-        ...(cropped ? { customSize: s } : {}),
-        masks,
-        spotName: out.project.spotName
+        ...(cropped ? { customSize: s } : {})
       });
       if (file) {
         if (button.isConnected) closeDialog();

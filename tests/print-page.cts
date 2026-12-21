@@ -128,6 +128,43 @@ async function main() {
     const pdfs = (await fs.readdir(path.join(run, 'exports'))).filter(n => n.endsWith('.pdf'));
     assert.equal(pdfs.length, 2, 'the test print and the PDF: ' + pdfs.join(', '));
 
+    // The native print engine: CutContour lines and CMYK, with a profile from a file.
+    await page.locator('[data-pp-lines="contour"]').click();
+    assert.equal((await P()).cut.pdfLineStyle, 'contour');
+    await page.locator('[data-pp-colour="cmyk"]').click();
+    assert.equal((await P()).pdfColour, 'cmyk');
+    const icc = path.join(root, 'vendor/ghostscript/iccprofiles/default_cmyk.icc');
+    if (require('node:fs').existsSync(icc)) {
+      await app.evaluate(({ dialog }, file) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+      }, icc);
+      await page.locator('#pp-profile').click();
+      await page.waitForFunction(() => Studio.project.profile === 'default_cmyk.icc');
+      assert(
+        require('node:fs').existsSync(path.join(run, 'workspace/Profiles/default_cmyk.icc')),
+        'kept in the workspace'
+      );
+    }
+    await page.screenshot({ path: path.join(run, 'print-native.png') });
+    await page.evaluate(() => (Studio.project.name = 'Native CMYK'));
+    await page.locator('#pp-save').click();
+    await page.waitForFunction(() => !busy, null, { timeout: 90000 });
+    const { PDFDocument, PDFName, PDFArray } = require('../src/pdf-lib.cjs'),
+      native = await PDFDocument.load(await fs.readFile(path.join(run, 'exports', 'Native CMYK.pdf'))),
+      inks = new Set<string>();
+    for (const [, o] of native.context.enumerateIndirectObjects()) {
+      const list =
+        o instanceof PDFArray
+          ? [o]
+          : o.values
+            ? o.values().filter((v: unknown) => v instanceof PDFArray)
+            : [];
+      for (const a of list)
+        if (a.size() > 1 && a.get(0) === PDFName.of('Separation')) inks.add(String(a.get(1)));
+    }
+    assert.deepEqual([...inks].sort(), ['/CutContour', '/WHITE_1'], 'the spot inks survive CMYK');
+    assert.equal(native.getTitle(), 'Native CMYK');
+
     // Cut: machine choice and cut-line settings; the preview draws the cut lines.
     await page.locator('.pp-step[data-pp-step="cut"]').click();
     await page.waitForSelector('#pp-sheet .pp-cut');
