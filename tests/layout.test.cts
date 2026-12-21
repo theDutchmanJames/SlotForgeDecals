@@ -349,3 +349,48 @@ test('print fixes: into the margins and to free space keep the decal size', () =
   p.items[0].w = 400;
   assert.throws(() => L.intoMargins(p, 'a'), /larger than the printable area/);
 });
+
+test('fitting by shape keeps the full gap between the real shapes and saves paper', () => {
+  const C = require('../vendor/clipper2/clipper2.js'),
+    circle = (i: any) =>
+      Array.from({ length: 72 }, (_, k) => ({
+        x: i.x + i.w / 2 + (i.w / 2) * Math.cos((k * Math.PI) / 36),
+        y: i.y + i.h / 2 + (i.h / 2) * Math.sin((k * Math.PI) / 36)
+      })),
+    triangle = (i: any) => [
+      { x: i.x, y: i.y },
+      { x: i.x + i.w, y: i.y },
+      { x: i.x, y: i.y + i.h }
+    ];
+  const p = M.project();
+  p.gap = 3;
+  p.items = Array.from({ length: 40 }, (_, n) =>
+    M.item(n % 2 ? 'ellipse' : 'triangle', {
+      id: 'n' + n,
+      name: 'n' + n,
+      w: 24 + (n % 5) * 4,
+      h: 24 + (n % 5) * 4
+    })
+  );
+  // One that stays where it is.
+  Object.assign(p.items[0], { locked: true, x: 80, y: 60 });
+  const outline = (i: any) => [i.kind === 'ellipse' ? circle(i) : triangle(i)],
+    shapes = new Map(p.items.map((i: any) => [i.id, outline(i)])),
+    fitted = L.pack(p, { shapes }),
+    boxes = L.pack(p, {});
+  assert.ok(fitted.pages <= boxes.pages);
+  const low = (r: any) => Math.max(...r.project.items.map((i: any) => i.page * 300 + i.y + i.h));
+  assert.ok(low(fitted) < low(boxes) - 10, `lower: ${low(fitted)} for ${low(boxes)}`);
+  assert.deepEqual([fitted.project.items[0].x, fitted.project.items[0].y], [80, 60]);
+  const list = fitted.project.items;
+  for (let a = 0; a < list.length; a++) {
+    const i = list[a];
+    assert.ok(i.x >= p.margin - 1e-6 && i.y >= p.margin - 1e-6 && i.x + i.w <= 210 - p.margin + 0.01);
+    for (let b = a + 1; b < list.length; b++) {
+      if (list[b].page !== i.page) continue;
+      const around = C.inflatePathsD(outline(i), 2.99, C.JoinType.Round, C.EndType.Polygon, 2, 4, 0.005),
+        hit = C.booleanOpD(C.ClipType.Intersection, around, outline(list[b]), C.FillRule.NonZero, 4);
+      assert.equal(hit.length, 0, `${i.id} and ${list[b].id} closer than the gap`);
+    }
+  }
+});

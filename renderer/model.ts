@@ -105,6 +105,7 @@ var DM = (() => {
       paper: 'clear',
       whiteInk: false,
       spotName: 'RDG_WHITE',
+      whiteChoke: 0,
       pdfColour: 'rgb',
       profile: '',
       preview: { view: 'side', body: 'gt', length: 140, width: 62, height: 48, side: null, top: null },
@@ -384,7 +385,11 @@ var DM = (() => {
     out.pages = Math.max(1, ...out.items.map(i => i.page + 1));
     return out;
   }
-  function warnings(p: SheetProject) {
+  /**
+   * What to look at before printing. `apart`: says whether two decals whose boxes are too close are
+   * far enough from each other by their real shapes (Cutlines.apart); without it the boxes decide.
+   */
+  function warnings(p: SheetProject, apart?: (a: SheetItem, b: SheetItem) => boolean) {
     const s = size(p),
       out: { id: string; other?: string; type: string; text: string }[] = [],
       boxes = new Map(p.items.map(i => [i, bounds(i)] as const));
@@ -429,7 +434,7 @@ var DM = (() => {
       const [list, from] = later.get(x);
       for (let b = from; b < list.length; b++) {
         const y = list[b];
-        if (overlaps(boxes.get(x)!, boxes.get(y)!, p.gap))
+        if (overlaps(boxes.get(x)!, boxes.get(y)!, p.gap) && !apart?.(x, y))
           out.push({
             id: x.id,
             other: y.id,
@@ -683,7 +688,8 @@ var DM = (() => {
       }
     }
     if (i.warpSource !== undefined || i.warp !== undefined) {
-      if (i.kind !== 'image' || !i.warpSource || !i.warp) throw Error('Invalid warped decal.');
+      if (!['image', 'svg'].includes(i.kind) || !i.warpSource || !i.warp)
+        throw Error('Invalid warped decal.');
       i.warpSource = validateItem(i.warpSource, depth + 1);
       const w = i.warp,
         type = ['bend', 'taper', 'slant', 'wave'].includes(w.type) ? w.type : 'bend';
@@ -828,6 +834,8 @@ var DM = (() => {
     p.preview.view = p.preview.view === 'top' ? 'top' : 'side';
     p.preview.body = Object.hasOwn(CAR_BODIES, p.preview.body) ? p.preview.body : 'gt';
     p.spotName = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(p.spotName) ? p.spotName : 'RDG_WHITE';
+    // How much smaller the white under the colours is than the colours, in mm.
+    p.whiteChoke = Math.min(0.5, Math.max(0, Number(p.whiteChoke) || 0));
     // The PDF's colours: RGB for home printers, CMYK (with an ICC profile from the workspace, or the default).
     p.pdfColour = p.pdfColour === 'cmyk' ? 'cmyk' : 'rgb';
     p.profile =

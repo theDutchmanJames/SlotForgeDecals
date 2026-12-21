@@ -115,7 +115,7 @@ var HELP_GROUPS: HelpGroup[] = [
         toolLabel: 'Crop the selected picture',
         body: `<p>In the import bay’s <b>Clean up</b> step, or later with <b>Crop &amp; background</b> in the bar above the picture:</p>
         <ol class="help-howto"><li>Drag on the picture to crop it.</li><li>Choose <b>Pick background</b> and click it, or accept the plain background Decals found.</li><li>Drag the line under the picture to compare it with the original, then apply it to the decal or add a copy.</li></ol>
-        <p><b>Restore original image</b> brings the untouched picture back.</p>`
+        <p>The edge of the artwork is cleaned too, so no rim in the background's colour is left. <b>Restore original image</b> brings the untouched picture back.</p>`
       },
       {
         id: 'trace',
@@ -208,7 +208,18 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['paths', 'shapes'],
         tool: 'combine-shapes',
         toolLabel: 'Merge shapes',
-        body: `<p>Select two or more filled shapes or closed paths, then choose <b>Merge</b> on the tool rail (M): <b>union</b>, <b>cut</b>, <b>intersection</b> or <b>excluded overlap</b>. The result is an editable path. Imported artwork and text cannot be combined.</p>`
+        body: `<p>Select two or more filled shapes or closed paths, then choose <b>Merge</b> on the tool rail (M): <b>union</b>, <b>cut</b>, <b>intersection</b> or <b>excluded overlap</b>. The result is an editable path. To merge or cut text and logos, turn them into shapes first.</p>`
+      },
+      {
+        id: 'to-shapes',
+        title: 'Turn text and logos into shapes',
+        note: 'Makes a text or a flat-coloured logo into shapes in the same place, to edit point by point, or to merge and cut.',
+        words: 'convert outline curves text logo vector path shapes letters expand cut out number',
+        related: ['merge', 'paths', 'text'],
+        tool: 'to-shapes',
+        toolLabel: 'Turn the selected decal into shapes',
+        body: `<ol class="help-howto"><li>Select a text or a logo.</li><li>Choose <b>Turn into shapes</b> under “…” in the bar above it.</li><li>One colour becomes one path: <b>Edit points</b> changes it. More colours become a group with a path for each.</li></ol>
+        <p>Then <b>Merge</b> (M) works on it, for example to cut a number out of a plate. The words of a text can no longer be typed afterwards; Ctrl+Z brings the text back. Pictures need <b>Trace to vector</b>, and a fade has to be removed first.</p>`
       },
       {
         id: 'fonts',
@@ -303,7 +314,7 @@ var HELP_GROUPS: HelpGroup[] = [
         tool: 'warp',
         toolLabel: 'Warp the selected decal',
         body: `<ol class="help-howto"><li>Select a decal and choose <b>Warp</b> in the bar above it.</li><li>Pick <b>Bend</b>, <b>Perspective</b> (and its narrower end), <b>Slant</b> or <b>Wave</b>, and set the amount.</li><li><b>Apply warp</b>.</li></ol>
-        <p>The warped decal prints as a sharp 600 dpi picture and keeps its original. <b>Adjust warp</b> changes it; <b>Remove warp</b> brings the original back, to change its colours or text before warping again.</p>`
+        <p>Flat-coloured decals stay vector, so they are sharp at any size; with pictures or fades in it, the warped decal prints as a sharp 600 dpi picture. Either way it keeps its original. <b>Adjust warp</b> changes it; <b>Remove warp</b> brings the original back, to change its colours or text before warping again.</p>`
       },
       {
         id: 'mirror',
@@ -425,7 +436,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['align', 'repeat', 'check-sheet'],
         tool: 'layout:pack',
         toolLabel: 'Open Auto-arrange',
-        body: `<p><b>Auto-arrange</b> in the Layout tab packs this page, all pages or the selection, at their original sizes, keeping the cutting gap, and shows the before and after. Locked decals stay where they are. Ctrl+Z undoes it.</p>`
+        body: `<p><b>Auto-arrange</b> in the Layout tab packs this page, all pages or the selection, at their original sizes, keeping the cutting gap, and shows the before and after. <b>Fit by shape to save paper</b> moves round and slanted decals closer together than their boxes allow, each still the full gap apart; keep it off for neat rows that are easier to cut by hand. Locked decals stay where they are. Ctrl+Z undoes it.</p>`
       },
       {
         id: 'slice',
@@ -584,7 +595,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['print-share', 'auto-arrange', 'white-ink'],
         tool: 'print:check',
         toolLabel: 'Check the sheet',
-        body: `<p><b>Check the sheet</b> numbers every problem on the page with a fix: <b>Move inside the margin</b>, <b>Move to free space</b>, <b>Turn on white ink</b>, <b>Trace to vector</b>. Ctrl+Z undoes a fix. The print notes in the status bar and the Export menu list the same things.</p>`
+        body: `<p><b>Check the sheet</b> numbers every problem on the page with a fix: <b>Move inside the margin</b>, <b>Move to free space</b>, <b>Turn on white ink</b>, <b>Trace to vector</b>. Ctrl+Z undoes a fix. Whether decals are too close is measured between their real shapes, not their boxes. The print notes in the status bar and the Export menu list the same things.</p>`
       },
       {
         id: 'test-print',
@@ -615,7 +626,7 @@ var HELP_GROUPS: HelpGroup[] = [
         tool: 'tab:sheet',
         toolLabel: 'Open Sheet & paper',
         body: `<p>Turn on white ink under <b>Sheet &amp; paper</b> or on Print on decal paper, and set the spot name your printer expects. On clear paper, every decal then gets <b>Colour + white backing</b>, and so does each decal you add. Set a decal to <b>Colour artwork</b> or <b>White ink only</b> under On the paper to change that. Turning white ink off, or choosing white paper, takes the backing away again.</p>
-        <p>The PDF carries the white as sharp vector shapes that follow each decal exactly, in the spot colour you name. Confirm the ink order and spot name with your printer or print shop; this has not been tried on every printer. RGB artwork is kept; PDF/X is not provided.</p>`
+        <p>The PDF carries the white as sharp vector shapes that follow each decal exactly, in the spot colour you name. <b>Pull white in</b>, on Print on decal paper, makes the white under the colours up to 0.5 mm smaller, so no white rim shows when the inks land slightly apart; 0.1 mm is a good start. Confirm the ink order and spot name with your printer or print shop; this has not been tried on every printer. RGB artwork is kept; PDF/X is not provided.</p>`
       },
       {
         id: 'cut-lines',

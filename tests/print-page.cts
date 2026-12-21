@@ -119,6 +119,7 @@ async function main() {
     assert.equal((await P()).cut.pdfLines, true);
     await page.locator('[data-pp-overlay="white"]').click();
     await page.locator('[data-pp-overlay="white"]').click();
+    await page.waitForSelector('#pp-sheet .pp-white', { state: 'attached' });
     assert.equal(await page.locator('#pp-sheet [fill="url(#pp-hatch)"]').count(), 1, 'white backing hatched');
     await page.locator('.pp-details summary').click();
     assert.equal(await page.locator('.pdf-artwork-list tbody tr').count(), 4);

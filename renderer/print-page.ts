@@ -48,7 +48,7 @@ const PrintPage = (() => {
 
   // The checks, each with what to do about it.
   function issues() {
-    return DM.warnings(project).map((w, n) => {
+    return sheetWarnings().map((w, n) => {
       const i = item(w.id),
         other = w.other && item(w.other);
       const fix =
@@ -78,16 +78,6 @@ const PrintPage = (() => {
             })
             .join('')
         : '';
-    const white =
-      overlay === 'white' && project.whiteInk
-        ? onPage
-            .filter(i => DM.hasWhite(i) || i.ink === 'white' || i.ink === 'both')
-            .map(i => {
-              const b = DM.bounds(i);
-              return `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#pp-hatch)" pointer-events="none"/>`;
-            })
-            .join('')
-        : '';
     const bars =
       step === 'proof'
         ? (() => {
@@ -95,7 +85,33 @@ const PrintPage = (() => {
             return `<g class="pp-bar"><rect x="${m}" y="${s.h - m - 6}" width="${bar.x}" height="2.5" fill="#111"/><text x="${m}" y="${s.h - m - 0.8}" font-size="3" fill="#333">${bar.x} mm</text></g>`;
           })()
         : '';
-    return `<svg id="pp-sheet" class="pp-sheet" viewBox="0 0 ${s.w} ${s.h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page ${pg + 1} as it prints"><defs><pattern id="pp-hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".7" height="2" fill="#8d9bb0"/></pattern></defs><rect width="${s.w}" height="${s.h}" fill="#fff"/><rect x="${m}" y="${m}" width="${s.w - 2 * m}" height="${s.h - 2 * m}" fill="none" stroke="#9db4d3" stroke-width=".25" stroke-dasharray="1.5 1"/>${onPage.map((i, n) => Art.element(i, 'pp-' + n, 'all')).join('')}${white}${bars}${marks}</svg>`;
+    return `<svg id="pp-sheet" class="pp-sheet" viewBox="0 0 ${s.w} ${s.h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page ${pg + 1} as it prints"><defs><pattern id="pp-hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".7" height="2" fill="#8d9bb0"/></pattern></defs><rect width="${s.w}" height="${s.h}" fill="#fff"/><rect x="${m}" y="${m}" width="${s.w - 2 * m}" height="${s.h - 2 * m}" fill="none" stroke="#9db4d3" stroke-width=".25" stroke-dasharray="1.5 1"/>${onPage.map((i, n) => Art.element(i, 'pp-' + n, 'all')).join('')}${bars}${marks}</svg>`;
+  }
+  // The White ink layer, hatched where the white really goes: the decals' shapes, pulled in as set.
+  let whiteRun = 0;
+  async function drawWhite() {
+    const run = ++whiteRun;
+    if (overlay !== 'white' || !project.whiteInk || !isOpen()) return;
+    try {
+      const p = project,
+        shapes = await Promise.all(
+          p.items.filter(i => i.page === pg && DM.hasWhite(i)).map(i => Cutlines.whiteOf(i, p, p.whiteChoke))
+        ),
+        svg = $('#pp-sheet');
+      if (run !== whiteRun || !svg) return;
+      svg.insertAdjacentHTML(
+        'beforeend',
+        shapes
+          .filter(rings => rings.length)
+          .map(
+            rings =>
+              `<path class="pp-white" d="${Cutlines.pathData(rings)}" fill="url(#pp-hatch)" fill-rule="evenodd" pointer-events="none"/>`
+          )
+          .join('')
+      );
+    } catch (e) {
+      console.warn('White ink preview failed', e);
+    }
   }
   async function drawCutLines() {
     const run = ++drawRun;
@@ -173,7 +189,7 @@ const PrintPage = (() => {
       .join(
         ''
       )}</div><p class="pp-note">On clear paper, light colours need white ink behind them.</p></section>
-      <section><h3>White ink</h3><label class="switch-row"><input id="pp-white" type="checkbox" role="switch" ${project.whiteInk ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>My printer prints white</label><div class="field"><label for="pp-spot">Spot colour name</label><input id="pp-spot" value="${E(project.spotName)}" maxlength="41" ${project.whiteInk ? '' : 'disabled'}></div><p class="pp-note">${project.whiteInk ? (DM.autoWhite(project) ? 'White goes behind every decal. Set a decal to colour only on its Print tab. Shown hatched with White ink.' : 'On white paper, only decals set to white ink use it. Shown hatched with White ink.') : 'Without white ink, white parts of your decals print as the paper.'}</p></section>
+      <section><h3>White ink</h3><label class="switch-row"><input id="pp-white" type="checkbox" role="switch" ${project.whiteInk ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>My printer prints white</label><div class="field"><label for="pp-spot">Spot colour name</label><input id="pp-spot" value="${E(project.spotName)}" maxlength="41" ${project.whiteInk ? '' : 'disabled'}></div><div class="field"><label for="pp-choke">Pull white in (mm)</label><input id="pp-choke" type="number" min="0" max="0.5" step="0.05" value="${project.whiteChoke}" ${project.whiteInk ? '' : 'disabled'} title="Makes the white under the colours a little smaller, so no white rim shows if the inks land slightly apart. 0.1 mm is a good start."></div><p class="pp-note">${project.whiteInk ? (DM.autoWhite(project) ? 'White goes behind every decal. Set a decal to colour only on its Print tab. Shown hatched with White ink.' : 'On white paper, only decals set to white ink use it. Shown hatched with White ink.') : 'Without white ink, white parts of your decals print as the paper.'}</p></section>
       <section><h3>In the PDF</h3><label class="switch-row"><input id="pp-pdf-lines" type="checkbox" role="switch" ${cut.pdfLines ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>Cut lines around each decal</label>${
         cut.pdfLines
           ? `<div class="seg" role="group" aria-label="Cut lines">${seg('data-pp-lines', cut.pdfLineStyle, [
@@ -248,6 +264,7 @@ const PrintPage = (() => {
     const side = { check: checkSide, proof: proofSide, print: printSide, cut: cutSide }[step];
     root().innerHTML = `${stepsNav(list)}<main class="pp-main">${bar(titles[step as keyof typeof titles])}${step === 'share' ? share() : `<div class="pp-stage">${sheet(list)}</div>`}</main>${side ? side(list) : ''}`;
     drawCutLines();
+    drawWhite();
   }
 
   const fixIt = (
@@ -385,6 +402,8 @@ const PrintPage = (() => {
       }
       if (t.id === 'pp-white') mutate(() => (project.whiteInk = t.checked));
       if (t.id === 'pp-spot') mutate(() => (project.spotName = t.value));
+      if (t.id === 'pp-choke')
+        mutate(() => (project.whiteChoke = DM.number(t.value || 0, 0, 0.5, 'Pull white in')));
       if (t.id === 'pp-pdf-lines')
         mutate(() => (project.cut = { ...DM.cutSettings(project.cut), pdfLines: t.checked }));
       if (t.id === 'pp-offset')
@@ -446,6 +465,10 @@ const PrintPage = (() => {
     hide,
     isOpen,
     render,
+    /** The spacing checks are done with the real shapes now: show what is left. */
+    checked() {
+      if (isOpen() && !root().contains(document.activeElement?.closest('input,select') || null)) render();
+    },
     get step() {
       return step;
     }

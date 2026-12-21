@@ -187,7 +187,7 @@ var PathTools = ((DM: DMApi, getPaper: () => any, Edges, Clipper2) => {
     const scope = use();
     if (!eligible(i))
       throw Error(
-        'Use unlocked, filled native shapes or closed paths. Ungroup to select individual shapes; imported images, SVGs and text cannot be combined here.'
+        'Use unlocked, filled native shapes or closed paths. Ungroup to select individual shapes. Text and logos: choose Turn into shapes under “…” first.'
       );
     let p: any;
     const sw = DM.edge(i),

@@ -76,7 +76,7 @@ async function main() {
     await page.locator('#warp-apply').click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     let s = await item('stripe');
-    assert.equal(s.kind, 'image');
+    assert.equal(s.kind, 'svg', 'a vector decal stays vector');
     assert.deepEqual(s.warp, { type: 'bend', amount: 60 });
     assert.equal(s.warpSource!.kind, 'rect');
     assert.equal(s.rotation, 10, 'keeps its turn');
@@ -86,44 +86,46 @@ async function main() {
       [60, 43],
       'same middle'
     );
-    assert(s.pixelsW / s.w > 23, 'about 600 dpi');
     // The middle of the picture is red at the top; its ends are red lower down.
-    const rows = await page.evaluate(async src => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      const ctx = c.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      const top = (x: number) => {
-        const col = ctx.getImageData(x, 0, 1, c.height).data;
-        for (let y = 0; y < c.height; y++) if (col[y * 4 + 3] > 128) return y / c.height;
-        return 1;
-      };
-      // Seams: inside the band (columns across the middle), every pixel is solid red.
-      let seams = 0;
-      const bad: number[][] = [];
-      for (let x = Math.round(c.width * 0.3); x < c.width * 0.7; x += 3) {
-        const col = ctx.getImageData(x, 0, 1, c.height).data,
-          solid = [...Array(c.height).keys()].filter(y => col[y * 4 + 3] > 128);
-        for (let y = solid[0] + 2; y < solid[solid.length - 1] - 2; y++)
-          if (col[y * 4 + 3] < 250 || Math.abs(col[y * 4] - 0xd0) > 6) {
-            seams++;
-            if (seams < 8)
-              bad.push([x, y, solid[0], solid[solid.length - 1], ...col.slice(y * 4, y * 4 + 4)]);
-          }
-      }
-      return [
-        top(Math.round(c.width / 2)),
-        top(Math.round(c.width * 0.05)),
-        seams,
-        JSON.stringify(bad),
-        c.width,
-        c.height
-      ] as any[];
-    }, s.src);
+    const rows = await page.evaluate(
+      async src => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext('2d')!;
+        ctx.drawImage(img, 0, 0);
+        const top = (x: number) => {
+          const col = ctx.getImageData(x, 0, 1, c.height).data;
+          for (let y = 0; y < c.height; y++) if (col[y * 4 + 3] > 128) return y / c.height;
+          return 1;
+        };
+        // Seams: inside the band (columns across the middle), every pixel is solid red.
+        let seams = 0;
+        const bad: number[][] = [];
+        for (let x = Math.round(c.width * 0.3); x < c.width * 0.7; x += 3) {
+          const col = ctx.getImageData(x, 0, 1, c.height).data,
+            solid = [...Array(c.height).keys()].filter(y => col[y * 4 + 3] > 128);
+          for (let y = solid[0] + 2; y < solid[solid.length - 1] - 2; y++)
+            if (col[y * 4 + 3] < 250 || Math.abs(col[y * 4] - 0xd0) > 6) {
+              seams++;
+              if (seams < 8)
+                bad.push([x, y, solid[0], solid[solid.length - 1], ...col.slice(y * 4, y * 4 + 4)]);
+            }
+        }
+        return [
+          top(Math.round(c.width / 2)),
+          top(Math.round(c.width * 0.05)),
+          seams,
+          JSON.stringify(bad),
+          c.width,
+          c.height
+        ] as any[];
+      },
+      await page.evaluate(svg => Art.url(svg!.replace('<svg ', '<svg width="1500" ')), s.svg)
+    );
     assert(rows[0] < 0.05 && rows[1] > 0.4, 'arched: ' + rows);
     assert.equal(rows[2], 0, 'no seams inside the band ' + rows.slice(3));
 
@@ -147,7 +149,7 @@ async function main() {
       [60, 43]
     );
     await page.keyboard.press('Control+z');
-    assert.equal((await item('stripe')).kind, 'image', 'undo brings the warp back');
+    assert.equal((await item('stripe')).kind, 'svg', 'undo brings the warp back');
 
     // Perspective: the right end of the text narrower.
     await page.evaluate(() => Studio.select(['logo']));
@@ -160,6 +162,23 @@ async function main() {
     assert.deepEqual(l.warp, { type: 'taper', amount: 40, edge: 'right' });
     assert.equal(l.warpSource!.text, 'BONNET');
     await page.screenshot({ path: path.join(run, 'warped.png') });
+    assert.equal(l.kind, 'svg');
+    // A fade cannot be shapes: that one becomes a picture at 600 dpi.
+    await page.evaluate(() => {
+      const i = Studio.project.items.find(i => i.id === 'logo')!;
+      delete i.warpSource;
+      Object.assign(i, DM.item('rect', { id: 'logo', x: i.x, y: i.y, w: 40, h: 12, fill: '#d01020' }));
+      i.gradient = { type: 'linear', to: '#0020d0', toAlpha: 1, angle: 0, mid: 0.5 };
+      delete i.warp;
+      Studio.project.items = Studio.project.items.map(x => (x.id === 'logo' ? DM.validateItem(i) : x));
+      Studio.select(['logo']);
+    });
+    await page.locator('#ctx-bar [data-action="warp"]').click();
+    await page.locator('#warp-apply').click();
+    await page.locator('#dialog').waitFor({ state: 'hidden' });
+    const faded = await item('logo');
+    assert.equal(faded.kind, 'image');
+    assert(faded.pixelsW / faded.w > 23, 'about 600 dpi');
     // The white plate and the print file draw warped decals.
     assert.match(await page.evaluate(() => Art.sheet(Studio.project, 0)), /<image href="data:image\/png/);
     assert.deepEqual(errors, []);

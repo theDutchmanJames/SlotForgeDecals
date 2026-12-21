@@ -154,6 +154,8 @@ interface SheetProject {
   paper: string;
   whiteInk: boolean;
   spotName: string;
+  /** The white under the colours is this much smaller than the colours, 0–0.5 mm. */
+  whiteChoke: number;
   /** The PDF's colours: rgb, or cmyk converted with `profile` (an ICC file in the workspace's Profiles, '' = default). */
   pdfColour: 'rgb' | 'cmyk';
   profile: string;

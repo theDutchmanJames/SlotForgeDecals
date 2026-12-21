@@ -36,6 +36,65 @@ var ImagePrep = (() => {
       throw Error('Tolerance must be between 0 and 100.');
     return { crop, color, tolerance, removeBackground: raw?.removeBackground === true };
   }
+  /**
+   * The pixels on the artwork's edge are still mixed with the background that was taken away, which
+   * would show as a rim in its colour. Each gets the artwork's own colour back, and is see-through for
+   * as much as there was background in it. Up to four pixels deep, for soft edges.
+   */
+  function unmix(data: Uint8ClampedArray, w: number, h: number, back: number[]) {
+    const DEEP = 4,
+      depth = new Uint8Array(w * h),
+      from = data.slice();
+    let ring: number[] = [];
+    const around = (n: number, each: (m: number) => void) => {
+      const x = n % w,
+        y = (n - x) / w;
+      for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
+        for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++)
+          if (v * w + u !== n) each(v * w + u);
+    };
+    for (let n = 0; n < w * h; n++) {
+      if (!from[n * 4 + 3]) continue;
+      let beside = false;
+      around(n, m => (beside ||= !from[m * 4 + 3]));
+      if (beside) ((depth[n] = 1), ring.push(n));
+    }
+    const edge = [...ring];
+    for (let d = 2; d <= DEEP + 1; d++) {
+      const next: number[] = [];
+      for (const n of ring)
+        around(n, m => {
+          if (from[m * 4 + 3] && !depth[m]) ((depth[m] = d), next.push(m));
+        });
+      if (d <= DEEP) edge.push(...next);
+      ring = next;
+    }
+    const away = (n: number) =>
+      (from[n * 4] - back[0]) ** 2 + (from[n * 4 + 1] - back[1]) ** 2 + (from[n * 4 + 2] - back[2]) ** 2;
+    for (const n of edge) {
+      // Inwards for as long as the colour keeps moving away from the background: the artwork's own.
+      let own = n;
+      for (let step = 0; step < DEEP; step++) {
+        let best = own;
+        around(own, m => {
+          if (depth[m] > depth[own] && away(m) > away(best)) best = m;
+        });
+        if (Math.sqrt(away(best)) - Math.sqrt(away(own)) < 6) break;
+        own = best;
+      }
+      if (own === n) continue;
+      let along = 0,
+        off = 0;
+      for (let k = 0; k < 3; k++) along += (from[n * 4 + k] - back[k]) * (from[own * 4 + k] - back[k]);
+      const part = Math.min(1, Math.max(0, along / away(own)));
+      for (let k = 0; k < 3; k++)
+        off += (from[n * 4 + k] - back[k] - part * (from[own * 4 + k] - back[k])) ** 2;
+      // Not a mix of the two: a detail of the artwork itself.
+      if (off > 40 * 40) continue;
+      for (let k = 0; k < 3; k++) data[n * 4 + k] = from[own * 4 + k];
+      data[n * 4 + 3] = Math.round(from[n * 4 + 3] * part);
+    }
+  }
   function process(
     image: Pixels,
     raw: Record<string, any> = {}
@@ -105,6 +164,7 @@ var ImagePrep = (() => {
         if (n >= w) add(n - w);
         if (n < w * (h - 1)) add(n + w);
       }
+      if (removed) unmix(data, w, h, rgb);
     }
     let left = w,
       top = h,

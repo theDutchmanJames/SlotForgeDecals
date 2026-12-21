@@ -16,6 +16,7 @@ const LayoutTab = (() => {
     scope: LayoutScope;
     order: LayoutOrder;
     pairs: boolean;
+    byShape: boolean;
   } = {
     to: 'selection',
     axis: 'x',
@@ -26,7 +27,8 @@ const LayoutTab = (() => {
     gapY: null,
     scope: 'all',
     order: 'largest',
-    pairs: true
+    pairs: true,
+    byShape: false
   };
   let fillCache: { key: string; project: SheetProject | null; count: number } = {
       key: '',
@@ -38,6 +40,10 @@ const LayoutTab = (() => {
       project: SheetProject | null;
       result: ReturnType<typeof Layout.pack> | null;
       error: string;
+      /** What fitting by shape gained. */
+      note?: string;
+      /** The shapes are still being fitted. */
+      busy?: boolean;
     } = {
       key: '',
       project: null,
@@ -86,8 +92,12 @@ const LayoutTab = (() => {
     return `<svg viewBox="0 0 ${s.w} ${s.h}" width="${width}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="${s.w}" height="${s.h}" fill="#fff"/>${p.items
       .filter((i: { page: any }) => i.page === pageNo)
       .map((i: SheetItem) => {
-        const b = DM.bounds(i);
-        return `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="1" fill="${mark.has(i.id) ? '#e5484d' : colour}"/>`;
+        const b = DM.bounds(i),
+          fill = mark.has(i.id) ? '#e5484d' : colour,
+          shape = state.byShape && open() === 'pack' ? Cutlines.outlineNow(i, p) : null;
+        return shape?.length
+          ? `<path d="${Cutlines.pathData(shape)}" fill="${fill}"/>`
+          : `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="1" fill="${fill}"/>`;
       })
       .join('')}</svg>`;
   }
@@ -218,30 +228,66 @@ const LayoutTab = (() => {
       state.scope === 'selection' ? [...selected].sort() : []
     ]);
     if (packCache.key === key && packCache.project === project) return packCache;
+    const options = {
+      scope: state.scope as LayoutScope,
+      order: state.order as LayoutOrder,
+      pairs: state.pairs,
+      page,
+      ids: [...selected]
+    };
     try {
-      packCache = {
-        key,
-        project,
-        result: Layout.pack(project, {
-          scope: state.scope,
-          order: state.order,
-          pairs: state.pairs,
-          page,
-          ids: [...selected]
-        }),
-        error: ''
-      };
+      packCache = { key, project, result: Layout.pack(project, options), error: '' };
     } catch (e) {
       packCache = { key, project, result: null, error: (e as Error).message };
     }
+    if (state.byShape) fitShapes(packCache, options);
     return packCache;
   }
+  // Fitting by shape needs every decal's outline, which takes a moment the first time: the plan by
+  // boxes shows until then, and stays if the shapes would take more paper.
+  function fitShapes(plan: typeof packCache, options: NonNullable<Parameters<typeof Layout.pack>[1]>) {
+    const p = project,
+      boxes = plan.result,
+      low = (r: NonNullable<typeof boxes>) =>
+        Math.max(
+          0,
+          ...r.project.items
+            .filter(i => i.page === (options.scope === 'all' ? r.pages - 1 : options.page))
+            .map(i => DM.bounds(i).y + DM.bounds(i).h)
+        );
+    plan.busy = true;
+    Promise.all(p.items.map(async i => [i.id, await Cutlines.outline(i, p)] as const))
+      .then(list => {
+        const fitted = Layout.pack(p, { ...options, shapes: new Map(list.filter(([, r]) => r.length)) }),
+          saved = boxes ? low(boxes) - low(fitted) : 0;
+        if (boxes && (fitted.pages > boxes.pages || (fitted.pages === boxes.pages && saved < 0.5))) {
+          plan.note = 'fitting by shape saves no paper here';
+          return;
+        }
+        plan.result = fitted;
+        plan.error = '';
+        plan.note = !boxes
+          ? 'fits only by shape'
+          : fitted.pages < boxes.pages
+            ? `fitted by shape: ${fitted.pages} ${fitted.pages === 1 ? 'page' : 'pages'} instead of ${boxes.pages}`
+            : `fitted by shape: ${Math.round(saved)} mm of paper saved`;
+      })
+      .catch(e => {
+        if (plan.result) plan.note = 'arranged by size: ' + (e as Error).message;
+      })
+      .finally(() => {
+        plan.busy = false;
+        if (packCache !== plan) return;
+        builtKey = '';
+        render();
+      });
+  }
   function packBody() {
-    const { result, error } = packPreview(),
+    const { result, error, note, busy } = packPreview(),
       shownPage = state.scope === 'all' ? 0 : page;
     const after = result ? pageThumb(result.project, shownPage, 120, new Set(), '#e5484d') : '';
     const summary = result
-      ? `${result.moved} ${result.moved === 1 ? 'decal' : 'decals'} · ${state.scope === 'all' ? `${result.pages} ${result.pages === 1 ? 'page' : 'pages'} · ` : ''}${Math.round(Layout.freeShare(result.project, shownPage) * 100)}% of page ${shownPage + 1} stays free · nothing is resized`
+      ? `${result.moved} ${result.moved === 1 ? 'decal' : 'decals'} · ${state.scope === 'all' ? `${result.pages} ${result.pages === 1 ? 'page' : 'pages'} · ` : ''}${Math.round(Layout.freeShare(result.project, shownPage) * 100)}% of page ${shownPage + 1} stays free · nothing is resized${busy ? ' · fitting the shapes…' : note ? ' · ' + note : ''}`
       : error;
     return `<div class="field"><span class="lt-label">Arrange</span><div class="seg lt-seg" role="group" aria-label="Arrange which decals">${[
       ['page', 'This page'],
@@ -252,10 +298,11 @@ const LayoutTab = (() => {
       .join('')}</div></div>
       <div class="fields2"><div class="field"><label for="pack-order">Order</label><select id="pack-order"><option value="largest">Largest first</option><option value="layers">Layer order</option><option value="name">By name</option></select></div><div class="field"><span class="lt-label">Gap · margin</span><button class="lt-link" data-right-tab-go="sheet" title="Change them under Sheet & paper">${mm(project.gap)} · ${mm(project.margin)} mm</button></div></div>
       <label class="check"><input id="pack-pairs" type="checkbox" ${state.pairs ? 'checked' : ''}>Keep mirrored copies next to their original</label>
+      <label class="check" title="Round and slanted decals move closer together, each still the full gap apart"><input id="pack-shape" type="checkbox" ${state.byShape ? 'checked' : ''}>Fit by shape to save paper</label>
       <div class="lt-ba"><figure>${pageThumb(project, shownPage, 120)}<figcaption>Now</figcaption></figure>${icon('chev')}<figure id="pack-after">${after || '<div class="lt-none"></div>'}<figcaption>After${state.scope === 'all' && result ? ` · page 1 of ${result.pages}` : ''}</figcaption></figure></div>
       <p class="lt-sum ${result ? '' : 'warn'}" id="pack-summary">${E(summary)}</p>
       <p class="lt-note">Locked decals stay where they are.</p>
-      <div class="lt-line end"><button class="primary" id="pack-apply" ${result ? '' : 'disabled'}>${icon('arrange')}Arrange ${{ page: 'this page', all: 'all pages', selection: 'the selection' }[state.scope]}</button></div>`;
+      <div class="lt-line end"><button class="primary" id="pack-apply" ${result && !busy ? '' : 'disabled'}>${icon('arrange')}Arrange ${{ page: 'this page', all: 'all pages', selection: 'the selection' }[state.scope]}</button></div>`;
   }
   function render() {
     const el = host();
@@ -484,8 +531,10 @@ const LayoutTab = (() => {
     if (b.id === 'pack-apply')
       return act(() => {
         // Always arrange the sheet as it is now, never a preview kept from before.
-        packCache.key = '';
-        const { result, error } = packPreview();
+        // (By shape: the preview is the plan, and the button waits for it; it is dropped on any change.)
+        if (!state.byShape) packCache.key = '';
+        const { result, error, busy } = packPreview();
+        if (busy) throw Error('Still fitting the shapes. Try again in a moment.');
         if (!result) throw Error(error);
         mutate(() => {
           project = result.project;
@@ -512,7 +561,8 @@ const LayoutTab = (() => {
     if (!el || !el.contains(ev.target as PageElement)) return;
     if ((ev.target as PageElement).id === 'pack-order') state.order = (ev.target as PageElement).value;
     if ((ev.target as PageElement).id === 'pack-pairs') state.pairs = (ev.target as PageElement).checked;
-    if (['pack-order', 'pack-pairs'].includes((ev.target as PageElement).id)) {
+    if ((ev.target as PageElement).id === 'pack-shape') state.byShape = (ev.target as PageElement).checked;
+    if (['pack-order', 'pack-pairs', 'pack-shape'].includes((ev.target as PageElement).id)) {
       builtKey = '';
       render();
     }

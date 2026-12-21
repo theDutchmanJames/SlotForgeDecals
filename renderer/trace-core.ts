@@ -289,6 +289,59 @@ var DecalTrace = (Edges => {
       }
   }
 
+  /**
+   * How much of each pixel colour c covers, with what it runs on under the colours above it: all the way
+   * where they fill a hole in it completely, and a good pixel, with a smooth edge, elsewhere.
+   */
+  function under(cover: Float32Array[], c: number, above: number[], w: number, h: number): Float32Array {
+    const own = cover[c],
+      field = own.slice();
+    if (!above.length) return field;
+    const over = new Float32Array(w * h);
+    for (const o of above) for (let i = 0; i < over.length; i++) over[i] += cover[o][i];
+    // Holes: every connected part without this colour that the ones above cover.
+    const seen = new Uint8Array(w * h),
+      part: number[] = [];
+    for (let from = 0; from < over.length; from++) {
+      if (seen[from] || own[from] >= 0.5 || over[from] < 0.5) continue;
+      part.length = 0;
+      part.push(from);
+      seen[from] = 1;
+      let covered = true;
+      for (let n = 0; n < part.length; n++) {
+        const i = part[n],
+          x = i % w;
+        if (own[i] + over[i] < 0.9 || !x || x === w - 1 || i < w || i >= over.length - w) covered = false;
+        for (const m of [
+          x ? i - 1 : i,
+          x < w - 1 ? i + 1 : i,
+          i >= w ? i - w : i,
+          i < over.length - w ? i + w : i
+        ])
+          if (!seen[m] && own[m] < 0.5) ((seen[m] = 1), part.push(m));
+      }
+      if (covered) for (const i of part) field[i] = 1;
+    }
+    // Along an open edge: a wide average of the colour falls off evenly, so its edge is smooth.
+    const half = new Float32Array(w * h),
+      REACH = 2,
+      SIZE = 2 * REACH + 1;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let u = -REACH; u <= REACH; u++) sum += own[y * w + Math.min(w - 1, Math.max(0, x + u))];
+        half[y * w + x] = sum / SIZE;
+      }
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!over[i] || field[i] === 1) continue;
+        let sum = 0;
+        for (let v = -REACH; v <= REACH; v++) sum += half[Math.min(h - 1, Math.max(0, y + v)) * w + x];
+        field[i] = Math.min(1, own[i] + over[i] * Math.min(1, (2 * sum) / SIZE));
+      }
+    return field;
+  }
   function trace(image: Pixels, raw?: Record<string, any>) {
     const p = prepare(image, raw),
       { width: w, height: h } = p.image,
@@ -296,7 +349,9 @@ var DecalTrace = (Edges => {
       detail = p.settings.detail,
       // tolerance: how far a curve may be from the edge, in pixels; least: the smallest shape, in pixels.
       fine = { smooth: 0.6, balanced: 0.25, fine: 0.15 }[detail],
-      tolerance = noisy ? Math.max(fine, detail === 'fine' ? 0.25 : 0.35) : fine,
+      // (A drawing made large just to be traced says itself how closely to follow its edges.)
+      own = Number(raw?.tolerance),
+      tolerance = own > 0 && own <= 2 ? own : noisy ? Math.max(fine, detail === 'fine' ? 0.25 : 0.35) : fine,
       least = { smooth: 16, balanced: noisy ? 8 : 5, fine: 2 }[detail],
       reach = noisy ? 6 : 4;
     if (noisy) soften(cover, w, h, detail === 'fine' ? 1 : 2);
@@ -308,21 +363,8 @@ var DecalTrace = (Edges => {
       shapes: string[] = [];
     let colors = 0;
     order.forEach((c, rank) => {
-      // A colour runs on for a pixel under the ones drawn over it, so no gap shows between them.
-      const field = cover[c].slice(),
-        above = order.slice(rank + 1);
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          let over = 0;
-          for (const o of above) over += cover[o][i];
-          if (!over) continue;
-          let beside = 0;
-          for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
-            for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++)
-              beside = Math.max(beside, cover[c][v * w + u]);
-          if (beside > 0.02) field[i] = Math.min(1, field[i] + over);
-        }
+      // A colour runs on under the ones drawn over it, so no gap shows between them.
+      const field = under(cover, c, order.slice(rank + 1), w, h);
       const loops = Edges.contour(field, w, h, 0.5)
         .map(loop => ({ loop, area: Edges.area(loop), holes: [] as [number, number][][] }))
         .filter(l => Math.abs(l.area) >= least);

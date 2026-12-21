@@ -382,6 +382,7 @@ else {
         landscape,
         white = null,
         whitePages = [],
+        whiteShapes = null,
         cuts = null,
         cmyk = false,
         profile = '',
@@ -453,10 +454,11 @@ else {
           }
         };
         let bytes = await print(html);
-        if (white || cuts?.length)
+        if (white || whiteShapes || cuts?.length)
           bytes = await W.addInks(bytes, {
             white: white ? await print(white) : null,
             whitePages: Array.isArray(whitePages) ? whitePages.map(Boolean) : [],
+            whiteShapes,
             spotName,
             cuts
           });

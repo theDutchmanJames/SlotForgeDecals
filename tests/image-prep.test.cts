@@ -138,3 +138,34 @@ test('preparation metadata survives sharing and tracing, and restores at the cur
     /dimensions/
   );
 });
+test('a removed background leaves no rim: edge pixels get the colour of the artwork, partly see-through', () => {
+  // A red disc on white, its edge mixed with the white as any drawing program does.
+  const size = 60,
+    im = image(size, size, [255, 255, 255, 255]),
+    cover = (x: number, y: number) => Math.min(1, Math.max(0, 20.5 - Math.hypot(x + 0.5 - 30, y + 0.5 - 30)));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const c = cover(x, y);
+      set(im, x, y, [255 - 29 * c, 255 - 225 * c, 255 - 205 * c, 255]);
+    }
+  const out = P.process(im, { removeBackground: true, tolerance: 12 });
+  let worst = 0;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const [r, g, b, a] = pixel(out, x, y);
+      if (!a) continue;
+      // Seen on blue decal-covered bodywork: how much lighter than it should be.
+      const c = cover(x, y),
+        shown = g * (a / 255) + 0 * (1 - a / 255),
+        right = 30 * c;
+      worst = Math.max(worst, shown - right);
+      assert.ok(r > 215 && b < 70, `its own colour at ${x},${y}: ${[r, g, b, a]}`);
+    }
+  assert.ok(worst < 6, 'pale rim: ' + worst.toFixed(1));
+  // A thin line of its own along the edge is not mistaken for a mix.
+  const lined = image(20, 20, [255, 255, 255, 255]);
+  for (let y = 4; y < 16; y++)
+    for (let x = 4; x < 16; x++)
+      set(lined, x, y, x < 6 || y < 6 || x > 13 || y > 13 ? [150, 150, 150, 255] : [0, 0, 0, 255]);
+  assert.deepEqual(pixel(P.process(lined, { removeBackground: true }), 4, 10), [150, 150, 150, 255]);
+});

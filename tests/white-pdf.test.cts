@@ -88,7 +88,7 @@ test('cut lines are a CutContour spot line, in millimetres from the top left', a
       .map((r: any) => text(out.context.lookup(r)))
       .join('\n');
   assert.match(ops, /\/SFCut CS 1 SCN 0\.25 w/);
-  assert.match(ops, /28\.346 813\.543 m\n85\.039 813\.543 l\n85\.039 785\.197 l\nh S/);
+  assert.match(ops, /28\.346 813\.543 m\n85\.039 813\.543 l\n85\.039 785\.197 l\nh\nS/);
   assert.equal(res.lookup(PDFName.of('XObject'))?.lookup(PDFName.of('SFWhitePlate')), undefined);
 });
 
@@ -115,6 +115,6 @@ test('pages without white or cut lines are left as they are; bad input is refuse
         ]
       ]
     }),
-    /cut line/
+    /print shape/
   );
 });

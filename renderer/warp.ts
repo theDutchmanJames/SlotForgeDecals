@@ -1,6 +1,6 @@
 // Warping a decal: bending it along an arc (a stripe that follows a body line), narrowing one end
-// in perspective (a logo on a sloping bonnet), slanting it, or waving it. The warped decal is a
-// picture drawn from the original at print resolution; the original is kept in `warpSource`, so
+// in perspective (a logo on a sloping bonnet), slanting it, or waving it. The warped decal is vector
+// shapes, or for pictures and fades a picture at print resolution; the original is kept in `warpSource`, so
 // the warp can be adjusted or removed and the decal edited again. The window uses it as the global
 // Warp; the tests require the built warp.js.
 var Warp = ((DM: DMApi) => {
@@ -244,13 +244,13 @@ var Warp = ((DM: DMApi) => {
   }
 
   /**
-   * The warped decal: a picture (src, its pixel size) of the original warped with these settings,
+   * The warped decal: shapes (svg) or a picture (src, its pixel size) of the original warped with these settings,
    * in its place (same middle), with the original kept to adjust or remove the warp later.
    */
   function warped(
     original: SheetItem,
     s: WarpSettings,
-    picture: { src: string; pixelsW: number; pixelsH: number; w: number; h: number }
+    picture: { w: number; h: number } & ({ svg: string } | { src: string; pixelsW: number; pixelsH: number })
   ): SheetItem {
     const base = original.warpSource ? source(original) : original;
     const keep = DM.clone(base);
@@ -266,12 +266,12 @@ var Warp = ((DM: DMApi) => {
     });
     for (const key of ['carPositions', 'libraryId', 'referenceScale', 'cutMode', 'keepReadable'])
       delete keep[key];
-    const out = DM.item('image', {
+    const out = DM.item('svg' in picture ? 'svg' : 'image', {
       id: base.id,
       name: base.name,
-      src: picture.src,
-      pixelsW: picture.pixelsW,
-      pixelsH: picture.pixelsH,
+      ...('svg' in picture
+        ? { svg: picture.svg }
+        : { src: picture.src, pixelsW: picture.pixelsW, pixelsH: picture.pixelsH }),
       w: picture.w,
       h: picture.h,
       x: base.x + base.w / 2 - picture.w / 2,

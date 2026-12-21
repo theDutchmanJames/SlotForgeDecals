@@ -190,16 +190,24 @@ async function whiteMask(ctx: any, white: Uint8Array, n: number) {
 
 /**
  * Adds the spot colour layers to the colour PDF. `white`: the white-mode PDF (same pages and size),
- * `whitePages[n]`: whether page n has white; `cuts[n]`: page n's cut lines in mm (CutContour).
+ * `whitePages[n]`: whether page n has white; or `whiteShapes[n]`: page n's white in mm, the rings of one
+ * decal after another; `cuts[n]`: page n's cut lines in mm (CutContour).
  */
 async function addInks(
   colour: Uint8Array,
   {
     white = null,
     whitePages = [],
+    whiteShapes = null,
     spotName = 'RDG_WHITE',
     cuts = null
-  }: { white?: Uint8Array | null; whitePages?: boolean[]; spotName?: string; cuts?: Polygon[][] | null }
+  }: {
+    white?: Uint8Array | null;
+    whitePages?: boolean[];
+    whiteShapes?: Polygon[][][] | null;
+    spotName?: string;
+    cuts?: Polygon[][] | null;
+  }
 ): Promise<Uint8Array> {
   if (!SPOT.test(spotName)) throw Error('Invalid white spot name.');
   const doc = await PDFDocument.load(colour),
@@ -225,8 +233,9 @@ async function addInks(
     const page = pages[n],
       height = page.getHeight(),
       polys = (cuts?.[n] || []).filter(p => Array.isArray(p) && p.length >= 3),
-      hasWhite = !!white && !!whitePages[n];
-    if (!hasWhite && !polys.length) continue;
+      hasWhite = !!white && !!whitePages[n],
+      shapes = (whiteShapes?.[n] || []).filter(s => s.length);
+    if (!hasWhite && !shapes.length && !polys.length) continue;
     const res = page.node.Resources() || ctx.obj({});
     page.node.set(PDFName.of('Resources'), res);
     const dict = (key: string) => {
@@ -250,17 +259,26 @@ async function addInks(
         ops += `q /SFWhite cs 1 scn ${page.getWidth()} 0 0 ${height} 0 0 cm /SFWhiteMask Do Q\n`;
       }
     }
+    /** A closed line in PDF points, from millimetres with the page's top left as 0. */
+    const ring = (points: Polygon) => {
+      for (const p of points)
+        if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) throw Error('Invalid print shape.');
+      return (
+        points
+          .map((p, i) => `${(p.x * PT).toFixed(3)} ${(height - p.y * PT).toFixed(3)} ${i ? 'l' : 'm'}`)
+          .join('\n') + '\nh\n'
+      );
+    };
+    if (shapes.length) {
+      dict('ColorSpace').set(PDFName.of('SFWhite'), whiteSep);
+      ops += '/SFWhite cs 1 scn\n';
+      // Each decal on its own, its holes left out.
+      for (const rings of shapes) ops += rings.map(ring).join('') + 'f*\n';
+    }
     if (polys.length) {
       dict('ColorSpace').set(PDFName.of('SFCut'), cutSep);
       ops += '/SFCut CS 1 SCN 0.25 w 1 j 1 J\n';
-      for (const poly of polys) {
-        for (const p of poly)
-          if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) throw Error('Invalid cut line.');
-        ops +=
-          poly
-            .map((p, i) => `${(p.x * PT).toFixed(3)} ${(height - p.y * PT).toFixed(3)} ${i ? 'l' : 'm'}`)
-            .join('\n') + '\nh S\n';
-      }
+      for (const poly of polys) ops += ring(poly) + 'S\n';
     }
     page.node.addContentStream(ctx.register(ctx.flateStream(ops + 'Q\n')));
   }

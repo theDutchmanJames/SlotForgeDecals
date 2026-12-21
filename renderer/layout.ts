@@ -208,6 +208,8 @@ var Layout = ((DM: DMApi) => {
       page?: number;
       ids?: Ids;
       pairs?: boolean;
+      /** Each decal's outline on the sheet, by id: they are fitted by shape instead of by box. */
+      shapes?: Map<string, { x: number; y: number }[][]>;
     } = {}
   ): { project: SheetProject; moved: number; pages: number } {
     const scope = options.scope || 'all',
@@ -241,15 +243,68 @@ var Layout = ((DM: DMApi) => {
           sensitivity: 'base'
         })
       );
+    let paired = false;
     if (options.pairs) {
       // A mirrored copy ("Name (mirrored)") follows its original directly.
       const copies = movable.filter(i => / \(mirrored\)$/.test(i.name || ''));
       for (const c of copies) {
         const original = movable.find(i => i !== c && i.name === c.name.replace(/ \(mirrored\)$/, ''));
         if (!original) continue;
+        paired = true;
         movable.splice(movable.indexOf(c), 1);
         movable.splice(movable.indexOf(original) + 1, 0, c);
       }
+    }
+    if (options.shapes) {
+      const on = scope === 'all' ? Array.from({ length: 50 }, (_, n) => n) : [current],
+        orders = [movable];
+      if (order === 'largest' && !paired) {
+        // Which order packs best depends on the shapes: try a few and keep the one that uses least.
+        const by = (size: (b: Box) => number) =>
+          [...movable].sort(
+            (a, b) => size(DM.bounds(b)) - size(DM.bounds(a)) || index.get(a)! - index.get(b)!
+          );
+        orders.push(
+          by(b => Math.round(b.h)),
+          by(b => Math.round(b.w)),
+          by(b => Math.round((b.w * b.h) / 50))
+        );
+      }
+      let best: { project: SheetProject; pages: number; low: number } | null = null,
+        failed: unknown = null;
+      const tried = new Set<string>(),
+        until = Date.now() + 1500;
+      for (const list of orders) {
+        const names = list.map(i => i.id).join();
+        if (tried.has(names) || (best && Date.now() > until)) continue;
+        tried.add(names);
+        const copy = DM.clone(out),
+          items = new Map(copy.items.map(i => [i.id, i]));
+        try {
+          nest(
+            copy,
+            list.map(i => items.get(i.id)!),
+            on,
+            options.shapes
+          );
+        } catch (e) {
+          failed ??= e;
+          continue;
+        }
+        const last = scope === 'all' ? Math.max(0, ...copy.items.map(i => i.page)) : current,
+          low = Math.max(
+            0,
+            ...copy.items
+              .filter(i => i.page === last)
+              .map(DM.bounds)
+              .map(b => b.y + b.h)
+          );
+        if (scope === 'all') copy.pages = last + 1;
+        if (!best || copy.pages < best.pages || (copy.pages === best.pages && low < best.low - 0.01))
+          best = { project: copy, pages: copy.pages, low };
+      }
+      if (!best) throw failed;
+      return { project: best.project, moved: movable.length, pages: best.pages };
     }
     // Each page keeps its obstacles and its sorted candidate edges, updated as decals land, so a
     // placement only looks at the obstacles in its own row. Same positions as trying every
@@ -323,6 +378,171 @@ var Layout = ((DM: DMApi) => {
     // Arranging everything drops pages left empty at the end.
     if (scope === 'all') out.pages = Math.max(1, ...out.items.map(i => i.page + 1));
     return { project: out, moved: movable.length, pages: out.pages };
+  }
+  /**
+   * Puts the decals on the pages by their real shapes: each in the first place from the top left where
+   * it keeps the gap to every other shape. The page is a fine grid (4 cells per mm). A shape's cells
+   * are the ones it touches, a placed shape's the ones within the gap of it, so the gap is never less
+   * than asked, and at most about half a millimetre more.
+   */
+  function nest(
+    p: SheetProject,
+    movable: SheetItem[],
+    pages: number[],
+    shapes: Map<string, { x: number; y: number }[][]>
+  ) {
+    const K = 4,
+      s = DM.size(p),
+      m = p.margin,
+      cols = Math.floor((s.w - 2 * m) * K + 1e-6),
+      rows = Math.floor((s.h - 2 * m) * K + 1e-6),
+      words = (cols >> 5) + 2,
+      sheets = new Map<number, Uint32Array>();
+    type Mask = { w: number; h: number; words: number; bits: Uint32Array };
+    const box = (i: SheetItem) => {
+      const b = DM.bounds(i);
+      return [
+        [
+          { x: b.x, y: b.y },
+          { x: b.x + b.w, y: b.y },
+          { x: b.x + b.w, y: b.y + b.h },
+          { x: b.x, y: b.y + b.h }
+        ]
+      ];
+    };
+    /** The cells within `reach` mm of the shape, the grid's corner at (left, top). */
+    const mask = (
+      rings: { x: number; y: number }[][],
+      left: number,
+      top: number,
+      w: number,
+      h: number,
+      reach: number
+    ): Mask => {
+      const across = (w >> 5) + 1,
+        bits = new Uint32Array(across * h),
+        // A cell counts when its middle is this near: then every part of the shape is in a cell.
+        near = reach + Math.SQRT1_2 / K,
+        fill = (y: number, from: number, to: number) => {
+          for (let x = Math.max(0, Math.ceil(from)); x <= Math.min(w - 1, Math.floor(to)); x++)
+            bits[y * across + (x >> 5)] |= 1 << (x & 31);
+        };
+      for (let y = 0; y < h; y++) {
+        const at = top + (y + 0.5) / K;
+        // Inside: between the crossings of this row (the outlines do not overlap each other).
+        const cross: number[] = [];
+        for (const ring of rings)
+          for (let n = 0; n < ring.length; n++) {
+            const a = ring[n],
+              b = ring[(n + 1) % ring.length];
+            if (a.y > at !== b.y > at) cross.push(a.x + ((at - a.y) / (b.y - a.y)) * (b.x - a.x));
+          }
+        cross.sort((a, b) => a - b);
+        for (let n = 0; n + 1 < cross.length; n += 2)
+          fill(y, (cross[n] - left) * K - 0.5, (cross[n + 1] - left) * K - 0.5);
+      }
+      // And near the outline: round every point of it, close enough together to leave nothing out.
+      const step = 0.5 / K,
+        round = near + step / 2;
+      for (const ring of rings)
+        for (let n = 0; n < ring.length; n++) {
+          const a = ring[n],
+            b = ring[(n + 1) % ring.length],
+            parts = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+          for (let k = 0; k < parts; k++) {
+            const cx = a.x + ((b.x - a.x) * k) / parts,
+              cy = a.y + ((b.y - a.y) * k) / parts;
+            for (
+              let y = Math.max(0, Math.ceil((cy - round - top) * K - 0.5));
+              y <= Math.min(h - 1, Math.floor((cy + round - top) * K - 0.5));
+              y++
+            ) {
+              const dy = top + (y + 0.5) / K - cy,
+                half = Math.sqrt(Math.max(0, round * round - dy * dy));
+              fill(y, (cx - half - left) * K - 0.5, (cx + half - left) * K - 0.5);
+            }
+          }
+        }
+      return { w, h, words: across, bits };
+    };
+    const sheet = (n: number) => {
+      if (!sheets.has(n)) sheets.set(n, new Uint32Array(words * rows));
+      return sheets.get(n)!;
+    };
+    /** Marks the cells within the gap of a shape as taken. */
+    const take = (page: number, rings: { x: number; y: number }[][]) => {
+      const on = sheet(page),
+        area = mask(rings, m, m, cols, rows, p.gap);
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < area.words; x++) on[y * words + x] |= area.bits[y * area.words + x];
+    };
+    const moving = new Set(movable);
+    for (const i of p.items) if (!moving.has(i)) take(i.page, shapes.get(i.id) || box(i));
+    const same = new Map<string, { page: number; row: number }>();
+    for (const i of movable) {
+      const b = DM.bounds(i),
+        rings = shapes.get(i.id) || box(i),
+        w = Math.ceil(b.w * K - 1e-6) || 1,
+        h = Math.ceil(b.h * K - 1e-6) || 1;
+      if (w > cols || h > rows)
+        throw Error(`“${i.name}” is larger than the printable area. Resize it first.`);
+      const own = mask(rings, b.x, b.y, w, h, 0),
+        free = (on: Uint32Array, x: number, y: number) => {
+          const shift = x & 31,
+            first = x >> 5;
+          for (let r = 0; r < h; r++)
+            for (let c = 0; c < own.words; c++) {
+              const bits = own.bits[r * own.words + c];
+              if (!bits) continue;
+              const n = (y + r) * words + first + c;
+              if (on[n] & (bits << shift)) return false;
+              if (shift && on[n + 1] & (bits >>> (32 - shift))) return false;
+            }
+          return true;
+        };
+      // The same decal again cannot fit anywhere before the last one's row.
+      const key = `${w},${h},${own.bits.join()}`,
+        start = same.get(key);
+      let spot: { page: number; x: number; y: number } | null = null;
+      for (const page of pages) {
+        if (start && page < start.page) continue;
+        const on = sheet(page);
+        // Every millimetre first, then up and to the left for as far as it goes.
+        for (
+          let y = start && page === start.page ? start.row : 0;
+          y <= rows - h && !spot;
+          y += y + K > rows - h && y < rows - h ? rows - h - y : K
+        )
+          for (let x = 0; x <= cols - w; x += x + K > cols - w && x < cols - w ? cols - w - x : K)
+            if (free(on, x, y)) {
+              let ux = x,
+                uy = y;
+              for (let k = 1; k < K; k++) {
+                if (uy > 0 && free(on, ux, uy - 1)) uy--;
+                if (ux > 0 && free(on, ux - 1, uy)) ux--;
+              }
+              spot = { page, x: ux, y: uy };
+              same.set(key, { page, row: y });
+              break;
+            }
+        if (spot) break;
+      }
+      if (!spot)
+        throw Error(
+          pages.length > 1
+            ? 'These decals need more than 50 pages.'
+            : 'Not everything fits on this page. Choose All pages, or make room first.'
+        );
+      const dx = m + spot.x / K - b.x,
+        dy = m + spot.y / K - b.y;
+      i.x += dx;
+      i.y += dy;
+      i.page = spot.page;
+      take(
+        spot.page,
+        rings.map(ring => ring.map(q => ({ x: q.x + dx, y: q.y + dy })))
+      );
+    }
   }
   // How much of a page's printable area is still free, from 0 to 1.
   function freeShare(p: SheetProject, page: number): number {

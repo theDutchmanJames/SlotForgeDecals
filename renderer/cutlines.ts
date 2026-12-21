@@ -95,10 +95,9 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
       ].map(([x, y]) => ({ x: cx + x * c - y * s, y: cy + x * s + y * c }))
     ];
   }
-  // Browser only: rasterise one decal (fonts and images included) to an alpha mask.
-  async function shape(i: SheetItem, p: SheetProject, offset: number, pxPerMm: number): Promise<Polygon[]> {
+  // Browser only: draws one decal (fonts and images included) and says how opaque each pixel is.
+  async function draw(i: SheetItem, p: SheetProject, pad: number, pxPerMm: number, mode: 'all' | 'white') {
     const b = DM.bounds(i),
-      pad = offset + BRIDGE_MM + 0.5,
       vx = b.x - pad,
       vy = b.y - pad,
       vw = b.w + 2 * pad,
@@ -110,7 +109,7 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
     const fonts = DM.fontsFor([i], p.fonts)
       .map(f => `@font-face{font-family:'${f.family}';src:url('${f.data}');}`)
       .join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="none"><style>${fonts}</style>${Art.solidElement(i, 'cut', 'all')}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="none"><style>${fonts}</style>${Art.solidElement(i, 'cut', mode)}</svg>`;
     const img = new Image();
     img.src = Art.url(svg);
     await img.decode();
@@ -123,6 +122,17 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
       alpha = new Uint8Array(w * h);
     for (let n = 0; n < w * h; n++) alpha[n] = rgba[n * 4 + 3];
     canvas.width = canvas.height = 1;
+    return { alpha, w, h, k, x: vx, y: vy };
+  }
+  // The decal's cut line, from its drawing.
+  async function shape(
+    i: SheetItem,
+    p: SheetProject,
+    offset: number,
+    pxPerMm: number,
+    bridge = BRIDGE_MM
+  ): Promise<Polygon[]> {
+    const { alpha, w, h, k, x: vx, y: vy } = await draw(i, p, offset + BRIDGE_MM + 0.5, pxPerMm, 'all');
     // Traced in the pixel worker when there is one (a large decal took up to half a second here).
     const done =
       typeof PixelWork === 'undefined'
@@ -135,9 +145,109 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
             k,
             x: vx,
             y: vy,
-            offset
+            offset,
+            bridge
           }).catch(() => null);
-    return done || contourFromAlpha(alpha, w, h, k, vx, vy, offset);
+    return done || contourFromAlpha(alpha, w, h, k, vx, vy, offset, bridge);
+  }
+  /**
+   * The decal's real outline (no offset; gaps between letters are not bridged, holes are filled). For
+   * a decal that is cut as a rectangle, that is its rectangle.
+   */
+  function outline(i: SheetItem, p: SheetProject): Promise<Polygon[]> {
+    if (DM.cutMode(i, p) === 'rect') return Promise.resolve(rectangle(i, 0));
+    const key = 'outline|' + signature(i, p, 0, 8);
+    let shapes = cache.get(key);
+    if (!shapes) {
+      // To place decals by, a twentieth of a millimetre is exact enough, and much quicker.
+      shapes = shape({ ...i, x: 0, y: 0 }, p, 0, 8, 0).then(found =>
+        Clipper2.simplifyPathsD(found, 0.05, true)
+      );
+      if (cache.size > 400) cache.delete(cache.keys().next().value!);
+      cache.set(key, shapes);
+      shapes.then(
+        found => {
+          if (known.size > 400) known.delete(known.keys().next().value!);
+          known.set(key, found);
+          clearTimeout(telling);
+          telling = window.setTimeout(() => api.changed?.(), 60);
+        },
+        () => cache.delete(key)
+      );
+    }
+    return shapes.then(found => shift(found, i.x, i.y));
+  }
+  /** The decal's outline if it has been made already, or null. */
+  const outlineNow = (i: SheetItem, p: SheetProject): Polygon[] | null => {
+    const found = known.get('outline|' + signature(i, p, 0, 8));
+    return found ? shift(found, i.x, i.y) : null;
+  };
+  const known = new Map<string, Polygon[]>(),
+    distances = new Map<string, boolean>();
+  let telling = 0;
+  /**
+   * Where a decal's white ink goes, `inwards` mm smaller all round (holes that much larger). White that
+   * is printed on its own, not under a colour, keeps its size.
+   */
+  function whiteOf(i: SheetItem, p: SheetProject, inwards: number): Promise<Polygon[]> {
+    const key = `white|${inwards}|` + signature(i, p, 0, 24);
+    let white = cache.get(key);
+    if (!white) {
+      white = makeWhite({ ...i, x: 0, y: 0 }, p, inwards);
+      if (cache.size > 400) cache.delete(cache.keys().next().value!);
+      cache.set(key, white);
+      white.catch(() => cache.delete(key));
+    }
+    return white.then(found => shift(found, i.x, i.y));
+  }
+  async function makeWhite(i: SheetItem, p: SheetProject, inwards: number): Promise<Polygon[]> {
+    const alone = (x: SheetItem): boolean => x.ink === 'white-only' || !!x.children?.some(alone),
+      { alpha, w, h, k, x, y } = await draw(i, p, 0.5, 24, 'white'),
+      { inflatePathsD, simplifyPathsD, booleanOpD, areaD, JoinType, EndType, ClipType, FillRule } = Clipper2,
+      rings = Edges.contour(alpha, w, h, 127.5)
+        .filter(l => Math.abs(Edges.area(l)) >= 0.5)
+        .map(l => l.map(([u, v]) => ({ x: u / k, y: v / k })));
+    // Even-odd gives shapes a positive area and holes a negative one, whichever way they ran.
+    let white: Polygon[] = simplifyPathsD(
+      booleanOpD(ClipType.Union, rings, null, FillRule.EvenOdd, 4),
+      ROUND / 2,
+      true
+    );
+    if (inwards > 0 && !alone(i))
+      white = inflatePathsD(white, -inwards, JoinType.Round, EndType.Polygon, 2, 4, ROUND);
+    return white
+      .filter(r => r.length > 2 && Math.abs(areaD(r)) > 1e-4)
+      .map(r => r.map(q => ({ x: x + q.x, y: y + q.y })));
+  }
+  /**
+   * Are two decals at least `gap` mm apart by their real shapes? null while their outlines are being
+   * made; Cutlines.changed is called when there are new ones.
+   */
+  function apart(a: SheetItem, b: SheetItem, gap: number, p: SheetProject): boolean | null {
+    const find = (i: SheetItem): [string, Polygon[] | undefined] => {
+      if (DM.cutMode(i, p) === 'rect')
+        return [JSON.stringify(rectangle({ ...i, x: 0, y: 0 }, 0)), rectangle({ ...i, x: 0, y: 0 }, 0)];
+      const key = 'outline|' + signature(i, p, 0, 8);
+      if (!known.has(key)) outline(i, p).catch(() => {});
+      return [key, known.get(key)];
+    };
+    const [ka, one] = find(a),
+      [kb, two] = find(b);
+    if (!one || !two) return null;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      key = [ka, kb, dx.toFixed(3), dy.toFixed(3), gap].join('|');
+    let far = distances.get(key);
+    if (far === undefined) {
+      const { inflatePathsD, booleanOpD, JoinType, EndType, ClipType, FillRule } = Clipper2,
+        // A hair less, so decals placed at exactly the gap are not too close.
+        around =
+          gap > 0.03 ? inflatePathsD(one, gap - 0.03, JoinType.Round, EndType.Polygon, 2, 4, 0.01) : one;
+      far = !booleanOpD(ClipType.Intersection, around, shift(two, dx, dy), FillRule.NonZero, 4).length;
+      if (distances.size > 3000) distances.clear();
+      distances.set(key, far);
+    }
+    return far;
   }
   // Cache by decal content and rotation, not position: moving a decal reuses its traced
   // contour. Large image/font strings are shortened in the key.
@@ -201,7 +311,13 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
           'M ' + poly.map(pt => `${Number(pt.x.toFixed(3))} ${Number(pt.y.toFixed(3))}`).join(' L ') + ' Z'
       )
       .join(' ');
-  return {
+  const api = {
+    /** Called when new outlines are ready (see apart). */
+    changed: null as (() => void) | null,
+    outline,
+    outlineNow,
+    apart,
+    whiteOf,
     BRIDGE_MM,
     contourFromAlpha,
     rectangle,
@@ -209,6 +325,7 @@ var Cutlines = ((DM: DMApi, Edges, Clipper2) => {
     forPage,
     pathData
   };
+  return api;
 })(
   typeof module === 'object' ? require('./model.js') : DM,
   typeof module === 'object' ? (require('./edges.js') as typeof Edges) : Edges,

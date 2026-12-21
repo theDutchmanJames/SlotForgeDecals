@@ -332,7 +332,7 @@ Help.configure({
   done: () => [
     project.items.length > 0,
     project.items.some(i => Object.keys(i.carPositions || {}).length > 0),
-    project.items.length > 0 && DM.warnings(project).length === 0,
+    project.items.length > 0 && sheetWarnings().length === 0,
     !!settings.helpDone?.proof,
     !!settings.helpDone?.pdf
   ]
@@ -608,9 +608,18 @@ function render() {
   selectionStatus();
   renderPages();
 }
+// The print checks, with the room between decals measured between their real shapes: two round decals
+// may have overlapping boxes and still be far enough apart to cut.
+const sheetWarnings = () =>
+  DM.warnings(project, (a, b) => Cutlines.apart(a, b, project.gap, project) === true);
+Cutlines.changed = () => {
+  if (!ready) return;
+  renderChecks();
+  PrintPage.checked();
+};
 // Print notes: the status bar says how many, the Export menu lists them.
 function renderChecks() {
-  const warnings = DM.warnings(project),
+  const warnings = sheetWarnings(),
     n = warnings.length,
     empty = !project.items.length;
   $('#checks').classList.toggle('warn', !!n);
@@ -704,7 +713,7 @@ function contextActions(list: SheetItem[]) {
   }
   if (one) {
     const i = one;
-    if (i.kind === 'svg')
+    if (i.kind === 'svg' && !i.warpSource)
       bar.push(['edit-vector', 'path', 'Edit vector', 'Edit the shapes and colours inside']);
     else if (i.kind === 'path') bar.push(['edit-path', 'path', 'Edit points', 'Move points and curves']);
     else if (
@@ -740,6 +749,13 @@ function contextActions(list: SheetItem[]) {
       more.push(['artwork-outline', 'outline', i.artOutline ? 'Adjust outline…' : 'Silhouette outline…']);
     if (i.artOutline) more.push(['remove-outline', 'x', 'Remove outline']);
     if (i.warp) more.push(['remove-warp', 'undo', 'Remove warp']);
+    if (['text', 'svg'].includes(i.kind) && ToShapes.flat(i))
+      more.push([
+        'to-shapes',
+        'path',
+        'Turn into shapes',
+        'Make this text or logo into shapes you can edit point by point and merge or cut'
+      ]);
     if (i.kind === 'image' && !i.keepReadable && !i.warpSource)
       more.push([
         'keep-parts',
@@ -1898,10 +1914,19 @@ async function printInks(p: SheetProject, proof = false) {
           : '';
       }
     }
-  const white = !proof && p.whiteInk && p.items.some(DM.hasWhite);
+  const white = !proof && p.whiteInk && p.items.some(DM.hasWhite),
+    // White pulled in from the edge is worked out here, decal by decal; otherwise it is the drawing's own.
+    whiteShapes: { x: number; y: number }[][][][] = [];
+  if (white && p.whiteChoke > 0)
+    for (let n = 0; n < p.pages; n++) {
+      whiteShapes[n] = [];
+      for (const i of p.items)
+        if (i.page === n && DM.hasWhite(i)) whiteShapes[n].push(await Cutlines.whiteOf(i, p, p.whiteChoke));
+    }
   return {
     html: Art.printHTML(p, proof, undefined, extras),
-    white: white ? Art.printHTML(p, false, undefined, [], true) : null,
+    white: white && !whiteShapes.length ? Art.printHTML(p, false, undefined, [], true) : null,
+    whiteShapes: whiteShapes.length ? whiteShapes : null,
     whitePages: white ? Art.whitePages(p) : [],
     cuts: lines && cut.pdfLineStyle === 'contour' ? cuts : null,
     cmyk: !proof && p.pdfColour === 'cmyk',
@@ -2644,6 +2669,23 @@ function removeWarp() {
   });
   toast('Warp removed; the original decal is back.', false, { undo: true });
 }
+async function toShapes() {
+  const i = current();
+  if (!i || !['text', 'svg'].includes(i.kind)) throw Error('Select a text or a logo to turn into shapes.');
+  const was = JSON.stringify(i),
+    shapes = await ToShapes.convert(DM.clone(i)),
+    n = project.items.findIndex(x => x.id === i.id);
+  if (n < 0 || JSON.stringify(project.items[n]) !== was)
+    throw Error('The decal changed meanwhile. Try again.');
+  mutate(() => {
+    project.items[n] = shapes;
+  });
+  toast(
+    `Turned into shapes: edit its points, or merge and cut it.${i.kind === 'text' ? ' The words can no longer be typed.' : ''}`,
+    false,
+    { undo: true }
+  );
+}
 function removeOutline() {
   const i = current();
   if (!i?.artOutline) throw Error('Select outlined artwork.');
@@ -2662,6 +2704,7 @@ async function mirrorBakes(ids: string[], axis: LayoutAxis = 'x') {
 }
 const actions = {
   'draw-path': async () => (await PathTools.ready(), startPathTool()),
+  'to-shapes': toShapes,
   'edit-path': async () => (await PathTools.ready(), startPathTool(current())),
   'combine-shapes': async () => (await PathTools.ready(), startCombineTool()),
   slice: () => sliceDialog(),
@@ -3089,6 +3132,12 @@ const Finder = (() => {
     ['shapes', 'Shapes & patterns', 'Tool · S', 'rectangle circle stripe checkerboard pattern'],
     ['draw-path', 'Path tool', 'Tool · P', 'pen draw bezier curve freehand'],
     ['combine-shapes', 'Merge & cut shapes', 'Tool · M', 'combine boolean subtract union'],
+    [
+      'to-shapes',
+      'Turn into shapes',
+      'Selection · text and logos',
+      'convert outline curves text logo vector path'
+    ],
     ['slice', 'Print part of a page', 'Pages · save or print a rectangle of the page', 'slice crop region'],
     ['arrange', 'Auto-arrange', 'Layout tab · pack every decal on a page', 'layout pack tidy arrange'],
     ['arrange-selection', 'Align', 'Selection · Layout tab', 'align distribute space arrange line up'],

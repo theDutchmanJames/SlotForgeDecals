@@ -90,7 +90,7 @@ const ColourKit = (() => {
     const counts = new Map<string, number>(),
       add = (c: string | null) => c && counts.set(c, (counts.get(c) || 0) + 1);
     const visit = (i: SheetItem) => {
-      if (i.kind === 'svg') {
+      if (i.kind === 'svg' && !i.warpSource) {
         const svg = String(i.svg || '');
         for (const m of svg.match(SVG_COLOUR) || []) add(toHex(m));
         for (const m of svg.matchAll(NAMED_COLOUR)) add(NAMED[m[2].toLowerCase()]);
@@ -112,7 +112,7 @@ const ColourKit = (() => {
   /** map: old hex colour → new hex colour. */
   function recolour(item: SheetItem, map: Record<string, string>): SheetItem {
     const swap = (c: string) => map[c] || null;
-    if (item.kind === 'svg') {
+    if (item.kind === 'svg' && !item.warpSource) {
       let svg = String(item.svg);
       const defaultBlack = swap('#000000') && usesDefaultBlack(svg);
       svg = svg.replace(SVG_COLOUR, m => swap(toHex(m)!) || m);

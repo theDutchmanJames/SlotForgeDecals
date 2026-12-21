@@ -1,5 +1,6 @@
 // The Warp dialog (Decal tab → Tools → Warp): bend, perspective, slant or wave a decal with a live
-// preview. Applying draws the warped decal at print resolution (warp.ts keeps the original).
+// preview. Applying makes it vector shapes again, or a
+// picture at print resolution when it has pictures or fades (warp.ts keeps the original).
 var WarpUI = {
   open(item: SheetItem, onApply: (warped: SheetItem) => void) {
     'use strict';
@@ -16,7 +17,7 @@ var WarpUI = {
     showDialog(
       item.warp ? 'Adjust warp' : 'Warp decal',
       'Bend, narrow, slant or wave this decal. The original is kept, so the warp can be changed or removed later.',
-      `<div class="warp-layout"><div class="warp-stage"><canvas id="warp-preview" aria-label="Warped decal preview"></canvas></div><div class="warp-controls"><div class="seg warp-types" role="group" aria-label="Warp">${Warp.TYPES.map(t => `<button data-warp-type="${t}">${LABELS[t][0]}</button>`).join('')}</div><p class="hint" id="warp-about"></p><div class="field"><label for="warp-amount">Amount</label><div class="opacity-control"><input id="warp-amount" type="range" step="1"><div class="unit-input"><input id="warp-amount-n" type="number" step="1"><span>%</span></div></div></div><div class="field" id="warp-edge-field"><label>Narrower end</label><div class="seg" role="group" aria-label="Narrower end">${Warp.EDGES.map(e => `<button data-warp-edge="${e}">${e[0].toUpperCase() + e.slice(1)}</button>`).join('')}</div></div><div class="field" id="warp-waves-field"><label for="warp-waves">Waves</label><input id="warp-waves" type="number" min=".5" max="4" step=".5"></div><p class="hint" id="warp-size" role="status"></p><p class="hint">The warped decal prints as a sharp 600 dpi picture. Its colours and text are changed on the original: remove the warp, edit, and warp again.</p></div></div>`,
+      `<div class="warp-layout"><div class="warp-stage"><canvas id="warp-preview" aria-label="Warped decal preview"></canvas></div><div class="warp-controls"><div class="seg warp-types" role="group" aria-label="Warp">${Warp.TYPES.map(t => `<button data-warp-type="${t}">${LABELS[t][0]}</button>`).join('')}</div><p class="hint" id="warp-about"></p><div class="field"><label for="warp-amount">Amount</label><div class="opacity-control"><input id="warp-amount" type="range" step="1"><div class="unit-input"><input id="warp-amount-n" type="number" step="1"><span>%</span></div></div></div><div class="field" id="warp-edge-field"><label>Narrower end</label><div class="seg" role="group" aria-label="Narrower end">${Warp.EDGES.map(e => `<button data-warp-edge="${e}">${e[0].toUpperCase() + e.slice(1)}</button>`).join('')}</div></div><div class="field" id="warp-waves-field"><label for="warp-waves">Waves</label><input id="warp-waves" type="number" min=".5" max="4" step=".5"></div><p class="hint" id="warp-size" role="status"></p><p class="hint">${ToShapes.flat(original) ? 'The warped decal stays vector: sharp at any size.' : 'With pictures or fades in it, the warped decal prints as a sharp 600 dpi picture.'} Its colours and text are changed on the original: remove the warp, edit, and warp again.</p></div></div>`,
       '<button data-action="close">Cancel</button><button id="warp-apply" class="primary">Apply warp</button>',
       true
     );
@@ -122,9 +123,20 @@ var WarpUI = {
       await new Promise(requestAnimationFrame);
       try {
         await loaded;
-        const m = Warp.mesh(s, original.w, original.h),
-          // 600 dpi, lowered for large decals so the picture stays within 6000 pixels.
-          k = Math.min(600 / 25.4, 6000 / Math.max(m.box.w, m.box.h, original.w, original.h)),
+        const m = Warp.mesh(s, original.w, original.h);
+        if (ToShapes.flat(original)) {
+          const drawn = document.createElement('canvas'),
+            size = render(Math.min(60, 1500 / Math.max(m.box.w, m.box.h, original.w, original.h)), drawn),
+            shapes = await ToShapes.trace(drawn);
+          drawn.width = drawn.height = 1;
+          if (!q('#warp-apply')) return; // closed meanwhile
+          if (shapes) {
+            onApply(Warp.warped(item, s, { svg: shapes.svg, w: size.w, h: size.h }));
+            return closeDialog();
+          }
+        }
+        // 600 dpi, lowered for large decals so the picture stays within 6000 pixels.
+        const k = Math.min(600 / 25.4, 6000 / Math.max(m.box.w, m.box.h, original.w, original.h)),
           out = document.createElement('canvas'),
           box = render(k, out);
         const result = Warp.warped(item, s, {
