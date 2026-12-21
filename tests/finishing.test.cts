@@ -29,7 +29,8 @@ test('curved text arcs preserve baseline length and reverse their sweep', () => 
 test('contours become millimetre geometry without scaling their stroke width', () => {
   assert.equal(F.scalePath('M 10 20 L 30 40 Q 50 60 70 80 Z', 0.1, 0.2), 'M 1 4 L 3 8 Q 5 12 7 16 Z');
   assert.equal(F.scalePath('M -1.5 2e1 Z', 2, 3), 'M -3 60 Z');
-  assert.throws(() => F.scalePath('M0 0 C1 2 3 4 5 6Z', 1, 1), /Unsupported/);
+  assert.equal(F.scalePath('M 0 0 C 1 2 3 4 5 6 Z', 2, 1), 'M 0 0 C 2 2 6 4 10 6 Z');
+  assert.throws(() => F.scalePath('M0 0 A1 1 0 0 1 5 6Z', 1, 1), /Unsupported/);
   assert.throws(() => F.scalePath('M 0', 1, 1), /Invalid/);
 });
 test('outlines preserve artwork size and centre and restore sources after scaling', () => {

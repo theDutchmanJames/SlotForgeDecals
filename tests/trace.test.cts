@@ -1,7 +1,6 @@
 const { test }: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const Trace = require('../renderer/trace-core.js'),
-  engine = require('../vendor/imagetracer/imagetracer_v1.2.6.js'),
   DM = require('../renderer/model.js');
 function fixture(w: number, h: number, color: (x: number, y: number) => ArrayLike<number>) {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -14,7 +13,7 @@ test('trace makes vector paths, keeps a transparent hole and removes invisible R
       ? [220, 20, 40, 255]
       : [15, 240, 80, 0]
   );
-  const result = Trace.trace(input, { colors: 2, detail: 'fine' }, engine);
+  const result = Trace.trace(input, { colors: 2, detail: 'fine' });
   assert.ok(result.svg.includes('<path'));
   assert.ok(!result.svg.includes('<image'));
   assert.equal(result.colors, 1);
@@ -43,17 +42,16 @@ test('white removal is opt-in, edge-connected, and preserves enclosed white', ()
 });
 test('tracing is deterministic, validates bounds and reports empty artwork', () => {
   const input = fixture(24, 24, (x: number) => (x < 12 ? [255, 0, 0, 255] : [0, 0, 255, 255]));
-  const first = Trace.trace(input, { colors: 2 }, engine);
-  assert.equal(first.svg, Trace.trace(input, { colors: 2 }, engine).svg);
+  const first = Trace.trace(input, { colors: 2 });
+  assert.equal(first.svg, Trace.trace(input, { colors: 2 }).svg);
   assert.equal(first.colors, 2);
-  assert.throws(() => Trace.trace(input, { colors: 99 }, engine), /colours/);
+  assert.throws(() => Trace.trace(input, { colors: 99 }), /colours/);
   assert.throws(() => Trace.prepare({ width: 2000, height: 1, data: new Uint8Array(8000) }, {}), /1536/);
   assert.throws(
     () =>
       Trace.trace(
         fixture(10, 10, () => [255, 255, 255, 255]),
-        { removeWhite: true },
-        engine
+        { removeWhite: true }
       ),
     /No visible/
   );

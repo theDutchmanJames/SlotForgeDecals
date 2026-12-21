@@ -1,8 +1,8 @@
 // Path tools: freehand and point-by-point paths, smoothing, and combining shapes (Merge & Cut) with
-// paper.js. The window uses it as the global PathTools; the tests require the built path-tools.js.
+// paper.js, checked by Clipper2. The window uses it as the global PathTools; the tests require the built path-tools.js.
 /** How Merge & Cut combines shapes. */
 type PathOperation = 'unite' | 'subtract' | 'intersect' | 'exclude';
-var PathTools = ((DM: DMApi, getPaper: () => any) => {
+var PathTools = ((DM: DMApi, getPaper: () => any, Edges, Clipper2) => {
   'use strict';
   /** A point, [x, y]. */
   type Pt = number[];
@@ -259,6 +259,65 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
     p.translate([i.x, i.y]);
     return p;
   }
+  // ---- Merge & Cut, checked. paper.js keeps the curves, but shapes that touch or share an edge can
+  // make it drop or add a piece. Clipper2 works on fine straight pieces and does not have that
+  // trouble, so it says what the result must be; if paper.js is off, its result is used instead,
+  // with curves fitted through it again.
+  /** A paper.js path as closed runs of points, at most 0.002 mm off its curves. */
+  function flattened(path: any): ClipperPoint[][] {
+    const p = path.clone({ insert: false });
+    try {
+      p.flatten(0.002);
+      const rings = (p.className === 'Path' ? [p] : p.children || [])
+        .map((c: any) => c.segments.map((s: any) => ({ x: s.point.x, y: s.point.y })))
+        .filter((r: ClipperPoint[]) => r.length > 2);
+      return Clipper2.booleanOpD(Clipper2.ClipType.Union, rings, null, Clipper2.FillRule.EvenOdd, 4);
+    } finally {
+      p.remove();
+    }
+  }
+  const total = (rings: ClipperPoint[][]) => Math.abs(rings.reduce((sum, r) => sum + Clipper2.areaD(r), 0));
+  /** Do the two cover the same area, but for a hair along the edge? */
+  function same(a: ClipperPoint[][], b: ClipperPoint[][]): boolean {
+    const off = Clipper2.booleanOpD(Clipper2.ClipType.Xor, a, b, Clipper2.FillRule.NonZero, 4),
+      edge = b.reduce(
+        (sum, r) =>
+          sum +
+          r.reduce(
+            (n, p, i) => n + Math.hypot(p.x - r[(i + 1) % r.length].x, p.y - r[(i + 1) % r.length].y),
+            0
+          ),
+        0
+      );
+    return total(off) <= 0.001 + edge * 0.005;
+  }
+  /** Runs of points as contours with curves: points 0.05 mm apart, curves within 0.005 mm. */
+  function refit(rings: ClipperPoint[][]): Contour[] {
+    const step = 0.05;
+    return rings
+      .filter(r => Math.abs(Clipper2.areaD(r)) > 1e-4)
+      .map(ring => {
+        const points: [number, number][] = [];
+        ring.forEach((p, i) => {
+          const q = ring[(i + 1) % ring.length],
+            parts = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.y - p.y) / step));
+          for (let k = 0; k < parts; k++)
+            points.push([(p.x + ((q.x - p.x) * k) / parts) / step, (p.y + ((q.y - p.y) * k) / parts) / step]);
+        });
+        const { start, segments } = Edges.curves(points, { tolerance: 0.1, corner: 20, reach: 3 }),
+          mm = (p: [number, number]): Pt => [p[0] * step, p[1] * step],
+          nodes: PathNode[] = [{ p: mm(start), i: mm(start), o: mm(start) }];
+        segments.forEach((s, i) => {
+          const last = i === segments.length - 1,
+            p = mm(s[s.length - 1]);
+          if (s.length === 3) nodes[nodes.length - 1].o = mm(s[0]);
+          const before = s.length === 3 ? mm(s[1]) : p;
+          if (last) nodes[0].i = before;
+          else nodes.push({ p, i: before, o: p });
+        });
+        return { closed: true, nodes };
+      });
+  }
   function baseFill(i: SheetItem): string {
     return i.kind === 'group' ? baseFill(i.children![0]) : i.fill;
   }
@@ -279,18 +338,30 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
       paths: any[] = [];
     try {
       for (const i of ordered) paths.push(geometry(i));
-      let result = paths[0];
-      for (let n = 1; n < ordered.length; n++) {
-        result = result[operation](paths[n], { insert: false });
-        paths.push(result);
+      const type = {
+        unite: Clipper2.ClipType.Union,
+        subtract: Clipper2.ClipType.Difference,
+        intersect: Clipper2.ClipType.Intersection,
+        exclude: Clipper2.ClipType.Xor
+      }[operation];
+      const exact = paths
+        .map(flattened)
+        .reduce((a, b) => Clipper2.booleanOpD(type, a, b, Clipper2.FillRule.NonZero, 4));
+      let c: Contour[] = [];
+      if (total(exact) > 1e-4) {
+        try {
+          let result = paths[0];
+          for (let n = 1; n < ordered.length; n++) {
+            result = result[operation](paths[n], { insert: false });
+            paths.push(result);
+          }
+          if (same(flattened(result), exact)) c = fromPaper(result);
+        } catch {
+          // Clipper2's result below.
+        }
+        if (!c.length) c = refit(exact);
       }
-      const c = fromPaper(result);
-      if (
-        !c.length ||
-        !(result.className === 'Path' ? [result] : result.children || []).some(
-          (p: { area: number }) => Math.abs(p.area) > 1e-8
-        )
-      )
+      if (!c.length)
         throw Error('This operation leaves no shape. Try another operation or reposition the shapes.');
       return artwork(c, {
         name: {
@@ -316,6 +387,8 @@ var PathTools = ((DM: DMApi, getPaper: () => any) => {
   typeof module === 'object'
     ? () => require('paper')
     : // window.paper is also the sheet's <svg id="paper"> until the library loads.
-      () => ((globalThis as any).paper?.PaperScope ? (globalThis as any).paper : null)
+      () => ((globalThis as any).paper?.PaperScope ? (globalThis as any).paper : null),
+  typeof module === 'object' ? (require('./edges.js') as typeof Edges) : Edges,
+  typeof module === 'object' ? (require('../vendor/clipper2/clipper2.js') as typeof Clipper2) : Clipper2
 );
 if (typeof module === 'object') module.exports = PathTools;

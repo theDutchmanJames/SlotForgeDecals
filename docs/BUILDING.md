@@ -37,7 +37,7 @@ What stays JavaScript, and why:
 
 - `renderer/car-bounds.js`, generated from the car images by `scripts/build-car-bounds.cts` (never edited by hand; its test checks it is current).
 - `src/pdf-lib.cjs`, the bundled pdf-lib (third-party code; `src/pdf-lib.d.cts` gives it a type).
-- `vendor/`: third-party code as shipped (ImageTracer, paper.js).
+- `vendor/`: third-party code as shipped (Clipper2, paper.js).
 - `design-preview/`: throwaway screen previews, ignored by git and not part of the app.
 
 **Building.** `npm run build` (`scripts/build-ts.cts`) turns each `renderer/*.ts` into the `.js` file beside it, which is what `index.html`, the workers, the desktop side and the tests load. It uses Node's type stripping (`module.stripTypeScriptTypes`), which replaces the types with spaces, so the `.js` keeps every line and column of the `.ts`: error lines, the coverage map and debugging point straight at the source, with no source maps. `erasableSyntaxOnly` in the tsconfig keeps every `.ts` file strippable (no `enum`, `namespace` or parameter properties). Type stripping is still marked experimental in Node 24; if it ever changes, `tsc` can emit the same files. The built files are listed in `.gitignore` and left out of the source archive; `npm ci` builds them (`prepare`), and so do `npm start`, `npm test`, `test:desktop`, `test:package`, `coverage`, `monkey`, `pack` and the `dist:*` scripts. After editing a `.ts` file, run `npm run build` before running a single test file with `node tests/….cts`. `npm run check` fails when a built file is out of date. Edit the `.ts`, never its `.js`.
@@ -138,4 +138,4 @@ Do not disable Electron's sandbox to fix a launch failure. In Linux CI, apply th
 
 `assets/icon.svg` is the editable collection icon. `npm run build:icons` generates PNG and ICO files; electron-builder makes the Mac icon. The legacy Windows folder builder embeds/verifies ICO resources with resedit. Car illustrations and their provenance are documented in [ASSETS.md](ASSETS.md).
 
-pdf-lib 1.17.1 and ImageTracer.js 1.2.6 are bundled unchanged with their notices. PNG tracing runs offline in a worker. See [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) for all runtime and build-only components.
+pdf-lib 1.17.1 is bundled unchanged and clipper2-ts 3.0.1 with its export list as one global, each with its notice. PNG tracing runs offline in a worker. See [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) for all runtime and build-only components.

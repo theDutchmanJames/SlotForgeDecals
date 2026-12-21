@@ -10,7 +10,7 @@ function mask(wMm: number, hMm: number, k: number, rects: number[][]) {
     m = new Uint8Array(w * h);
   for (const [x, y, rw, rh] of rects)
     for (let py = Math.round(y * k); py < Math.round((y + rh) * k); py++)
-      for (let px = Math.round(x * k); px < Math.round((x + rw) * k); px++) m[py * w + px] = 1;
+      for (let px = Math.round(x * k); px < Math.round((x + rw) * k); px++) m[py * w + px] = 255;
   return { m, w, h };
 }
 const bounds = (poly: any[]) => {
@@ -29,7 +29,7 @@ const near = (a: number, b: number, tol: number, label: string) =>
 test('a square gets one contour grown by the offset, in sheet millimetres', () => {
   const k = 10,
     { m, w, h } = mask(30, 30, k, [[10, 10, 10, 10]]);
-  const polys = C.contourFromMask(m, w, h, k, 100, 50, 1, 0);
+  const polys = C.contourFromAlpha(m, w, h, k, 100, 50, 1, 0);
   assert.equal(polys.length, 1);
   const b = bounds(polys[0]);
   near(b.x, 109, 0.15, 'left');
@@ -46,12 +46,12 @@ test('nearby parts such as letters share one cut line; distant parts are cut sep
     [16, 10, 5, 10],
     [22, 10, 5, 10]
   ]);
-  assert.equal(C.contourFromMask(letters.m, letters.w, letters.h, k, 0, 0, 0.5).length, 1);
+  assert.equal(C.contourFromAlpha(letters.m, letters.w, letters.h, k, 0, 0, 0.5).length, 1);
   const apart = mask(80, 30, k, [
     [5, 10, 10, 10],
     [50, 10, 10, 10]
   ]);
-  assert.equal(C.contourFromMask(apart.m, apart.w, apart.h, k, 0, 0, 0.5).length, 2);
+  assert.equal(C.contourFromAlpha(apart.m, apart.w, apart.h, k, 0, 0, 0.5).length, 2);
 });
 
 test('holes are not cut: a ring gives only its outer contour', () => {
@@ -62,7 +62,7 @@ test('holes are not cut: a ring gives only its outer contour', () => {
       [10, 10, 3, 20],
       [27, 10, 3, 20]
     ]);
-  const polys = C.contourFromMask(ring.m, ring.w, ring.h, k, 0, 0, 0.5, 0);
+  const polys = C.contourFromAlpha(ring.m, ring.w, ring.h, k, 0, 0, 0.5, 0);
   assert.equal(polys.length, 1);
   near(bounds(polys[0]).w, 21, 0.25, 'outer width');
 });

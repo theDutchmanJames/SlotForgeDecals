@@ -196,13 +196,13 @@ async function main() {
     const contour = await page.evaluate(async () => {
       const w = 120,
         h = 80,
-        mask = new Uint8Array(w * h);
-      for (let y = 20; y < 60; y++) for (let x = 10; x < 50; x++) mask[y * w + x] = 1;
-      for (let y = 30; y < 50; y++) for (let x = 70; x < 100; x++) mask[y * w + x] = 1;
-      const here = Cutlines.contourFromMask(mask, w, h, 10, 5, 5, 1.5),
+        alpha = new Uint8Array(w * h);
+      for (let y = 20; y < 60; y++) for (let x = 10; x < 50; x++) alpha[y * w + x] = 255;
+      for (let y = 30; y < 50; y++) for (let x = 70; x < 100; x++) alpha[y * w + x] = 255;
+      const here = Cutlines.contourFromAlpha(alpha, w, h, 10, 5, 5, 1.5),
         there = await PixelWork.run({
           job: 'contour',
-          mask: mask.slice().buffer,
+          alpha: alpha.slice().buffer,
           w,
           h,
           k: 10,

@@ -59,7 +59,7 @@
       "src/**/*",
       "renderer/**/*",
       "assets/**/*",
-      "vendor/imagetracer/**/*",
+      "vendor/clipper2/**/*",
       "vendor/PDF-LIB-LICENSE.md",
       "package.json",
       "LICENSE",

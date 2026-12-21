@@ -18,6 +18,7 @@ renderer/mirror-parts.js
 renderer/mirror-parts-ui.js
 renderer/creation.js
 renderer/cutlines.js
+renderer/edges.js
 renderer/slice.js
 renderer/shape-tools.js
 renderer/finishing.js

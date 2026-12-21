@@ -53,7 +53,7 @@ test('Native packages keep converter resources external and retain all import ru
     )
   );
   assert(pkg.build.asarUnpack.includes('node_modules/mupdf/**/*'));
-  assert(pkg.build.files.includes('vendor/imagetracer/**/*'));
+  assert(pkg.build.files.includes('vendor/clipper2/**/*'));
   assert(
     fs
       .readFileSync('scripts/publish-release.cts', 'utf8')

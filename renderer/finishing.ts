@@ -12,16 +12,16 @@ var Finishing = ((DM: DMApi) => {
       y = Math.sign(angle) * r * (1 - Math.cos(a / 2));
     return `M ${-x} ${y} A ${r} ${r} 0 ${Math.abs(angle) > 180 ? 1 : 0} ${angle > 0 ? 1 : 0} ${x} ${y}`;
   }
-  // ImageTracer contours use absolute M/L/Q/Z commands. Convert coordinates to
+  // Traced contours use absolute M/L/Q/C/Z commands. Convert coordinates to
   // millimetres before stroking so the outline is round and physically uniform.
   function scalePath(d: unknown, sx: number, sy: number): string {
-    if (typeof d !== 'string' || /[^MLQZ\s,\d.eE+\-]/.test(d)) throw Error('Unsupported outline contour.');
-    const tokens = d.match(/[MLQZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
+    if (typeof d !== 'string' || /[^MLQCZ\s,\d.eE+\-]/.test(d)) throw Error('Unsupported outline contour.');
+    const tokens = d.match(/[MLQCZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
     let out: (string | number)[] = [],
       n = 0;
     while (n < tokens.length) {
       const command = tokens[n++],
-        count = { M: 2, L: 2, Q: 4, Z: 0 }[command];
+        count = { M: 2, L: 2, Q: 4, C: 6, Z: 0 }[command];
       if (count === undefined) throw Error('Invalid outline contour.');
       out.push(command);
       for (let j = 0; j < count; j++) {

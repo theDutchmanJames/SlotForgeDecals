@@ -36,12 +36,11 @@ The distribution also retains its bundled dependency notices.
 Playwright 1.56.1 (Apache-2.0) is used only during tests, not shipped as an
 application runtime dependency. Package integrity is recorded in the lockfile.
 
-ImageTracer.js 1.2.6, Andras Jankovics, released under the Unlicense/public
-domain dedication. Upstream source is bundled unchanged in vendor/imagetracer
-with its LICENSE. The application adds its own palette/transparency preparation
-and worker/UI integration in renderer/trace-*.js.
-Source: https://github.com/jankovicsandras/imagetracerjs
-JS SHA256: 7d777599650c15aa8c1f0ab98d1158749ed8d8b97b417b83e5c69ea246382f40
+clipper2-ts 3.0.1, a TypeScript port of Clipper2 (Angus Johnson), released under
+the Boost Software License 1.0. Its built module is bundled in vendor/clipper2
+with its LICENSE; only the final export list was changed, into one global.
+Source: https://github.com/countertype/clipper2-ts
+JS SHA256: d203bf85b804f5faa6b6e007a2c04dff312106e2dff23697d470d3f8eb35b9e4
 
 Native macOS/Linux Ghostscript executables are built unmodified from the same
 source. Native installers keep the converter under resources/ghostscript and

@@ -87,7 +87,7 @@ Syntax checks and all **71 unit tests** pass. All **21 desktop suites** pass, pl
 
 ## Editable paths and shape operations — 3 November 2026
 
-Added native editable paths with cubic Bézier handles, freehand smoothing, open/closed contours, point insertion/deletion, smooth/corner controls and local drawing undo. The sheet-reference editor supports zoom, pan, exact point coordinates and fit-to-path. Merge, subtract, intersection and excluded-overlap operations support filled native shapes, closed paths and supported groups. Results retain curves and transparent holes. Shape calculations use the bundled, unmodified MIT-licensed Paper.js 0.12.18 core; imported SVGs, images, text and slices are excluded from these operations.
+Added native editable paths with cubic Bézier handles, freehand smoothing, open/closed contours, point insertion/deletion, smooth/corner controls and local drawing undo. The sheet-reference editor supports zoom, pan, exact point coordinates and fit-to-path. Merge, subtract, intersection and excluded-overlap operations support filled native shapes, closed paths and supported groups. Results retain curves and transparent holes; Clipper2 checks each result. Shape calculations use the bundled, unmodified MIT-licensed Paper.js 0.12.18 core; imported SVGs, images, text and slices are excluded from these operations.
 
 JavaScript syntax checks and all **71 unit tests** pass. Unit checks cover handle and sharing round trips, exact curve subdivision, boolean areas, real holes, empty results, locks, rotations, mirroring, resized groups, base colours and freehand smoothing. All **21 desktop suites** pass. The path suite uses real pointer gestures to create curved closed paths and freehand lines, checks point insertion, handle dragging, cancellation and undo, and verifies library saving and restart persistence. Pixel inspection confirms a transparent hole; exported PDF inspection finds a curved vector path with eight cubic segments and no raster images. Both themes and compact windows were inspected.
 
@@ -161,6 +161,7 @@ The Circuit-style top-right Light/Dark control was checked in the packaged app f
 - Exact portrait and landscape A4 page boxes inspected through MuPDF; two-page landscape export checked.
 - A requested 18 × 10 mm rectangle measures 17.9996977 × 9.9998321 mm in both exported pages (tolerance 0.01 mm).
 - Example PDF contains native vector paths and text with no flattened page image. Export and sizing-proof pages have been rendered and visually inspected.
+- `edges.test.cts` measures cut lines against the exact offset, traced pictures against the shapes they were drawn from, and merges against their true area.
 - White ink tests confirm a named `/Separation /RDG_WHITE` colour space and vector shapes. `native-print` exports difficult artwork (fades, masks, patterns, see-through parts), draws the white ink from the PDF and compares it with the sheet pixel by pixel; it also checks that spot inks survive CMYK.
 
 Commands and isolated profiles are documented in BUILDING.md. The portable executable is checked with the same desktop suites before delivery.

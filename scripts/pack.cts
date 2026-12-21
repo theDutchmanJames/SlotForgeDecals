@@ -58,7 +58,7 @@ async function main() {
     await fs.cp(path.join(root, 'vendor/ghostscript', name), path.join(app, 'vendor/ghostscript', name), {
       recursive: true
     });
-  await fs.cp(path.join(root, 'vendor/imagetracer'), path.join(app, 'vendor/imagetracer'), {
+  await fs.cp(path.join(root, 'vendor/clipper2'), path.join(app, 'vendor/clipper2'), {
     recursive: true
   });
   const sources = path.join(out, 'Sources');
@@ -79,8 +79,8 @@ async function main() {
     { recursive: true }
   );
   await fs.cp(
-    path.join(root, 'vendor/imagetracer'),
-    path.join(sources, 'SlotForge Decals/vendor/imagetracer'),
+    path.join(root, 'vendor/clipper2'),
+    path.join(sources, 'SlotForge Decals/vendor/clipper2'),
     { recursive: true }
   );
   await fs.copyFile(path.join(root, 'README.md'), path.join(out, 'README.md'));
