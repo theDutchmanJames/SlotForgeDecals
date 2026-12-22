@@ -46,8 +46,13 @@ async function main() {
     'THIRD-PARTY-NOTICES.txt',
     'Start SlotForge Decals.cmd'
   ];
+  // The working notes in docs stay on this computer (.gitignore names the same ones).
+  const notes = ['ui-reference', 'ROADMAP.md', 'releases', 'app-preview.png', 'icon-preview.png'].map(n =>
+    path.join(root, 'docs', n)
+  );
+  const filter = (file: string) => !notes.includes(path.resolve(file));
   for (const name of firstParty)
-    await fs.cp(path.join(root, name), path.join(app, name), { recursive: true });
+    await fs.cp(path.join(root, name), path.join(app, name), { recursive: true, filter });
   await fs.cp(path.join(root, 'node_modules/mupdf'), path.join(app, 'node_modules/mupdf'), {
     recursive: true
   });
@@ -72,17 +77,18 @@ async function main() {
       .join('\n') + '\n'
   );
   for (const name of firstParty)
-    await fs.cp(path.join(root, name), path.join(sources, 'SlotForge Decals', name), { recursive: true });
+    await fs.cp(path.join(root, name), path.join(sources, 'SlotForge Decals', name), {
+      recursive: true,
+      filter
+    });
   await fs.cp(
     path.join(root, 'vendor/PDF-LIB-LICENSE.md'),
     path.join(sources, 'SlotForge Decals/vendor/PDF-LIB-LICENSE.md'),
     { recursive: true }
   );
-  await fs.cp(
-    path.join(root, 'vendor/clipper2'),
-    path.join(sources, 'SlotForge Decals/vendor/clipper2'),
-    { recursive: true }
-  );
+  await fs.cp(path.join(root, 'vendor/clipper2'), path.join(sources, 'SlotForge Decals/vendor/clipper2'), {
+    recursive: true
+  });
   await fs.copyFile(path.join(root, 'README.md'), path.join(out, 'README.md'));
   await fs.copyFile(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(out, 'THIRD-PARTY-NOTICES.txt'));
   await fs.copyFile(path.join(root, 'LICENSE'), path.join(out, 'SLOTFORGE-LICENSE.txt'));

@@ -82,3 +82,10 @@ renderer/trace-worker.js
 # Declarations of the window scripts, written by tsc -p renderer/tsconfig.json
 .types/
 src/preload.cjs
+
+# Working notes and design pictures: kept on this computer, not in the repository
+docs/ui-reference/
+docs/ROADMAP.md
+docs/releases/
+docs/app-preview.png
+docs/icon-preview.png
