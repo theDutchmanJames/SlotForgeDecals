@@ -21,7 +21,27 @@ async function main() {
     offset += images[i].length;
   });
   await fs.writeFile(path.join(assets, 'icon.ico'), Buffer.concat([header, ...images]));
-  console.log('Generated collection icon: PNG and Windows ICO sizes ' + sizes.join(', ') + '.');
+  // Linux desktops look icons up in the standard hicolor sizes (16 to 512 px). A lone 1024 px PNG lands in
+  // hicolor/1024x1024, which many of them never search, so the app shows a blank icon. electron-builder
+  // installs every "<size>x<size>.png" in this folder into its matching hicolor size.
+  const linux = path.join(assets, 'icons'),
+    linuxSizes = [16, 24, 32, 48, 64, 96, 128, 256, 512];
+  await fs.mkdir(linux, { recursive: true });
+  await Promise.all(
+    linuxSizes.map(size =>
+      sharp(source)
+        .resize(size, size)
+        .png()
+        .toFile(path.join(linux, size + 'x' + size + '.png'))
+    )
+  );
+  console.log(
+    'Generated collection icon: PNG, Windows ICO sizes ' +
+      sizes.join(', ') +
+      ' and Linux sizes ' +
+      linuxSizes.join(', ') +
+      '.'
+  );
 }
 main().catch(e => {
   console.error(e);

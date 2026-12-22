@@ -141,7 +141,7 @@
         "deb"
       ],
       "artifactName": "SlotForgeDecals-${version}-linux-${arch}.${ext}",
-      "icon": "assets/icon.png",
+      "icon": "assets/icons",
       "category": "Graphics",
       "maintainer": "theDutchmanJames <thedutchmanjames@gmail.com>",
       "synopsis": "Decal studio for slotcar builders"
