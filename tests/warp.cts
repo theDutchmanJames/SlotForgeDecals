@@ -2,12 +2,13 @@
 // original), the bend shows in the picture's pixels, Adjust warp reopens it with its settings,
 // perspective narrows one end of a text decal, and Remove warp brings back the original in place.
 // Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'warp-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'warp-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

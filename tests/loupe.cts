@@ -1,12 +1,13 @@
 // Desktop check for the loupe: Z and the magnifier button turn it on and off, it follows the
 // pointer over the sheet and shows the sheet magnified, its size and magnification are kept,
 // Alt + mousewheel changes the magnification, Esc turns it off. Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'loupe-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'loupe-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });
@@ -147,5 +148,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

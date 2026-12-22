@@ -2,13 +2,14 @@
 // where the sheet has white, for every kind of artwork: fades, see-through decals, pictures, rotated
 // and grouped decals, and imported artwork with masks, soft edges and invisible parts. The white ink
 // is drawn from the PDF by MuPDF and compared with the app's own white drawing, pixel by pixel.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { PDFDocument, PDFName, PDFArray }: typeof import('../src/pdf-lib.cjs') = require('../src/pdf-lib.cjs');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'native-print-' + Date.now()),
+  run = tidy(path.join(root, 'test-output', 'native-print-' + Date.now())),
   SCALE = 6; // pixels per mm
 
 /** The white ink of each page of a PDF, as 0/1 strings: its spot colour made black, all else left out. */

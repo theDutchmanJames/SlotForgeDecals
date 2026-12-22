@@ -1,12 +1,13 @@
 // Desktop check for saved styles: the look of a text decal (colours, fade, both outlines, typeface)
 // is saved under a name, given to a shape and another text in one click (one undo step), kept after
 // a restart, and deleted again. Pictures cannot take a style. Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'styles-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'styles-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

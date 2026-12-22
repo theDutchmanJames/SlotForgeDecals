@@ -1,8 +1,9 @@
 // Desktop check for copy/paste, clipboard images and SVG, free placement, opacity, colour swatches,
 // installed fonts and long undo. Uses an isolated workspace; writes to the system clipboard.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = require('node:path').resolve(__dirname, '..'),
-  out = require('node:path').join(root, 'test-output', 'quick-wins-' + Date.now());
+  out = tidy(require('node:path').join(root, 'test-output', 'quick-wins-' + Date.now()));
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs') = require('node:fs'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');

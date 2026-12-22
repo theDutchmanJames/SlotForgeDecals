@@ -1,13 +1,14 @@
 // Desktop check of making artwork on the canvas: a stripe dragged to a measured size, text placed
 // by a click and typed on the sheet, racing numbers dropped where clicked, Recolour in the Decal tab,
 // and Edit vector over the sheet with its shape list.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'make-tools-' + Date.now());
+    run = tidy(path.join(root, 'test-output', 'make-tools-' + Date.now()));
   await fs.mkdir(run, { recursive: true });
   const env = {
     ...process.env,
@@ -161,5 +162,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

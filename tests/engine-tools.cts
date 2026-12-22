@@ -1,12 +1,13 @@
 // Desktop check for the tools that use exact edges: Turn into shapes (text and logos, turned and
 // flipped) and merging the result, the spacing check and Auto-arrange by real shape, and white ink
 // pulled in from the edge. Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'engine-tools-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'engine-tools-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

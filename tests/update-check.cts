@@ -3,6 +3,7 @@
 // make a request. Uses an isolated workspace, profile and downloads folder. The check at start is
 // off in test runs, so the test calls check(), the same code, as the start would.
 // Set SLOTFORGE_UI_SHOTS to a folder to keep pictures of the window in both themes.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const http: typeof import('node:http') = require('node:http'),
   path: typeof import('node:path') = require('node:path'),
@@ -10,7 +11,7 @@ const http: typeof import('node:http') = require('node:http'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'update-check-' + Date.now()),
+  run = tidy(path.join(root, 'test-output', 'update-check-' + Date.now())),
   downloads = path.join(run, 'exports', 'downloads');
 const REPO = '/theDutchmanJames/SlotForgeDecals';
 const RELEASE = '/repos' + REPO + '/releases/latest';
@@ -247,5 +248,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

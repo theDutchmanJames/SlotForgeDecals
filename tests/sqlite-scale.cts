@@ -1,10 +1,12 @@
 'use strict';
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   D = require('../renderer/model'),
   S: typeof import('../src/sqlite-store.cjs') = require('../src/sqlite-store.cjs');
-const root = fs.mkdtempSync(path.resolve('test-output/sqlite-scale-')),
+fs.mkdirSync('test-output', { recursive: true });
+const root = tidy(fs.mkdtempSync(path.resolve('test-output/sqlite-scale-'))),
   results = [];
 // Repeated artwork represents the same sponsor decal placed on many saved sheets.
 const source = 'data:image/png;base64,' + Buffer.alloc(16 * 1024, 42).toString('base64');

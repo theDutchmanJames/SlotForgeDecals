@@ -1,3 +1,4 @@
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
@@ -6,7 +7,7 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
   D = require('../renderer/model');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'sqlite-desktop-' + Date.now()),
+    run = tidy(path.join(root, 'test-output', 'sqlite-desktop-' + Date.now())),
     workspace = path.join(run, 'workspace');
   await fs.mkdir(path.join(workspace, 'Projects/History'), { recursive: true });
   await fs.mkdir(path.join(workspace, 'Backups'));
@@ -203,5 +204,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

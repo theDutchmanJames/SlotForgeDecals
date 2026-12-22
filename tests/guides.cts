@@ -1,12 +1,13 @@
 // Desktop check for smart guides: dragging a decal near another snaps their edges together and
 // shows a guide line while dragging; Alt moves freely; the Guides switch turns them off and is kept.
 // Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'guides-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'guides-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

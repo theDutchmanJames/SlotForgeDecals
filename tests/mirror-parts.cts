@@ -1,12 +1,13 @@
 // Desktop check for readable mirroring: the Keep readable switch (Mirror in place and Other side
 // leave the decal unflipped) and Keep parts readable for a flat picture (marked parts stay as they
 // are, the rest is mirrored). Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'mirror-parts-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'mirror-parts-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });
@@ -195,5 +196,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

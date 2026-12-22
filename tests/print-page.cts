@@ -1,13 +1,14 @@
 // Desktop check of Print & share: the checks with one-click fixes, the test print and its answer,
 // the print settings that write the sheet, saving the PDF, the cut step's settings, and the share
 // and backup cards. Every fix is one undo step.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'print-page-' + Date.now());
+    run = tidy(path.join(root, 'test-output', 'print-page-' + Date.now()));
   await fs.mkdir(run, { recursive: true });
   const env = {
     ...process.env,
@@ -204,5 +205,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

@@ -3,6 +3,7 @@
 // list of what the sheet looked like before each step. Checks that every change can be undone,
 // that Undo and Redo land on exactly the right earlier state, and that nothing errors.
 //   SLOTFORGE_FUZZ_STEPS=3000 SLOTFORGE_FUZZ_SEED=7 node tests/undo-fuzz.cts
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
@@ -11,7 +12,7 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
 type FuzzWindow = { fuzzStep?: string };
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'undo-fuzz-' + Date.now()),
+    run = tidy(path.join(root, 'test-output', 'undo-fuzz-' + Date.now())),
     steps = Number(process.env.SLOTFORGE_FUZZ_STEPS || 800),
     seed = Number(process.env.SLOTFORGE_FUZZ_SEED || 1);
   await fs.mkdir(run, { recursive: true });
@@ -228,5 +229,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

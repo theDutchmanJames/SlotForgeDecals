@@ -1,13 +1,14 @@
 // Desktop check of the small windows: notices with Undo (and Undo refusing once other changes came
 // after), the decision card for deleting a sheet (Keep it / Delete sheet, with Recover… afterwards),
 // the progress card's steps for a backup, and the trouble card when the backup fails.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'messages-' + Date.now());
+    run = tidy(path.join(root, 'test-output', 'messages-' + Date.now()));
   await fs.mkdir(run, { recursive: true });
   const env = {
     ...process.env,
@@ -120,5 +121,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

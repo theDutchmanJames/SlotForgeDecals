@@ -1,11 +1,12 @@
 // Desktop check for print & cut: sheet preview, per-decal override, cutter packages for
 // Silhouette / Cricut / ScanNCut, and PDF cut lines. Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'print-cut-' + Date.now()),
+  run = tidy(path.join(root, 'test-output', 'print-cut-' + Date.now())),
   exportsDir = path.join(run, 'exports');
 
 async function walk(dir: string): Promise<string[]> {
@@ -189,5 +190,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

@@ -1,12 +1,13 @@
 // Desktop check for Help & Guides: the window (start page with the first steps ticking off, search,
 // topics, articles and their Open buttons), the F1 drawer that explains what is in use and follows
 // it, the header with the "? Help" pill on every page, panel and window, and Help articles in Find (Ctrl+K). Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'help-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'help-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

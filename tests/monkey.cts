@@ -4,7 +4,9 @@
 // not answering for over a second), and at the end checks the database. Real system windows (file
 // pickers, Explorer, web pages) are switched off, so nothing leaves the test folder.
 //   SLOTFORGE_MONKEY_MINUTES=60 SLOTFORGE_MONKEY_SEED=5 node tests/monkey.cts
-// Writes test-output/monkey-*/report.json (and a screenshot for each new problem).
+// Writes test-output/monkey-*/report.json (and a screenshot for each new problem); those stay, the
+// workspace it clicked in goes.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
@@ -75,14 +77,14 @@ function buildWorkspace(root: string) {
 async function main() {
   const root = path.resolve(__dirname, '..'),
     run = path.join(root, 'test-output', 'monkey-' + Date.now()),
-    workspace = path.join(run, 'workspace');
+    workspace = tidy(path.join(run, 'workspace'));
   await fs.mkdir(run, { recursive: true });
   buildWorkspace(workspace);
   const env = {
     ...process.env,
     SLOTFORGE_WORKSPACE: workspace,
-    SLOTFORGE_TEST_PROFILE: path.join(run, 'profile'),
-    SLOTFORGE_EXPORT_DIR: path.join(run, 'exports'),
+    SLOTFORGE_TEST_PROFILE: tidy(path.join(run, 'profile')),
+    SLOTFORGE_EXPORT_DIR: tidy(path.join(run, 'exports')),
     SLOTFORGE_TEST_WORKSHOP: '1'
   };
   delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
@@ -388,5 +390,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

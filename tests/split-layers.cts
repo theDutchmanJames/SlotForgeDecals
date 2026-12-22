@@ -2,12 +2,13 @@
 // separate parts becomes a group that looks the same; one piece or shared shapes stay whole; the
 // choice is remembered; parts fold open in the Layers tab, where they can be hidden, kept
 // readable, deleted, or opened in Edit group. Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'split-layers-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'split-layers-' + Date.now()));
 
 // A logo as design programs save it: one layer group around a flag (with a gradient from <defs>),
 // a roundel and its lettering, styled by a class.
@@ -208,5 +209,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

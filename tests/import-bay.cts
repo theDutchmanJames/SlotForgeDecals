@@ -1,6 +1,7 @@
 // Desktop check of the import bay: choosing PDF pages with thumbnails, cropping them to their
 // artwork, sizing from the car (door number pick), copies for both sides, and a bitmap taken through
 // Clean up (plain background found) and Image or vector (traced as a logo) onto the sheet.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   { PDFDocument, rgb }: typeof import('../src/pdf-lib.cjs') = require('../src/pdf-lib.cjs'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
@@ -8,7 +9,7 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'import-bay-' + Date.now());
+    run = tidy(path.join(root, 'test-output', 'import-bay-' + Date.now()));
   await fs.mkdir(run, { recursive: true });
   const env = {
     ...process.env,
@@ -144,5 +145,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

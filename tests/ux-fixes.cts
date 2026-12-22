@@ -1,12 +1,13 @@
 // Desktop check for the quick fixes from the usability review: an empty sheet says there is nothing to
 // print yet, the Shapes and Text flyouts close with Esc or a click elsewhere (but a picked shape still
 // lands where you click), and Find (Ctrl+K) lists tools named after the words first.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'ux-fixes-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'ux-fixes-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

@@ -2,12 +2,13 @@
 // or a radial fade, sets its colours, direction and middle, and adds a second outline; the sheet,
 // the white plate and the print file draw them; fading into nothing keeps the white plate solid.
 // Uses an isolated workspace.
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'),
-  run = path.join(root, 'test-output', 'fills-outlines-' + Date.now());
+  run = tidy(path.join(root, 'test-output', 'fills-outlines-' + Date.now()));
 
 async function main() {
   await fs.mkdir(run, { recursive: true });

@@ -130,7 +130,7 @@ npm run test:desktop
 npm run test:package
 ```
 
-Run GUI tests sequentially. They use isolated test-output workspaces, never the normal library. The packaged test runner finds the native unpacked app in dist/v<version>. For a custom executable set SLOTFORGE_TEST_EXE before running an individual test, for example `node tests/integration.cts`. TEST_FONT can override the test font; defaults use Arial on Windows/macOS and DejaVu Sans on Linux.
+Run GUI tests sequentially. They use isolated test-output workspaces, never the normal library, and each test removes its own folder when it ends, also when it fails. Set `SLOTFORGE_KEEP_TESTS=1` to keep the folders with their screenshots; on GitHub a failed test keeps its folder, so the release build can upload the screenshots. The packaged test runner finds the native unpacked app in dist/v<version>. For a custom executable set SLOTFORGE_TEST_EXE before running an individual test, for example `node tests/integration.cts`. TEST_FONT can override the test font; defaults use Arial on Windows/macOS and DejaVu Sans on Linux.
 
 Do not disable Electron's sandbox to fix a launch failure. In Linux CI, apply the documented root ownership and 4755 permissions to the test copy's chrome-sandbox helper, then use `xvfb-run -a npm run test:package`.
 

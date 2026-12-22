@@ -1,10 +1,11 @@
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'selection-' + Date.now());
+    run = tidy(path.join(root, 'test-output', 'selection-' + Date.now()));
   await fs.mkdir(run, { recursive: true });
   const env = {
     ...process.env,
@@ -176,9 +177,9 @@ async function main() {
     await page.mouse.down();
     await page.mouse.move(p2.x + 30, p2.y + 10, { steps: 5 });
     await page.evaluate(() => Studio.flush());
-    const duringDrag = (
-      await new (require('../src/storage.cjs').Workspace)(path.join(run, 'workspace')).read()
-    ).data;
+    const saver = new (require('../src/storage.cjs').Workspace)(path.join(run, 'workspace')),
+      duringDrag = (await saver.read()).data;
+    await saver.close();
     assert.deepEqual(
       duringDrag.project.items,
       saved,
@@ -231,5 +232,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });

@@ -3,13 +3,14 @@
 // the last couple of seconds of edits lost. Also kills it while a sheet is being saved to the
 // Workshop and while a PDF is being made.
 //   SLOTFORGE_CRASH_ROUNDS=10 node tests/crash-desktop.cts
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 async function main() {
   const root = path.resolve(__dirname, '..'),
-    run = path.join(root, 'test-output', 'crash-desktop-' + Date.now()),
+    run = tidy(path.join(root, 'test-output', 'crash-desktop-' + Date.now())),
     rounds = Number(process.env.SLOTFORGE_CRASH_ROUNDS || 3);
   await fs.mkdir(run, { recursive: true });
   const env = {
@@ -168,5 +169,5 @@ async function main() {
 }
 main().catch(e => {
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });
