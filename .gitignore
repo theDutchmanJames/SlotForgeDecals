@@ -48,6 +48,7 @@ renderer/trace-ui.js
 renderer/layout-ui.js
 renderer/path-tools-ui.js
 renderer/car-page.js
+renderer/keep-dom.js
 renderer/library-shelf.js
 renderer/import-bay.js
 renderer/art.js

@@ -73,13 +73,16 @@ function writeDecal(db: DB, value: any) {
 // Runs fn in one transaction, or inside the one already open.
 const batch = (db: any, fn: () => any) => (db.isTransaction ? fn() : S.transaction(db, fn));
 // Libraries saved before tag shelves get their tag keys on first use.
+// Every decal written since has one, so an open database needs looking through only once.
+const tagged = new WeakSet<DB>();
 function backfillTags(db: DB) {
+  if (tagged.has(db)) return;
   const rows = db
     .prepare(
       "SELECT key,metadata FROM records WHERE scope='decals' AND json_extract(metadata,'$.tagKey') IS NULL"
     )
     .all();
-  if (!rows.length) return;
+  if (!rows.length) return void tagged.add(db);
   const update = db.prepare("UPDATE records SET metadata=? WHERE scope='decals' AND key=?");
   // One transaction: one commit per decal took seconds per thousand decals and held up autosave.
   batch(db, () => {
@@ -93,6 +96,8 @@ function backfillTags(db: DB) {
 function shelves(db: DB) {
   backfillTags(db);
   const tags = new Map<string, { tag: string; count: number }>(),
+    // Many decals carry the same tags: work each combination out once.
+    lists = new Map<string, { key: string; tag: string }[]>(),
     out: {
       total: number;
       favourites: number;
@@ -105,7 +110,9 @@ function shelves(db: DB) {
     } = { total: 0, favourites: 0, recent: 0, untagged: 0, vector: 0, image: 0, group: 0 };
   for (const r of db.prepare("SELECT metadata FROM records WHERE scope='decals'").iterate()) {
     const m = JSON.parse(r.metadata),
-      list = tagList(m.tags);
+      typed = String(m.tags || '');
+    let list = lists.get(typed);
+    if (!list) lists.set(typed, (list = tagList(typed).map(tag => ({ key: normalize(tag), tag }))));
     out.total++;
     if (m.favourite) out.favourites++;
     if (m.used) out.recent++;
@@ -113,9 +120,8 @@ function shelves(db: DB) {
     if (['Raster', 'Mixed raster / vector'].includes(m.artworkType)) out.image++;
     else out.vector++;
     if (m.kind === 'group') out.group++;
-    for (const t of list) {
-      const k = normalize(t),
-        tag = tags.get(k) || { tag: t, count: 0 };
+    for (const { key: k, tag: t } of list) {
+      const tag = tags.get(k) || { tag: t, count: 0 };
       // The same tag typed differently is one shelf, named by a capitalised spelling when there is one.
       if (tag.tag === tag.tag.toLowerCase() && t !== t.toLowerCase()) tag.tag = t;
       tag.count++;

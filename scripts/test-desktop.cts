@@ -33,6 +33,7 @@ const suites = [
   'decal-shelf',
   'layout-tab',
   'car-page',
+  'redraw',
   'print-page',
   'native-print',
   'engine-tools',

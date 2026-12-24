@@ -49,6 +49,7 @@
     "layout-ui.js",
     "path-tools-ui.js",
     "car-page.js",
+    "keep-dom.js",
     "library-shelf.js",
     "import-bay.js",
     "art.js",

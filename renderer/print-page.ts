@@ -11,6 +11,8 @@ const PrintPage = (() => {
     proofHelp = false,
     flash: number | null = null,
     drawRun = 0;
+  // A new number for every flash, so showing the same mark twice flashes it twice.
+  let flashes = 0;
   const root = () => document.getElementById('print-page') as PageElement;
   const isOpen = () => !!root() && !root().hidden;
   const item = (id: string) => project.items.find(i => i.id === id);
@@ -64,6 +66,7 @@ const PrintPage = (() => {
   }
   const severity = (w: { type: string }) => (w.type === 'margin' || w.type === 'white' ? 'red' : '');
 
+  // The page's svg as its own tag and its children, so a redraw keeps the decals that did not change.
   function sheet(list: any[]) {
     const s = DM.size(project),
       m = project.margin,
@@ -72,20 +75,44 @@ const PrintPage = (() => {
       overlay === 'issues'
         ? list
             .filter((w: { item: any; page: number }) => w.item && w.page === pg)
-            .map((w: { other: SheetItem; type: string; item: SheetItem; n: any }) => {
+            .map((w: { other: SheetItem; type: string; item: SheetItem; n: any }): [string, string] => {
               const b = DM.bounds(w.other && w.type === 'spacing' ? w.other : w.item);
-              return `<g class="pp-mark ${severity(w)} ${flash === w.n ? 'flash' : ''}" data-pp-mark="${w.n}"><rect x="${b.x - 1.2}" y="${b.y - 1.2}" width="${b.w + 2.4}" height="${b.h + 2.4}" rx="1.2"/><circle cx="${b.x - 1.2}" cy="${b.y - 1.2}" r="3.4"/><text x="${b.x - 1.2}" y="${b.y - 1.2 + 1.3}" text-anchor="middle">${w.n}</text></g>`;
+              return [
+                `mark ${w.n} ${flash === w.n ? ++flashes : ''}`,
+                `<g class="pp-mark ${severity(w)} ${flash === w.n ? 'flash' : ''}" data-pp-mark="${w.n}"><rect x="${b.x - 1.2}" y="${b.y - 1.2}" width="${b.w + 2.4}" height="${b.h + 2.4}" rx="1.2"/><circle cx="${b.x - 1.2}" cy="${b.y - 1.2}" r="3.4"/><text x="${b.x - 1.2}" y="${b.y - 1.2 + 1.3}" text-anchor="middle">${w.n}</text></g>`
+              ];
             })
-            .join('')
-        : '';
-    const bars =
+        : [];
+    const bars: [string, string][] =
       step === 'proof'
         ? (() => {
             const bar = DM.proofBars(project);
-            return `<g class="pp-bar"><rect x="${m}" y="${s.h - m - 6}" width="${bar.x}" height="2.5" fill="#111"/><text x="${m}" y="${s.h - m - 0.8}" font-size="3" fill="#333">${bar.x} mm</text></g>`;
+            return [
+              [
+                'bar',
+                `<g class="pp-bar"><rect x="${m}" y="${s.h - m - 6}" width="${bar.x}" height="2.5" fill="#111"/><text x="${m}" y="${s.h - m - 0.8}" font-size="3" fill="#333">${bar.x} mm</text></g>`
+              ]
+            ];
           })()
-        : '';
-    return `<svg id="pp-sheet" class="pp-sheet" viewBox="0 0 ${s.w} ${s.h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page ${pg + 1} as it prints"><defs><pattern id="pp-hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".7" height="2" fill="#8d9bb0"/></pattern></defs><rect width="${s.w}" height="${s.h}" fill="#fff"/><rect x="${m}" y="${m}" width="${s.w - 2 * m}" height="${s.h - 2 * m}" fill="none" stroke="#9db4d3" stroke-width=".25" stroke-dasharray="1.5 1"/>${onPage.map((i, n) => Art.element(i, 'pp-' + n, 'all')).join('')}${bars}${marks}</svg>`;
+        : [];
+    const tag = `<svg id="pp-sheet" class="pp-sheet" viewBox="0 0 ${s.w} ${s.h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page ${pg + 1} as it prints">`,
+      paper = `<g><defs><pattern id="pp-hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".7" height="2" fill="#8d9bb0"/></pattern></defs><rect width="${s.w}" height="${s.h}" fill="#fff"/><rect x="${m}" y="${m}" width="${s.w - 2 * m}" height="${s.h - 2 * m}" fill="none" stroke="#9db4d3" stroke-width=".25" stroke-dasharray="1.5 1"/></g>`;
+    const decals = onPage.map((i, n): [string, string] => [
+      'decal ' + i.id,
+      `<g>${Art.element(i, 'pp-' + n, 'all')}</g>`
+    ]);
+    return { tag, children: [['paper', paper], ...decals, ...bars, ...marks] as [string, string][] };
+  }
+  const drawnTags = new WeakMap<Element, string>();
+  function drawSheet(list: any[]) {
+    const { tag, children } = sheet(list),
+      stage = root().querySelector('.pp-stage')!;
+    if (!stage.firstElementChild || drawnTags.get(stage.firstElementChild) !== tag) {
+      stage.innerHTML = tag + '</svg>';
+      drawnTags.set(stage.firstElementChild!, tag);
+    }
+    // White ink and cut lines are drawn into it afterwards; sync takes the old ones out.
+    KeepDom.sync(stage.firstElementChild!, children);
   }
   // The White ink layer, hatched where the white really goes: the decals' shapes, pulled in as set.
   let whiteRun = 0;
@@ -262,7 +289,15 @@ const PrintPage = (() => {
         share: 'Share &amp; back up'
       };
     const side = { check: checkSide, proof: proofSide, print: printSide, cut: cutSide }[step];
-    root().innerHTML = `${stepsNav(list)}<main class="pp-main">${bar(titles[step as keyof typeof titles])}${step === 'share' ? share() : `<div class="pp-stage">${sheet(list)}</div>`}</main>${side ? side(list) : ''}`;
+    const header = bar(titles[step as keyof typeof titles]);
+    if (side && root().querySelector('.pp-stage')) {
+      // The sheet is already on screen: draw the fields again, and of the sheet only what changed.
+      root().querySelector('.pp-steps')!.outerHTML = stepsNav(list);
+      root().querySelector('header.pp-bar')!.outerHTML = header;
+      root().querySelector('.pp-side')!.outerHTML = side(list);
+    } else
+      root().innerHTML = `${stepsNav(list)}<main class="pp-main">${header}${step === 'share' ? share() : '<div class="pp-stage"></div>'}</main>${side ? side(list) : ''}`;
+    if (side) drawSheet(list);
     drawCutLines();
     drawWhite();
   }

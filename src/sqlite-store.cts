@@ -22,6 +22,8 @@ function connection(file: string, create = false) {
   const db = new DatabaseSync(file, { timeout: 5000 });
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;');
+    // SQLite keeps 2 MB by default; the index of 10,000 decals is larger and was read again every time.
+    db.exec('PRAGMA cache_size=-32000');
     if (create) {
       db.exec(`BEGIN IMMEDIATE;
  CREATE TABLE state(key TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;

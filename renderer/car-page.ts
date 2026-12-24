@@ -92,40 +92,50 @@ const CarPage = (() => {
 
   // One view of the car in millimetres: the picture, every decal placed on that view, and the
   // chosen decal's outline and corner handles.
-  function viewMarkup(v: string | undefined, widthPx: number, bare = false) {
-    const src = source(v!);
-    if (!src) return `<div class="cp-loading">Loading the car…</div>`;
+  // As the svg's own tag and its children, so a redraw can keep the decals that did not change.
+  function viewParts(v: string, widthPx: number, bare = false) {
+    const src = source(v);
+    if (!src) return null;
     const length = project.preview.length,
-      h = heightOf(v!),
+      h = heightOf(v),
       b = src.bounds || { x: 0, y: 0, w: src.width, h: src.height },
       k = widthPx / length,
       hs = 9 / k;
     const placed = decals()
-      .filter(i => !bare && i.carPositions?.[v!])
-      .map((i, n) => {
-        const p = i.carPositions![v!],
+      .filter(i => !bare && i.carPositions?.[v])
+      .map((i, n): [string, string] => {
+        const p = i.carPositions![v],
           on = i.id === focus,
           rot = `rotate(${i.rotation || 0} ${p.x + i.w / 2} ${p.y + i.h / 2})`;
-        return `<g class="cp-decal ${on ? 'on' : ''}" data-cp-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, `cp-${v}-${n}`, 'all')}<rect transform="${rot}" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" ${on ? `stroke="#2f8cff" stroke-width="${1.5 / k}" stroke-dasharray="${4 / k} ${3 / k}"` : ''}/>${
-          on && !i.locked
-            ? (
-                [
-                  ['nw', p.x, p.y],
-                  ['ne', p.x + i.w, p.y],
-                  ['sw', p.x, p.y + i.h],
-                  ['se', p.x + i.w, p.y + i.h]
-                ] as [string, number, number][]
-              )
-                .map(
-                  ([c, x, y]) =>
-                    `<rect class="cp-handle" data-cp-handle="${c}" x="${x - hs / 2}" y="${y - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}" fill="#fff" stroke="#2f8cff" stroke-width="${1.5 / k}"/>`
+        return [
+          i.id,
+          `<g class="cp-decal ${on ? 'on' : ''}" data-cp-id="${E(i.id)}"><title>${E(i.name)}</title>${Art.element({ ...i, x: p.x, y: p.y }, `cp-${v}-${n}`, 'all')}<rect transform="${rot}" x="${p.x}" y="${p.y}" width="${i.w}" height="${i.h}" fill="transparent" ${on ? `stroke="#2f8cff" stroke-width="${1.5 / k}" stroke-dasharray="${4 / k} ${3 / k}"` : ''}/>${
+            on && !i.locked
+              ? (
+                  [
+                    ['nw', p.x, p.y],
+                    ['ne', p.x + i.w, p.y],
+                    ['sw', p.x, p.y + i.h],
+                    ['se', p.x + i.w, p.y + i.h]
+                  ] as [string, number, number][]
                 )
-                .join('')
-            : ''
-        }</g>`;
-      })
-      .join('');
-    return `<svg class="cp-svg" data-cp-svg="${v}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${length} ${h}" width="${widthPx}" height="${(widthPx * h) / length}"><svg width="${length}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${E(src.src)}" width="${src.width}" height="${src.height}"/></svg>${placed}</svg>`;
+                  .map(
+                    ([c, x, y]) =>
+                      `<rect class="cp-handle" data-cp-handle="${c}" x="${x - hs / 2}" y="${y - hs / 2}" width="${hs}" height="${hs}" rx="${hs / 5}" fill="#fff" stroke="#2f8cff" stroke-width="${1.5 / k}"/>`
+                  )
+                  .join('')
+              : ''
+          }</g>`
+        ];
+      });
+    const tag = `<svg class="cp-svg" data-cp-svg="${v}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${length} ${h}" width="${widthPx}" height="${(widthPx * h) / length}">`,
+      car = `<svg width="${length}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" preserveAspectRatio="none"><image href="${E(src.src)}" width="${src.width}" height="${src.height}"/></svg>`;
+    return { tag, children: [['the car', car], ...placed] as [string, string][] };
+  }
+  function viewMarkup(v: string, widthPx: number, bare = false) {
+    const view = viewParts(v, widthPx, bare);
+    if (!view) return `<div class="cp-loading">Loading the car…</div>`;
+    return `${view.tag}${view.children.map(c => c[1]).join('')}</svg>`;
   }
   function thumb(i: SheetItem, n: string | number) {
     const b = DM.bounds(i);
@@ -135,7 +145,7 @@ const CarPage = (() => {
   // place each copy. The group holding the focused copy opens by itself.
   const openGroups = new Set<string>();
   const copyKey = (i: SheetItem) => [i.page, i.kind, i.name, fmt(i.w), fmt(i.h)].join('|');
-  function list() {
+  function drawList() {
     const items = decals();
     const groups = new Map<string, SheetItem[]>();
     for (const i of items) {
@@ -149,22 +159,39 @@ const CarPage = (() => {
       `<button class="cp-item ${label ? 'cp-copy' : ''} ${i.id === focus ? 'on' : ''}" data-cp-item="${E(i.id)}" draggable="true">${label ? '' : `<i>${thumb(i, n)}</i>`}<span class="cp-name"><b>${E(label || i.name)}</b>${label ? '' : `<small>${fmt(i.w)} × ${fmt(i.h)} mm</small>`}</span>${chips(i)}</button>`;
     let lastPage = -1,
       n = 0;
-    const rows = [...groups]
-      .map(([k, copies]) => {
-        const first = copies[0];
-        const header = project.pages > 1 && first.page !== lastPage ? `<h4>Page ${first.page + 1}</h4>` : '';
-        lastPage = first.page;
-        if (copies.length === 1) return header + row(first, n++);
-        if (copies.some(i => i.id === focus)) openGroups.add(k);
-        const open = openGroups.has(k),
-          placed = copies.filter(i => VIEWS.some(v => i.carPositions?.[v])).length;
-        return `${header}<button class="cp-item cp-group" data-cp-group="${E(k)}" aria-expanded="${open}" title="${placed} of ${copies.length} copies on the car"><i>${thumb(first, n++)}</i><span class="cp-name"><b>${E(first.name)}</b><small>${fmt(first.w)} × ${fmt(first.h)} mm</small></span><span class="cp-count">×${copies.length}</span>${icon('chev')}</button>${
-          open ? copies.map((i, c) => row(i, n++, `Copy ${c + 1}`)).join('') : ''
-        }`;
-      })
-      .join('');
+    const parts: [string, string][] = [];
+    for (const [k, copies] of groups) {
+      const first = copies[0];
+      if (project.pages > 1 && first.page !== lastPage)
+        parts.push([`page ${first.page} before ${k}`, `<h4>Page ${first.page + 1}</h4>`]);
+      lastPage = first.page;
+      if (copies.length === 1) {
+        parts.push(['decal ' + first.id, row(first, n++)]);
+        continue;
+      }
+      if (copies.some(i => i.id === focus)) openGroups.add(k);
+      const open = openGroups.has(k),
+        placed = copies.filter(i => VIEWS.some(v => i.carPositions?.[v])).length;
+      parts.push([
+        'group ' + k,
+        `<button class="cp-item cp-group" data-cp-group="${E(k)}" aria-expanded="${open}" title="${placed} of ${copies.length} copies on the car"><i>${thumb(first, n++)}</i><span class="cp-name"><b>${E(first.name)}</b><small>${fmt(first.w)} × ${fmt(first.h)} mm</small></span><span class="cp-count">×${copies.length}</span>${icon('chev')}</button>`
+      ]);
+      if (open) copies.forEach((i, c) => parts.push(['decal ' + i.id, row(i, n++, `Copy ${c + 1}`)]));
+    }
     const many = groups.size < items.length;
-    return `<aside class="cp-list" id="cp-list"><h3>On this sheet · ${groups.size} ${groups.size === 1 ? 'decal' : 'decals'}${many ? ` · ${items.length} copies` : ''}</h3>${rows || '<p class="cp-hint">Add decals to the sheet in the Editor first.</p>'}<p class="cp-hint">Drag a decal onto the car. Its place there is saved with the sheet; its size is the size it prints.</p></aside>`;
+    if (!parts.length)
+      parts.push(['empty', '<p class="cp-hint">Add decals to the sheet in the Editor first.</p>']);
+    KeepDom.sync(root().querySelector('#cp-list')!, [
+      [
+        'title',
+        `<h3>On this sheet · ${groups.size} ${groups.size === 1 ? 'decal' : 'decals'}${many ? ` · ${items.length} copies` : ''}</h3>`
+      ],
+      ...parts,
+      [
+        'hint',
+        '<p class="cp-hint">Drag a decal onto the car. Its place there is saved with the sheet; its size is the size it prints.</p>'
+      ]
+    ]);
   }
   function inspector() {
     const i = item(focus!);
@@ -201,11 +228,39 @@ const CarPage = (() => {
         ''
       )}</div><span class="spacer"></span><span class="cp-hint inline">Drag to move · corners resize · Esc cancels</span></div>`;
   }
-  function stage() {
-    const host = root().querySelector('.cp-stage'),
-      width = Math.max(320, Math.min(1100, (host?.clientWidth || 900) - 80)),
-      views = view() === 'both' ? VIEWS : [view()];
-    return `<div class="cp-stage" id="cp-stage">${views.map(v => `<div class="cp-view" data-cp-view-box="${v}"><span class="cp-eye">${v === 'top' ? 'From above' : 'Left side'}</span>${viewMarkup(v, width)}</div>`).join('')}</div>`;
+  // The car's views, at the width the stage has now. The empty views go in first: a scroll bar they
+  // bring changes that width.
+  const drawnTags = new WeakMap<Element, string>();
+  function drawStage() {
+    const host = root().querySelector('.cp-stage');
+    if (!host) return;
+    host.querySelector('#cp-live')?.remove();
+    KeepDom.sync(
+      host,
+      (view() === 'both' ? VIEWS : [view()!]).map(v => [
+        v,
+        `<div class="cp-view" data-cp-view-box="${v}"><span class="cp-eye">${v === 'top' ? 'From above' : 'Left side'}</span></div>`
+      ])
+    );
+    const draw = () => {
+      const width = Math.max(320, Math.min(1100, host.clientWidth - 80));
+      for (const box of host.children) {
+        const parts = viewParts((box as PageElement).dataset.cpViewBox!, width);
+        let svg = box.querySelector('.cp-svg');
+        const tag = parts?.tag || '<div class="cp-loading">Loading the car…</div>';
+        if (!box.children[1] || drawnTags.get(box.children[1]) !== tag) {
+          box.children[1]?.remove();
+          box.insertAdjacentHTML('beforeend', parts ? tag + '</svg>' : tag);
+          drawnTags.set(box.children[1], tag);
+          svg = box.querySelector('.cp-svg');
+        }
+        if (parts) KeepDom.sync(svg!, parts.children);
+      }
+      return width;
+    };
+    // Filling the views can still bring the scroll bar: once more at the width that is left.
+    const width = draw();
+    if (Math.abs(Math.max(320, Math.min(1100, host.clientWidth - 80)) - width) > 1) draw();
   }
 
   // Your car: the bodies, the scale, the measurements written on a drawing, and your own photos.
@@ -369,10 +424,9 @@ const CarPage = (() => {
     const typing =
       root().contains(document.activeElement) && document.activeElement!.matches('input[type=number]');
     if (typing) {
-      root().querySelector('#cp-list')?.replaceWith(document.createRange().createContextualFragment(list()));
-      root().querySelector('#cp-list')!.scrollTop = keepScroll;
+      drawList();
       if (mode === 'livery') {
-        stageOnly();
+        drawStage();
         const i = item(focus!),
           share = i ? pct(i.w, project.preview.length) : 0,
           bar = root().querySelector('.cp-share');
@@ -387,24 +441,21 @@ const CarPage = (() => {
       }
       return;
     }
+    const LIST = '<aside class="cp-list" id="cp-list"></aside>';
     if (mode === 'measure' && measure)
-      root().innerHTML = list() + `<main class="cp-main">${measureMarkup()}</main>`;
+      root().innerHTML = `${LIST}<main class="cp-main">${measureMarkup()}</main>`;
     else if (mode === 'garage')
-      root().innerHTML = list() + `<main class="cp-main">${stageBar()}${garage()}</main>`;
-    else root().innerHTML = list() + `<main class="cp-main">${stageBar()}${stage()}</main>` + inspector();
-    if (root().querySelector('#cp-list')) root().querySelector('#cp-list')!.scrollTop = keepScroll;
-    // The stage width is known only after layout: draw the views once more at the right size.
-    if (mode === 'livery') {
-      const host = root().querySelector('.cp-stage');
-      const want = Math.max(320, Math.min(1100, host!.clientWidth - 80));
-      const svg = host!.querySelector('.cp-svg');
-      if (svg && Math.abs(Number(svg.getAttribute('width')) - want) > 1) host!.outerHTML = stage();
-    }
+      root().innerHTML = `${LIST}<main class="cp-main">${stageBar()}${garage()}</main>`;
+    else if (root().querySelector('#cp-stage')) {
+      // The livery is already on screen: its fields are drawn again, its decals only where they changed.
+      root().querySelector('.cp-bar')!.outerHTML = stageBar();
+      root().querySelector('#cp-insp')!.outerHTML = inspector();
+    } else
+      root().innerHTML = `${LIST}<main class="cp-main">${stageBar()}<div class="cp-stage" id="cp-stage"></div></main>${inspector()}`;
+    drawList();
+    root().querySelector('#cp-list')!.scrollTop = keepScroll;
+    if (mode === 'livery') drawStage();
     measureFacts();
-  }
-  function stageOnly() {
-    const host = root()?.querySelector('.cp-stage');
-    if (host) host.outerHTML = stage();
   }
 
   // Dragging decals on the car (move or resize) is one undo step; Esc puts it back.
@@ -489,9 +540,7 @@ const CarPage = (() => {
       }
       i!.carPositions = positions;
     }
-    stageOnly();
-    const tag = root().querySelector('#cp-live');
-    if (tag) tag.remove();
+    drawStage();
     const box = root().querySelector(`[data-cp-view-box="${d!.view}"]`);
     box?.insertAdjacentHTML(
       'beforeend',

@@ -1001,6 +1001,8 @@ function sizePaper() {
   ).join('');
 }
 function renderPaper() {
+  // The Car and Print pages cover the sheet; hiding them draws it again.
+  if (CarPage.isOpen() || PrintPage.isOpen()) return;
   const s = DM.size(project);
   sizePaper();
   const art = project.items

@@ -473,11 +473,21 @@ const Shelf = (() => {
         const e = entries.find(x => x.id === t.dataset.fav);
         // A card still on screen while a new search loads: its list entry is already gone.
         if (!e) return;
-        await desktop.markDecal({ id: e.id, favourite: !e.favourite });
-        e.favourite = !e.favourite;
+        // Turned over before it is stored, so a quick second click turns it back.
+        const on = (e.favourite = !e.favourite);
+        try {
+          await desktop.markDecal({ id: e.id, favourite: on });
+        } catch (error) {
+          e.favourite = !on;
+          throw error;
+        }
         t.setAttribute('aria-pressed', String(e.favourite));
         Library.invalidate();
-        await loadShelves();
+        // One more or one fewer: no need to count the whole library again.
+        if (counts) {
+          counts.favourites += on ? 1 : -1;
+          renderShelves();
+        }
         if (shelf === 'favourite') reload();
       });
     if (t.dataset.shelfAdd) return run(() => addToSheet([t.dataset.shelfAdd]));
