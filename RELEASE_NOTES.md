@@ -10,9 +10,9 @@ Faster with full sheets and large libraries, and a proper app icon on Linux.
 - **Favourites:** clicking a star twice quickly now turns it on and off again.
 - **Linux:** the app icon now comes in every standard size, so desktops that showed a blank icon can find it.
 
-New in 0.10.0: the engine for white ink, cut lines, CMYK and tracing. See the [0.10.0 release notes](https://github.com/theDutchmanJames/SlotForgeDecals/releases/tag/v0.10.0).
-
 ## Please note
+
+New in 0.10.0: the engine for white ink, cut lines, CMYK and tracing. See the [0.10.0 release notes](https://github.com/theDutchmanJames/SlotForgeDecals/releases/tag/v0.10.0).
 
 White ink, CutContour and CMYK were checked in the PDF files themselves, but have **not been tried on a real white-ink printer or cutting machine** yet. Test on a small piece first, and tell us how it went.
 
