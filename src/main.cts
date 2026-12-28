@@ -12,6 +12,7 @@ const path: typeof import('node:path') = require('node:path'),
 const { Workspace }: typeof import('./storage.cjs') = require('./storage.cjs');
 const { Projects }: typeof import('./projects.cjs') = require('./projects.cjs');
 const { writeExport }: typeof import('./export-file.cjs') = require('./export-file.cjs');
+const { SaveFolders }: typeof import('./save-folders.cjs') = require('./save-folders.cjs');
 const updates: typeof import('./update-check.cjs') = require('./update-check.cjs');
 // Set up once the app is ready; every handler below runs after that.
 let win: InstanceType<typeof BrowserWindow>,
@@ -163,29 +164,39 @@ else {
     ])
       handle(channel, args => workspace.catalog(method, args));
     handle('workspace-restore', data => workspace.restoreLegacy(data));
+    // Every save window: it starts in the folder used last for exports or for backups. A test gives a
+    // folder instead, and is asked nothing.
+    const folders = new SaveFolders(app.getPath('userData'), {
+      exports: path.join(root, 'Exports'),
+      backups: path.join(root, 'Backups')
+    });
+    const kindOf = (type: string) => (['sfbackup', 'sfdbbackup'].includes(type) ? 'backups' : 'exports');
+    async function askFile(name: unknown, type: string, label = 'SlotForge file'): Promise<string | null> {
+      const given = process.env.SLOTFORGE_EXPORT_DIR;
+      if (given) {
+        await fs.mkdir(given, { recursive: true });
+        return path.join(given, `${safeName(name)}.${type}`);
+      }
+      const result = await dialog.showSaveDialog(win, {
+        defaultPath: path.join(await folders.start(kindOf(type)), `${safeName(name)}.${type}`),
+        filters: [{ name: label, extensions: [type] }]
+      });
+      return result.canceled || !result.filePath ? null : result.filePath;
+    }
+    /** Call this once the file is saved: the next window starts there. */
+    async function savedIn(kind: 'exports' | 'backups', folder: string) {
+      if (!process.env.SLOTFORGE_EXPORT_DIR) await folders.used(kind, folder);
+    }
     async function exportStored(
       type: string,
       name: unknown,
       build: () => string | Uint8Array | Promise<string | Uint8Array>
     ) {
-      let file: string;
-      if (process.env.SLOTFORGE_EXPORT_DIR) {
-        await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
-        file = path.join(process.env.SLOTFORGE_EXPORT_DIR, safeName(name) + '.' + type);
-      } else {
-        const result = await dialog.showSaveDialog(win, {
-          defaultPath: path.join(
-            root,
-            type === 'sfbackup' ? 'Backups' : 'Exports',
-            safeName(name) + '.' + type
-          ),
-          filters: [{ name: 'SlotForge file', extensions: [type] }]
-        });
-        if (result.canceled) return null;
-        file = result.filePath;
-      }
+      const file = await askFile(name, type);
+      if (!file) return null;
       const text = await build();
       await writeExport(root, file, type, text);
+      await savedIn(kindOf(type), path.dirname(file));
       return file;
     }
     handle('library-export', args =>
@@ -206,19 +217,11 @@ else {
     handle('folder', () => shell.openPath(root));
     handle('storage-stats', () => workspace.stats());
     handle('complete-backup', async () => {
-      let file;
-      if (process.env.SLOTFORGE_EXPORT_DIR) {
-        await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
-        file = path.join(process.env.SLOTFORGE_EXPORT_DIR, 'SlotForge-Decals-complete.sfdbbackup');
-      } else {
-        const result = await dialog.showSaveDialog(win, {
-          defaultPath: path.join(root, 'Backups', 'SlotForge-Decals-complete.sfdbbackup'),
-          filters: [{ name: 'Complete Decals backup', extensions: ['sfdbbackup'] }]
-        });
-        if (result.canceled) return null;
-        file = result.filePath;
-      }
-      return workspace.backup(file);
+      const file = await askFile('SlotForge-Decals-complete', 'sfdbbackup', 'Complete Decals backup');
+      if (!file) return null;
+      const result = await workspace.backup(file);
+      await savedIn('backups', path.dirname(file));
+      return result;
     });
     handle('complete-restore', async () => {
       const picked = await dialog.showOpenDialog(win, {
@@ -276,24 +279,7 @@ else {
         throw Error('Invalid SVG export.');
       const text = type === 'svg' ? data : JSON.stringify(data, null, 2);
       if (Buffer.byteLength(text) > 160e6) throw Error('Export exceeds 160 MB.');
-      let file;
-      if (process.env.SLOTFORGE_EXPORT_DIR) {
-        await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
-        file = path.join(process.env.SLOTFORGE_EXPORT_DIR, `${safeName(name)}.${type}`);
-      } else {
-        const result = await dialog.showSaveDialog(win, {
-          defaultPath: path.join(
-            root,
-            type === 'sfbackup' ? 'Backups' : 'Exports',
-            `${safeName(name)}.${type}`
-          ),
-          filters: [{ name: 'SlotForge file', extensions: [type] }]
-        });
-        if (result.canceled) return null;
-        file = result.filePath;
-      }
-      await writeExport(root, file, type, text);
-      return file;
+      return exportStored(type, name, () => text);
     });
     // Print & cut package: a new folder holding decal PNGs, sheet files and instructions.
     // Paths are validated per segment and every file goes through writeExport.
@@ -321,11 +307,9 @@ else {
         parent = process.env.SLOTFORGE_EXPORT_DIR;
         await fs.mkdir(parent, { recursive: true });
       } else {
-        const exports = path.join(root, 'Exports');
-        await fs.mkdir(exports, { recursive: true });
         const picked = await dialog.showOpenDialog(win, {
           title: 'Choose where to save the cutter package',
-          defaultPath: exports,
+          defaultPath: await folders.start('exports'),
           properties: ['openDirectory', 'createDirectory']
         });
         if (picked.canceled || !picked.filePaths[0]) return null;
@@ -348,6 +332,7 @@ else {
         await fs.mkdir(path.dirname(file), { recursive: true });
         await writeExport(root, file, type, data);
       }
+      await savedIn('exports', parent);
       if (!process.env.SLOTFORGE_EXPORT_DIR) shell.openPath(folder);
       return folder;
     });
@@ -409,18 +394,8 @@ else {
         const icc = cmyk && profile ? profileFile(profile) : null;
         if (icc && !require('node:fs').existsSync(icc))
           throw Error('The colour profile is missing. Choose it again.');
-        let file;
-        if (process.env.SLOTFORGE_EXPORT_DIR) {
-          await fs.mkdir(process.env.SLOTFORGE_EXPORT_DIR, { recursive: true });
-          file = path.join(process.env.SLOTFORGE_EXPORT_DIR, safeName(name) + '.pdf');
-        } else {
-          const result = await dialog.showSaveDialog(win, {
-            defaultPath: path.join(root, 'Exports', safeName(name) + '.pdf'),
-            filters: [{ name: 'PDF document', extensions: ['pdf'] }]
-          });
-          if (result.canceled) return null;
-          file = result.filePath;
-        }
+        const file = await askFile(name, 'pdf', 'PDF document');
+        if (!file) return null;
         const W = require('./white-pdf.cjs');
         // Each document is printed by Chromium in an isolated window: no app APIs, no network.
         const print = async (doc: string) => {
@@ -464,6 +439,7 @@ else {
           });
         if (cmyk) bytes = await W.toCMYK(bytes, String(name || 'Decals'), icc);
         await writeExport(root, file, 'pdf', bytes);
+        await savedIn('exports', path.dirname(file));
         return file;
       }
     );

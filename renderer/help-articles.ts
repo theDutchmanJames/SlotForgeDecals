@@ -615,7 +615,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['white-ink', 'cut-lines', 'test-print'],
         tool: 'print:print',
         toolLabel: 'Open Print on decal paper',
-        body: `<p><b>Print on decal paper</b> sets clear or white paper, white ink, cut lines and the PDF’s colours, then saves the PDF. The hatched preview shows where white ink goes. Print at 100 %.</p><p><b>RGB</b> suits a home printer. <b>CMYK</b> suits a print shop or a printer with its own software (RIP): choose the profile of the printer or paper if you have one, or use the standard one. White ink and CutContour stay spot colours either way.</p>`
+        body: `<p><b>Print on decal paper</b> sets clear or white paper, white ink, cut lines and the PDF’s colours, then saves the PDF. The hatched preview shows where white ink goes. Print at 100 %.</p><p><b>RGB</b> suits a home printer. <b>CMYK</b> suits a print shop or a printer with its own software (RIP): choose the profile of the printer or paper if you have one, or use the standard one. White ink and CutContour stay spot colours either way.</p><p>The save window opens in the folder you exported to last.</p>`
       },
       {
         id: 'white-ink',
@@ -674,7 +674,7 @@ var HELP_GROUPS: HelpGroup[] = [
         related: ['recover', 'settings'],
         tool: 'complete-backup',
         toolLabel: 'Back up now',
-        body: `<p><b>Settings → Backups → Back up now</b> saves one file with every sheet, the decal library, My cars and all fonts. <b>Restore…</b> brings it back, here or on another computer. Decals reminds you after two weeks without a backup (you can turn that off).</p>`
+        body: `<p><b>Settings → Backups → Back up now</b> saves one file with every sheet, the decal library, My cars and all fonts. <b>Restore…</b> brings it back, here or on another computer. Decals reminds you after two weeks without a backup (you can turn that off). The save window opens in the folder of your last backup, apart from your exports.</p>`
       },
       {
         id: 'recover',

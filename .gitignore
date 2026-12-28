@@ -64,6 +64,7 @@ renderer/warp-ui.js
 renderer/help.js
 renderer/help-articles.js
 renderer/update-ui.js
+src/save-folders.cjs
 src/sqlite-client.cjs
 src/storage.cjs
 src/catalog.cjs

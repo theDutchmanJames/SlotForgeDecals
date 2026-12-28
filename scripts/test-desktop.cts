@@ -37,6 +37,7 @@ const suites = [
   'print-page',
   'native-print',
   'engine-tools',
+  'save-folders',
   'settings-page',
   'messages',
   'full-review',
